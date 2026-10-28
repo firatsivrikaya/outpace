@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Portföy</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:#F9FAFB;color:#111827;font:400 14px/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:28px;padding:16px 40px;background:#fff;border-bottom:1px solid #E5E7EB}
+header b{font-weight:700;font-size:17px}header a{color:#6B7280}header a.on{color:#2563EB;font-weight:600}
+header .r{margin-left:auto;font-size:12px;color:#6B7280}
+main{padding:28px 40px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:20px}
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:20px}
+.card small{color:#6B7280;font-size:13px}.card strong{display:block;font-size:30px;font-weight:700;margin-top:6px}
+.g{color:#15803D}.r{color:#B91C1C}
+.chart{grid-column:1/-1;height:220px}
+.list{grid-column:1/-1}
+.periods{display:flex;gap:6px;float:right}.periods span{padding:5px 10px;border-radius:6px;font-size:12px;color:#6B7280}.periods .on{background:#EFF6FF;color:#2563EB}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th{font-size:12px;color:#6B7280;font-weight:500;text-align:right;padding:8px}th:first-child,td:first-child{text-align:left}
+td{padding:10px 8px;border-top:1px solid #F3F4F6;text-align:right}
+</style></head><body>
+<header><b>Portföy</b><a class="on">Genel bakış</a><a>İşlemler</a><a>Varlıklar</a><span class="r">Örnek veri · TR / EN</span></header>
+<main>
+<div class="card"><small>Toplam değer</small><strong>₺1.284.650</strong></div>
+<div class="card"><small>TL getiri</small><strong class="g">+%38,4</strong></div>
+<div class="card"><small>Dolar getirisi</small><strong class="g">+%9,1</strong></div>
+<div class="card"><small>Reel getiri</small><strong class="g">+%4,2</strong></div>
+<div class="card chart"><small>Portföy değeri</small><div class="periods"><span>1H</span><span>1A</span><span>YB</span><span>1Y</span><span class="on">Tümü</span></div>
+<svg width="1300" height="160" viewBox="0 0 1300 160"><path d="M0 140 C200 130 400 110 600 90 S1000 40 1300 20" fill="none" stroke="#2563EB" stroke-width="2.5"/></svg></div>
+<div class="card list"><small>Varlıklar</small>
+<table><tr><th>Varlık</th><th>Miktar</th><th>Değer</th><th>TL</th><th>USD</th><th>Reel</th></tr>
+<tr><td>Gram altın</td><td>25 g</td><td>₺161.775</td><td class="g">+%61,2</td><td class="g">+%27,0</td><td class="g">+%21,4</td></tr>
+<tr><td>TTE · İş Portföy BIST Teknoloji</td><td>184.500</td><td>₺182.400</td><td class="g">+%22,6</td><td class="r">−%3,4</td><td class="r">−%7,7</td></tr>
+<tr><td>ABD doları</td><td>$3.200</td><td>₺159.100</td><td class="g">+%19,2</td><td>%0,0</td><td class="r">−%10,2</td></tr></table></div>
+</main></body></html>

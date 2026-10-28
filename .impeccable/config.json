@@ -1,0 +1,53 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-10-28T16:45:09.949Z",
+        "reason": "assistant decision: the canon card deliberately renders the category-standard look (Inter) as the standing exit; not used in the build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-10-28T20:04:22.346Z",
+        "reason": "assistant decision: the decision-round canon sketch deliberately shows the category-standard look; it is not part of the build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "archivo",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-10-28T20:47:19.845Z",
+        "reason": "assistant decision: archived decision-round sketch of a rejected direction; not part of the build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "archivo",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-10-28T20:47:19.857Z",
+        "reason": "assistant decision: archived decision-round sketch of a rejected direction; not part of the build"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "archivo",
+        "files": [
+          ".impeccable/mocks/decision/challenger-tab-board.html"
+        ],
+        "createdAt": "2026-10-28T20:47:19.868Z",
+        "reason": "assistant decision: archived decision-round sketch of a rejected direction; not part of the build"
+      }
+    ]
+  }
+}

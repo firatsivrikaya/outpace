@@ -1,0 +1,269 @@
+---
+name: Outpace
+description: A portfolio tracker that shows whether your money beat inflation and the market.
+colors:
+  background: "oklch(1 0 0)"
+  foreground: "oklch(0.145 0 0)"
+  card: "oklch(1 0 0)"
+  primary: "oklch(0.205 0 0)"
+  primary-foreground: "oklch(0.985 0 0)"
+  muted: "oklch(0.97 0 0)"
+  muted-foreground: "oklch(0.52 0 0)"
+  accent: "oklch(0.97 0 0)"
+  border: "oklch(0.922 0 0)"
+  input: "oklch(0.922 0 0)"
+  ring: "oklch(0.708 0 0)"
+  gain: "oklch(0.52 0.13 155)"
+  loss: "oklch(0.55 0.2 27)"
+  warn: "oklch(0.55 0.13 70)"
+  warn-bg: "oklch(0.97 0.04 85)"
+  warn-border: "oklch(0.88 0.09 85)"
+  background-dark: "oklch(0.145 0 0)"
+  foreground-dark: "oklch(0.985 0 0)"
+  card-dark: "oklch(0.18 0 0)"
+  primary-dark: "oklch(0.922 0 0)"
+  primary-foreground-dark: "oklch(0.205 0 0)"
+  muted-dark: "oklch(0.269 0 0)"
+  muted-foreground-dark: "oklch(0.72 0 0)"
+  accent-dark: "oklch(0.269 0 0)"
+  border-dark: "oklch(1 0 0 / 10%)"
+  input-dark: "oklch(1 0 0 / 15%)"
+  ring-dark: "oklch(0.556 0 0)"
+  gain-dark: "oklch(0.75 0.14 155)"
+  loss-dark: "oklch(0.72 0.16 25)"
+  warn-dark: "oklch(0.82 0.13 80)"
+  warn-bg-dark: "oklch(0.82 0.13 80 / 8%)"
+  warn-border-dark: "oklch(0.82 0.13 80 / 30%)"
+typography:
+  display:
+    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.025em"
+    fontFeature: "'tnum'"
+  headline:
+    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+    lineHeight: 1.33
+    letterSpacing: "-0.025em"
+  title:
+    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: 1
+  body:
+    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.43
+    fontFeature: "'tnum'"
+  label:
+    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: 1.33
+rounded:
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "14px"
+  full: "9999px"
+spacing:
+  table-cell: "8px"
+  card-inset: "24px"
+  card-inset-phone: "12px"
+  grid-gap: "16px"
+  grid-gap-phone: "12px"
+  section: "24px"
+components:
+  button-secondary:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  button-outline-icon:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.md}"
+    size: "32px"
+  toggle-outline:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 6px"
+  toggle-outline-on:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.foreground}"
+  card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.xl}"
+    padding: "24px"
+  badge-outline:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.full}"
+    padding: "2px 8px"
+    typography: "{typography.label}"
+  alert-stale:
+    backgroundColor: "{colors.warn-bg}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.lg}"
+    padding: "12px 16px"
+  freshness-dot:
+    rounded: "{rounded.full}"
+    size: "6px"
+---
+
+# Design System: Outpace
+
+## Overview
+
+**Creative North Star: "The Category Standard, Done Cleanly"**
+
+Outpace uses stock shadcn/ui components on the shadcn neutral palette, held to the craft level of the Linear and Vercel dashboards. Nothing on the screen is bespoke. Cards, tables, toggle groups, badges, an alert and a dropdown menu do all the work. The product's own ideas carry the page: the three returns (TRY, USD, real) and the benchmark verdicts against Turkish CPI, the S&P 500 and the Nasdaq 100.
+
+The page is dense but calm. Grays do the structure, and color is kept for meaning: green and red on figures, amber for an old price. Every number uses tabular figures so columns line up. Light and dark are equal themes. The theme follows the device by default, and a menu in the top bar can fix it to light or dark.
+
+**Key Characteristics:**
+- Stock shadcn/ui components with the neutral palette, light and dark.
+- Geist for everything, tabular figures on by default.
+- Color only where it carries meaning: gain, loss, freshness, stale-price alert.
+- Thin borders and near-flat cards; depth comes from tone, not shadow.
+- One layout from 360px phones to wide desktops, with a bottom nav on phones.
+
+## Colors
+
+A neutral gray scale with three semantic hues (green, red, amber) that never appear as decoration.
+
+### Primary
+- **Near Black / Near White** (primary, primary-dark): the strongest neutral. Used by the selection highlight and any default (filled) button. The overview screen itself has no filled button.
+
+### Semantic
+- **Gain Green** (gain, gain-dark): positive returns and the "ahead" benchmark badge text. Also the dot for a live price.
+- **Loss Red** (loss, loss-dark): negative returns and the "behind" benchmark badge text. Also the dot for a failed source.
+- **Stale Amber** (warn, warn-bg, warn-border and their dark versions): the old-prices alert (tinted background, border, warning icon) and the dot for an old price. Nothing else.
+
+### Neutral
+- **Background** (background, background-dark): page and top bar. The dark page is gray 0.145.
+- **Card** (card, card-dark): same as the page in light; one step lighter (0.18) in dark so cards separate.
+- **Muted** (muted, muted-dark): asset-class group rows (at 50%), row hover and the open row, the active nav button.
+- **Muted Foreground** (muted-foreground, muted-foreground-dark): secondary text, subtitles, prices in the table, benchmark returns, timestamps. Darkened to 0.52 in light and lightened to 0.72 in dark, from the shadcn defaults, for legibility at 12px. Also the gray "waiting" dot at 50% opacity.
+- **Border / Input** (border, input and dark versions): every hairline: card edges, table rows, outline buttons and toggles. In dark these are white at 10% and 15%.
+- **Ring** (ring, ring-dark): focus rings, at 50% opacity, 3px.
+
+### Named Rules
+**The Figures Only Rule.** Green and red color figures, never surfaces, icons, borders or headings. A return is green above +0.05%, red below −0.05%, and plain foreground in between. Negative numbers use a true minus sign (−).
+
+**The Amber Means Old Rule.** Amber marks an old price and nothing else: the stale-price alert and the "old" freshness dot.
+
+**The One Dot Scale Rule.** Price freshness has one scale, used everywhere a price age appears (holding rows, price sources): green live, gray waiting, amber old, red failed. The dot is a 6px circle next to a short muted label; the label always says the age in words, so color is never the only signal.
+
+## Typography
+
+**Body Font:** Geist Variable (with ui-sans-serif, system-ui)
+
+**Character:** One neutral grotesque at a few weights. Hierarchy comes from size and weight (400, 500, 600), with slight negative tracking on the large figures. `font-feature-settings: 'tnum'` is set on the body, so every figure is tabular.
+
+### Hierarchy
+- **Display** (600, 1.875rem, tight tracking): the big figures in the stat cards. Drops to 1.5rem (total) and 1.125rem (returns) on phones.
+- **Headline** (600, 1.5rem, tight tracking): the page title.
+- **Title** (600, 1rem, line-height 1): card titles (Holdings, Benchmarks, Price sources) and the wordmark.
+- **Body** (400 or 500, 0.875rem): table cells, descriptions, alert text. Holding names and values use 500.
+- **Label** (400 or 500, 0.75rem): subtitles, freshness labels, group rows, detail labels, the footnote, badges.
+
+### Named Rules
+**The Sentence Case Rule.** No uppercase labels, no letter-spaced small caps, no kicker text above headings. Labels are sentence case at 12px in the muted color.
+
+## Layout
+
+A centered column, max 1280px (max-w-7xl), with 16px side padding on phones and 24px from 640px up. Sections stack with 24px between them.
+
+Order on the page: top bar, title row with the period toggle, four stat cards, stale-price alert, then the holdings and the side column, then a footnote.
+
+**Breakpoints** (Tailwind defaults):
+- **sm (640px):** period toggle shows full labels (Today, 1W, ... Since purchase) and sits to the right of the title; below it, the toggle is a six-column grid under the title with short labels. Card insets grow from 12px to 24px; card gap from 12px to 16px.
+- **md (768px):** the nav moves from the bottom bar into the top bar. The holdings table shows the Price column and all three return columns, and the return toggle hides.
+- **lg (1024px):** stat cards go to four across (below, the total spans the full row and the three returns sit three across). The content splits into two thirds holdings and one third side column (Benchmarks above Price sources). The Qty column appears.
+- **xl (1280px):** the opened row's detail grid goes to six columns (two on phones, three from sm).
+
+### Named Rules
+**The Verdict First Rule.** Below lg, Benchmarks comes before Holdings, so the "did I beat it" answer is read before the long list. Price sources come after Holdings.
+
+**The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding; the page gets 80px bottom padding so it never covers content.
+
+**The One Return Column Rule.** Below md, the holdings table shows Asset, Value and one return column. A TRY / USD / Real toggle in the Holdings card header picks which one.
+
+## Elevation & Depth
+
+Nearly flat. Cards carry the stock shadcn `shadow-sm` and a 1px border; outline buttons and toggles carry `shadow-xs`. Depth otherwise comes from tone: muted group rows, the muted open row, and in dark a card one step lighter than the page. Only the dropdown menu floats (`shadow-md`).
+
+### Named Rules
+**The Hairline Rule.** Separation is a 1px border or a tone step. No heavy or offset shadows, no gradients.
+
+## Shapes
+
+Soft, small radii from one base of 10px: 6px, 8px for buttons, toggles and menus, 10px for the alert, 14px for cards. Badges and freshness dots are fully round. Tables have square rows that run edge to edge inside their card.
+
+## Components
+
+Stock shadcn/ui throughout. Only two small project components exist: the freshness dot and the signed figure.
+
+### Buttons
+- **Shape:** gently rounded (8px), 32px tall in the top bar.
+- **Nav:** the current page is a secondary button (muted fill); the others are ghost buttons.
+- **Theme menu:** a 32px outline icon button showing sun, moon or monitor, opening a radio menu (System, Light, Dark).
+- **Focus:** 3px ring in the ring color at 50%.
+
+### Toggle groups
+- **Style:** outline, joined, 32px tall. The selected item takes the accent fill.
+- **Uses:** language (EN / TR), period, and the phone return-column switch.
+
+### Badges
+- **Outline badge:** "Sample data" in the muted color; benchmark verdicts ("2.4% ahead", "2.8% behind") with green or red text on a neutral outline.
+
+### Cards
+- **Corner Style:** 14px.
+- **Background:** card color, 1px border, `shadow-sm`.
+- **Internal Padding:** 24px; stat cards drop to 12px sides and 16px top and bottom on phones.
+
+### Stale-price alert
+- Stock shadcn alert recolored with warn-bg, warn-border and an amber warning icon. Title plus a short bulleted list, one line per troubled source. Text stays foreground color.
+
+### Holdings table
+- Grouped by asset class. Each group starts with a muted row giving the class name, its share of the portfolio and its total.
+- **Asset cell (ticker headline, name and specs as subtitle):** the ticker leads in 500 weight: THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text: the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), the quantity on screens below lg, then the freshness dot and age. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
+- **Columns:** Asset, Qty (lg+), Price (md+), Value, TRY, USD, Real. There is one Price column, the bid, in muted text.
+- **Opening a row:** the whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
+- **Detail row:** Bid, Ask and Spread appear only when the holding has a dealer spread (gold, cash, stocks, crypto). Funds and plain lira show no spread; on phones they show Price here instead, since the Price column is hidden. Then cost, purchase date, gain and source with its age.
+
+### Freshness dot
+- 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.
+
+### Top bar
+- Sticky, 56px, page background, bottom border. Wordmark "Outpace" in 600 with tight tracking, then nav, then on the right: Sample data badge, EN/TR toggle, theme menu.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** use stock shadcn/ui components and the existing tokens before writing anything custom.
+- **Do** keep green and red on figures only, and show every return in all three forms (TRY, USD, real) somewhere on the screen.
+- **Do** show a freshness dot and age wherever a price appears.
+- **Do** lead a holding with its ticker (ticker headline, name and specs as subtitle). Only a deposit, which has no ticker, leads with its name.
+- **Do** check every screen at 360px and in both themes and both languages.
+
+### Don't:
+- **Don't** use amber for anything but an old price.
+- **Don't** add bid, ask or spread columns to the table; they belong in the opened row, and only where a dealer spread exists.
+- **Don't** add uppercase kickers, eyebrows, gradients, or decorative color.
+- **Don't** bring back the exchange-board look of the rejected Portföy design.

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Portföy</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#E9EEEA;--paper2:#DFE6E1;--ink:#1D2B2C;--ink2:#4C5C5B;--rule:#BFCAC4;
+--try:#A8383B;--usd:#2F6E4E;--real:#2E5E94;--gold:#C9792C;--fund:#7D4A7A;--bist:#8A4E2E}
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:var(--paper);color:var(--ink);font:400 14px/1.4 Archivo,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:208px 1fr}
+nav{background:var(--ink);color:#DCE5E0;padding:28px 20px;display:flex;flex-direction:column;gap:4px}
+nav b{font:700 18px/1 Archivo;font-stretch:115%;letter-spacing:.01em;margin-bottom:28px}
+nav a{padding:9px 12px;border-radius:6px;color:#AFC0B9}
+nav a.on{background:#2D3E3F;color:#fff}
+nav .lang{margin-top:auto;display:flex;gap:4px;font-size:12px}
+nav .lang span{padding:4px 8px;border:1px solid #3B4C4C;border-radius:4px}
+nav .lang .on{background:#DCE5E0;color:var(--ink)}
+main{padding:28px 36px;display:flex;flex-direction:column;gap:22px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font:600 15px Archivo;color:var(--ink2)}
+.tabs{display:flex;border:1px solid var(--rule);border-radius:7px;overflow:hidden}
+.tabs span{padding:7px 14px;font-size:13px;border-right:1px solid var(--rule)}
+.tabs span:last-child{border:0}.tabs .on{background:var(--ink);color:#fff}
+.band{display:grid;grid-template-columns:340px repeat(3,1fr) 380px;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);padding:18px 0}
+.total small,.ret small{display:block;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.total strong{font:700 46px/1 Archivo;font-stretch:88%;letter-spacing:-.02em}
+.total em{display:block;font-style:normal;font-size:12px;color:var(--ink2);margin-top:8px}
+.ret{padding-left:20px;border-left:1px solid var(--rule)}
+.ret strong{font:700 30px/1 Archivo;font-stretch:88%}
+.ret span{display:block;margin-top:6px;font-size:13px;color:var(--ink2)}
+.ret.t strong{color:var(--try)}.ret.u strong{color:var(--usd)}.ret.r strong{color:var(--real)}
+.chart{padding-left:20px;border-left:1px solid var(--rule)}
+.chart small{font-size:12px;color:var(--ink2)}
+.group{background:var(--paper2);border-radius:4px;padding:4px 0 6px}
+.gh{display:flex;align-items:baseline;gap:12px;padding:10px 16px 6px}
+.gh i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.gh b{font:700 14px Archivo;font-stretch:110%}
+.gh span{color:var(--ink2);font-size:12px}
+.gh .v{margin-left:auto;font-weight:600;color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+th{font:500 12px Archivo;color:var(--ink2);text-align:right;padding:6px 16px;border-bottom:1px solid var(--rule)}
+th:first-child,td:first-child{text-align:left}
+td{padding:8px 16px;text-align:right;border-bottom:1px solid #D2DBD6}
+tr:last-child td{border:0}
+td .n{font-weight:600}td .d{display:block;font-size:12px;color:var(--ink2)}
+.pos{color:var(--usd)}.neg{color:var(--try)}
+.age{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.age i{width:14px;height:0;border-top:2px solid var(--ink)}
+.age.pend i{border-top-style:dashed}
+.age.stale i{width:7px;border-color:var(--gold)}.age.stale{color:#8E5418}
+.open td{background:#F3F6F4}
+.open .det{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+</style></head><body>
+<nav><b>Portföy</b><a class="on">Genel bakış</a><a>İşlemler</a><a>Varlıklar</a><a>Midas'tan aktar</a><a>Ayarlar</a>
+<div class="lang"><span class="on">TR</span><span>EN</span></div></nav>
+<main>
+<header><h1>Örnek veri · 28 Ekim 2026</h1>
+<div class="tabs"><span>Bugün</span><span>1H</span><span>1A</span><span>YB</span><span>1Y</span><span class="on">Alıştan beri</span></div></header>
+<section class="band">
+ <div class="total"><small>Toplam değer</small><strong>₺1.284.650</strong><em>$25.840 · TÜFE Eylül 2026'ya göre</em></div>
+ <div class="ret t"><small>TL getiri</small><strong>+%38,4</strong><span>+₺356.200</span></div>
+ <div class="ret u"><small>Dolar getirisi</small><strong>+%9,1</strong><span>+$2.150</span></div>
+ <div class="ret r"><small>Reel getiri</small><strong>+%4,2</strong><span>enflasyon %32,8</span></div>
+ <div class="chart"><small>Nominal ve reel değer · taralı alan enflasyonun yediği</small>
+ <svg width="360" height="74" viewBox="0 0 360 74"><defs><pattern id="h" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="4" stroke="#2E5E94" stroke-width="1"/></pattern></defs>
+ <path d="M0 64 C60 58 100 50 150 42 S260 22 360 8 L360 34 C280 40 220 46 150 52 S60 62 0 66Z" fill="url(#h)" opacity=".55"/>
+ <path d="M0 64 C60 58 100 50 150 42 S260 22 360 8" fill="none" stroke="#A8383B" stroke-width="2"/>
+ <path d="M0 66 C60 62 100 56 150 52 S280 40 360 34" fill="none" stroke="#2E5E94" stroke-width="2"/></svg></div>
+</section>
+<div class="cols">
+<div class="group"><div class="gh"><i style="background:var(--gold)"></i><b>Altın</b><span>Kapalıçarşı alış fiyatı</span><span class="v">₺373.380</span></div>
+<table><tr><th>Varlık</th><th>Miktar</th><th>Değer</th><th>TL</th><th>USD</th><th>Reel</th><th>Fiyat</th></tr>
+<tr><td><span class="n">Gram altın</span></td><td>25 g</td><td>₺161.775</td><td class="pos">+%61,2</td><td class="pos">+%27,0</td><td class="pos">+%21,4</td><td><span class="age"><i></i>3 dk</span></td></tr>
+<tr class="open"><td><span class="n">Çeyrek altın</span><span class="det">Alış ₺10.392 · Satış ₺10.632 · makas %2,3</span></td><td>6 adet</td><td>₺62.354</td><td class="pos">+%54,8</td><td class="pos">+%21,9</td><td class="pos">+%16,6</td><td><span class="age stale"><i></i>2 sa önce</span></td></tr>
+<tr><td><span class="n">Cumhuriyet altını</span></td><td>2 adet</td><td>₺86.164</td><td class="pos">+%48,1</td><td class="pos">+%16,7</td><td class="pos">+%11,5</td><td><span class="age stale"><i></i>2 sa önce</span></td></tr>
+<tr><td><span class="n">22 ayar bilezik</span></td><td>10,5 g</td><td>₺63.087</td><td class="pos">+%39,0</td><td class="pos">+%9,6</td><td class="pos">+%4,7</td><td><span class="age stale"><i></i>2 sa önce</span></td></tr></table></div>
+<div class="group"><div class="gh"><i style="background:var(--fund)"></i><b>TEFAS fonları</b><span>günlük fiyat</span><span class="v">₺278.700</span></div>
+<table><tr><th>Varlık</th><th>Pay</th><th>Değer</th><th>TL</th><th>USD</th><th>Reel</th><th>Fiyat</th></tr>
+<tr><td><span class="n">TTE</span><span class="d">İş Portföy BIST Teknoloji</span></td><td>184.500</td><td>₺182.400</td><td class="pos">+%22,6</td><td class="neg">−%3,4</td><td class="neg">−%7,7</td><td><span class="age pend"><i></i>27 Eki</span></td></tr>
+<tr><td><span class="n">MAC</span><span class="d">Marmara Capital Hisse</span></td><td>2.140</td><td>₺96.300</td><td class="pos">+%44,9</td><td class="pos">+%14,2</td><td class="pos">+%9,1</td><td><span class="age pend"><i></i>27 Eki</span></td></tr></table>
+<div class="gh"><i style="background:var(--usd)"></i><b>Döviz ve nakit</b><span>TCMB + canlı kur</span><span class="v">₺248.400</span></div>
+<table><tr><td><span class="n">ABD doları</span></td><td>$3.200</td><td>₺159.100</td><td class="pos">+%19,2</td><td>%0,0</td><td class="neg">−%10,2</td><td><span class="age"><i></i>1 dk</span></td></tr>
+<tr><td><span class="n">Euro</span></td><td>€1.550</td><td>₺89.300</td><td class="pos">+%24,8</td><td class="pos">+%4,7</td><td class="neg">−%6,0</td><td><span class="age"><i></i>1 dk</span></td></tr></table></div>
+</div></main></body></html>

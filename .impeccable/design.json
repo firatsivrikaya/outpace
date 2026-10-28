@@ -1,0 +1,708 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-28T20:47:26+00:00",
+  "title": "Design System: Outpace",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Near Black",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "Off White",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Mist Gray",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Slate Text",
+        "canonical": "oklch(0.52 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "accent": {
+        "role": "neutral",
+        "displayName": "Mist Gray (accent)",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline Gray",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Field Hairline",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "ring": {
+        "role": "neutral",
+        "displayName": "Focus Gray",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "gain": {
+        "role": "semantic",
+        "displayName": "Gain Green",
+        "canonical": "oklch(0.52 0.13 155)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 155)",
+          "oklch(0.27 0.089 155)",
+          "oklch(0.39 0.129 155)",
+          "oklch(0.51 0.130 155)",
+          "oklch(0.63 0.130 155)",
+          "oklch(0.75 0.116 155)",
+          "oklch(0.86 0.079 155)",
+          "oklch(0.95 0.050 155)"
+        ]
+      },
+      "loss": {
+        "role": "semantic",
+        "displayName": "Loss Red",
+        "canonical": "oklch(0.55 0.2 27)",
+        "tonalRamp": [
+          "oklch(0.15 0.076 27)",
+          "oklch(0.27 0.137 27)",
+          "oklch(0.39 0.199 27)",
+          "oklch(0.51 0.200 27)",
+          "oklch(0.63 0.200 27)",
+          "oklch(0.75 0.178 27)",
+          "oklch(0.86 0.122 27)",
+          "oklch(0.95 0.076 27)"
+        ]
+      },
+      "warn": {
+        "role": "semantic",
+        "displayName": "Stale Amber",
+        "canonical": "oklch(0.55 0.13 70)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 70)",
+          "oklch(0.27 0.089 70)",
+          "oklch(0.39 0.129 70)",
+          "oklch(0.51 0.130 70)",
+          "oklch(0.63 0.130 70)",
+          "oklch(0.75 0.116 70)",
+          "oklch(0.86 0.079 70)",
+          "oklch(0.95 0.050 70)"
+        ]
+      },
+      "warn-bg": {
+        "role": "semantic",
+        "displayName": "Amber Wash",
+        "canonical": "oklch(0.97 0.04 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.015 85)",
+          "oklch(0.27 0.027 85)",
+          "oklch(0.39 0.040 85)",
+          "oklch(0.51 0.040 85)",
+          "oklch(0.63 0.040 85)",
+          "oklch(0.75 0.036 85)",
+          "oklch(0.86 0.024 85)",
+          "oklch(0.95 0.015 85)"
+        ]
+      },
+      "warn-border": {
+        "role": "semantic",
+        "displayName": "Amber Edge",
+        "canonical": "oklch(0.88 0.09 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.034 85)",
+          "oklch(0.27 0.062 85)",
+          "oklch(0.39 0.089 85)",
+          "oklch(0.51 0.090 85)",
+          "oklch(0.63 0.090 85)",
+          "oklch(0.75 0.080 85)",
+          "oklch(0.86 0.055 85)",
+          "oklch(0.95 0.034 85)"
+        ]
+      },
+      "background-dark": {
+        "role": "neutral",
+        "displayName": "Paper White (dark)",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "foreground-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "card-dark": {
+        "role": "neutral",
+        "displayName": "Card White (dark)",
+        "canonical": "oklch(0.18 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Near Black (dark)",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "primary-foreground-dark": {
+        "role": "primary",
+        "displayName": "Off White (dark)",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Mist Gray (dark)",
+        "canonical": "oklch(0.269 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "muted-foreground-dark": {
+        "role": "neutral",
+        "displayName": "Slate Text (dark)",
+        "canonical": "oklch(0.72 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "accent-dark": {
+        "role": "neutral",
+        "displayName": "Mist Gray (accent) (dark)",
+        "canonical": "oklch(0.269 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "Hairline Gray (dark)",
+        "canonical": "oklch(1 0 0 / 10%)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "input-dark": {
+        "role": "neutral",
+        "displayName": "Field Hairline (dark)",
+        "canonical": "oklch(1 0 0 / 15%)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "ring-dark": {
+        "role": "neutral",
+        "displayName": "Focus Gray (dark)",
+        "canonical": "oklch(0.556 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.000 0)",
+          "oklch(0.27 0.000 0)",
+          "oklch(0.39 0.000 0)",
+          "oklch(0.51 0.000 0)",
+          "oklch(0.63 0.000 0)",
+          "oklch(0.75 0.000 0)",
+          "oklch(0.86 0.000 0)",
+          "oklch(0.95 0.000 0)"
+        ]
+      },
+      "gain-dark": {
+        "role": "semantic",
+        "displayName": "Gain Green (dark)",
+        "canonical": "oklch(0.75 0.14 155)",
+        "tonalRamp": [
+          "oklch(0.15 0.053 155)",
+          "oklch(0.27 0.096 155)",
+          "oklch(0.39 0.139 155)",
+          "oklch(0.51 0.140 155)",
+          "oklch(0.63 0.140 155)",
+          "oklch(0.75 0.125 155)",
+          "oklch(0.86 0.086 155)",
+          "oklch(0.95 0.053 155)"
+        ]
+      },
+      "loss-dark": {
+        "role": "semantic",
+        "displayName": "Loss Red (dark)",
+        "canonical": "oklch(0.72 0.16 25)",
+        "tonalRamp": [
+          "oklch(0.15 0.061 25)",
+          "oklch(0.27 0.110 25)",
+          "oklch(0.39 0.159 25)",
+          "oklch(0.51 0.160 25)",
+          "oklch(0.63 0.160 25)",
+          "oklch(0.75 0.143 25)",
+          "oklch(0.86 0.098 25)",
+          "oklch(0.95 0.061 25)"
+        ]
+      },
+      "warn-dark": {
+        "role": "semantic",
+        "displayName": "Stale Amber (dark)",
+        "canonical": "oklch(0.82 0.13 80)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 80)",
+          "oklch(0.27 0.089 80)",
+          "oklch(0.39 0.129 80)",
+          "oklch(0.51 0.130 80)",
+          "oklch(0.63 0.130 80)",
+          "oklch(0.75 0.116 80)",
+          "oklch(0.86 0.079 80)",
+          "oklch(0.95 0.050 80)"
+        ]
+      },
+      "warn-bg-dark": {
+        "role": "semantic",
+        "displayName": "Amber Wash (dark)",
+        "canonical": "oklch(0.82 0.13 80 / 8%)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 80)",
+          "oklch(0.27 0.089 80)",
+          "oklch(0.39 0.129 80)",
+          "oklch(0.51 0.130 80)",
+          "oklch(0.63 0.130 80)",
+          "oklch(0.75 0.116 80)",
+          "oklch(0.86 0.079 80)",
+          "oklch(0.95 0.050 80)"
+        ]
+      },
+      "warn-border-dark": {
+        "role": "semantic",
+        "displayName": "Amber Edge (dark)",
+        "canonical": "oklch(0.82 0.13 80 / 30%)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 80)",
+          "oklch(0.27 0.089 80)",
+          "oklch(0.39 0.129 80)",
+          "oklch(0.51 0.130 80)",
+          "oklch(0.63 0.130 80)",
+          "oklch(0.75 0.116 80)",
+          "oklch(0.86 0.079 80)",
+          "oklch(0.95 0.050 80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Stat card figures (total and the three returns)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles and the wordmark."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Table cells, descriptions, alert text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Subtitles, freshness labels, group rows, detail labels, badges, footnote."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-xs",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Outline buttons and toggle groups."
+      },
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Cards."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "Dropdown menu, the only floating surface."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent)",
+        "purpose": "Focus on buttons, toggles and badges."
+      }
+    ],
+    "motion": [
+      {
+        "name": "color-transition",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Hover fills on buttons, toggles and table rows."
+      },
+      {
+        "name": "chevron-rotate",
+        "value": "transform 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Row chevron turns 90 degrees when a holding opens."
+      },
+      {
+        "name": "menu-enter",
+        "value": "fade-in + zoom-in-95 + slide 8px",
+        "purpose": "Dropdown menu open and close (tw-animate-css)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Nav Button (current)",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Current page in the nav; muted fill.",
+      "html": "<button class=\"ds-btn-secondary\" aria-current=\"page\">Overview</button>",
+      "css": ".ds-btn-secondary { font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; height:32px; padding:0 12px; border:0; border-radius:8px; background:var(--secondary, oklch(0.97 0 0)); color:var(--secondary-foreground, oklch(0.205 0 0)); font-size:14px; font-weight:500; cursor:pointer; transition:background .15s; } .ds-btn-secondary:hover { background:color-mix(in oklch, var(--secondary, oklch(0.97 0 0)) 80%, transparent); } .ds-btn-secondary:focus-visible { outline:none; box-shadow:0 0 0 3px color-mix(in oklch, var(--ring, oklch(0.708 0 0)) 50%, transparent); }"
+    },
+    {
+      "name": "Nav Button (ghost)",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Other nav items; no fill until hover.",
+      "html": "<button class=\"ds-btn-ghost\">Transactions</button>",
+      "css": ".ds-btn-ghost { font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; height:32px; padding:0 12px; border:0; border-radius:8px; background:transparent; color:var(--foreground, oklch(0.145 0 0)); font-size:14px; font-weight:500; cursor:pointer; transition:background .15s; } .ds-btn-ghost:hover { background:var(--accent, oklch(0.97 0 0)); } .ds-btn-ghost:focus-visible { outline:none; box-shadow:0 0 0 3px color-mix(in oklch, var(--ring, oklch(0.708 0 0)) 50%, transparent); }"
+    },
+    {
+      "name": "Theme Menu Button",
+      "kind": "button",
+      "refersTo": "button-outline-icon",
+      "description": "32px outline icon button that opens the System / Light / Dark menu.",
+      "html": "<button class=\"ds-btn-icon\" aria-label=\"Theme\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\"/></svg></button>",
+      "css": ".ds-btn-icon { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:1px solid var(--border, oklch(0.922 0 0)); border-radius:8px; background:var(--background, oklch(1 0 0)); color:var(--foreground, oklch(0.145 0 0)); box-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05); cursor:pointer; transition:background .15s; } .ds-btn-icon:hover { background:var(--accent, oklch(0.97 0 0)); } .ds-btn-icon:focus-visible { outline:none; box-shadow:0 0 0 3px color-mix(in oklch, var(--ring, oklch(0.708 0 0)) 50%, transparent); }"
+    },
+    {
+      "name": "Toggle Group",
+      "kind": "chip",
+      "refersTo": "toggle-outline",
+      "description": "Joined outline toggles for language, period and the phone return column.",
+      "html": "<div class=\"ds-toggle-group\" role=\"group\"><button class=\"ds-toggle\">Today</button><button class=\"ds-toggle\">1W</button><button class=\"ds-toggle\">1Y</button><button class=\"ds-toggle\" data-state=\"on\">Since purchase</button></div>",
+      "css": ".ds-toggle-group { display:inline-flex; border-radius:8px; box-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-toggle { font-family:'Geist Variable', ui-sans-serif, system-ui, sans-serif; height:32px; min-width:32px; padding:0 12px; border:1px solid var(--input, oklch(0.922 0 0)); border-left-width:0; background:transparent; color:var(--foreground, oklch(0.145 0 0)); font-size:14px; font-weight:500; cursor:pointer; transition:background .15s; } .ds-toggle:first-child { border-left-width:1px; border-radius:8px 0 0 8px; } .ds-toggle:last-child { border-radius:0 8px 8px 0; } .ds-toggle:hover { background:var(--accent, oklch(0.97 0 0)); } .ds-toggle[data-state=on] { background:var(--accent, oklch(0.97 0 0)); color:var(--accent-foreground, oklch(0.205 0 0)); } .ds-toggle:focus-visible { outline:none; box-shadow:0 0 0 3px color-mix(in oklch, var(--ring, oklch(0.708 0 0)) 50%, transparent); }"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "One of the four headline cards: label, signed figure, muted sub-line.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-label\">USD return</div><div class=\"ds-card-figure ds-gain\">+11.7%</div><div class=\"ds-card-sub\">+$3,749</div></div>",
+      "css": ".ds-card { font-family:'Geist Variable', ui-sans-serif, system-ui, sans-serif; font-feature-settings:'tnum'; display:flex; flex-direction:column; gap:8px; padding:24px; border:1px solid var(--border, oklch(0.922 0 0)); border-radius:14px; background:var(--card, oklch(1 0 0)); color:var(--card-foreground, oklch(0.145 0 0)); box-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); width:240px; } .ds-card-label { font-size:14px; color:var(--muted-foreground, oklch(0.52 0 0)); } .ds-card-figure { font-size:30px; font-weight:600; letter-spacing:-0.025em; line-height:1.2; } .ds-card-sub { font-size:14px; color:var(--muted-foreground, oklch(0.52 0 0)); } .ds-gain { color:var(--gain, oklch(0.52 0.13 155)); }"
+    },
+    {
+      "name": "Benchmark Verdict Badge",
+      "kind": "chip",
+      "refersTo": "badge-outline",
+      "description": "Outline badge with green or red text saying how far ahead or behind a benchmark the portfolio is.",
+      "html": "<span class=\"ds-badge ds-ahead\">2.4% ahead</span> <span class=\"ds-badge ds-behind\">2.8% behind</span>",
+      "css": ".ds-badge { font-family:'Geist Variable', ui-sans-serif, system-ui, sans-serif; font-feature-settings:'tnum'; display:inline-flex; align-items:center; padding:2px 8px; border:1px solid var(--border, oklch(0.922 0 0)); border-radius:9999px; font-size:12px; font-weight:500; white-space:nowrap; } .ds-ahead { color:var(--gain, oklch(0.52 0.13 155)); } .ds-behind { color:var(--loss, oklch(0.55 0.2 27)); }"
+    },
+    {
+      "name": "Stale-Price Alert",
+      "kind": "custom",
+      "refersTo": "alert-stale",
+      "description": "The only amber surface: lists sources whose prices are old or missing.",
+      "html": "<div class=\"ds-alert\" role=\"alert\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"ds-alert-icon\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg><div><div class=\"ds-alert-title\">Some prices are not current</div><ul class=\"ds-alert-list\"><li>Grand Bazaar prices are 2 hours old.</li><li>İş Yatırım is not answering. BIST stocks use yesterday's close.</li></ul></div></div>",
+      "css": ".ds-alert { font-family:'Geist Variable', ui-sans-serif, system-ui, sans-serif; display:grid; grid-template-columns:16px 1fr; gap:12px; padding:12px 16px; border:1px solid var(--warn-border, oklch(0.88 0.09 85)); border-radius:10px; background:var(--warn-bg, oklch(0.97 0.04 85)); color:var(--foreground, oklch(0.145 0 0)); font-size:14px; } .ds-alert-icon { color:var(--warn, oklch(0.55 0.13 70)); margin-top:2px; } .ds-alert-title { font-weight:500; letter-spacing:-0.01em; } .ds-alert-list { margin:2px 0 0; padding-left:16px; color:var(--muted-foreground, oklch(0.52 0 0)); }"
+    },
+    {
+      "name": "Freshness Dot",
+      "kind": "custom",
+      "refersTo": "freshness-dot",
+      "description": "The one price-age scale: green live, gray waiting, amber old, red failed, always with a text label.",
+      "html": "<div class=\"ds-fresh-list\"><span class=\"ds-fresh\"><i class=\"ds-dot ds-live\"></i>Live · 1 min ago</span><span class=\"ds-fresh\"><i class=\"ds-dot ds-pending\"></i>Waiting · 21 h ago</span><span class=\"ds-fresh\"><i class=\"ds-dot ds-stale\"></i>Old · 2 h ago</span><span class=\"ds-fresh\"><i class=\"ds-dot ds-failed\"></i>No answer · 18 h ago</span></div>",
+      "css": ".ds-fresh-list { display:flex; flex-direction:column; gap:8px; } .ds-fresh { font-family:'Geist Variable', ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted-foreground, oklch(0.52 0 0)); } .ds-dot { width:6px; height:6px; border-radius:9999px; flex-shrink:0; } .ds-live { background:var(--gain, oklch(0.52 0.13 155)); } .ds-pending { background:color-mix(in oklch, var(--muted-foreground, oklch(0.52 0 0)) 50%, transparent); } .ds-stale { background:var(--warn, oklch(0.55 0.13 70)); } .ds-failed { background:var(--loss, oklch(0.55 0.2 27)); }"
+    },
+    {
+      "name": "Holding Row",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Ticker headline, name and specs as subtitle, freshness under it; one Price column (the bid), value and signed returns.",
+      "html": "<table class=\"ds-table\"><tbody><tr class=\"ds-group\"><td colspan=\"4\">Gold <span>20.9% of portfolio</span></td></tr><tr class=\"ds-row\" tabindex=\"0\"><td><div class=\"ds-asset\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"ds-chev\"><path d=\"m9 18 6-6-6-6\"/></svg><div><div class=\"ds-name\">CEYREK</div><div class=\"ds-sub\">Quarter gold coin · 1.75 g, 22 karat</div><div class=\"ds-sub\"><i class=\"ds-dot2\"></i> 2 h ago</div></div></div></td><td class=\"ds-num ds-muted\">10,392</td><td class=\"ds-num ds-strong\">₺62,352</td><td class=\"ds-num ds-gain\">+70.0%</td></tr></tbody></table>",
+      "css": ".ds-table { font-family:'Geist Variable', ui-sans-serif, system-ui, sans-serif; font-feature-settings:'tnum'; border-collapse:collapse; font-size:14px; width:520px; color:var(--foreground, oklch(0.145 0 0)); } .ds-table td { padding:8px; border-bottom:1px solid var(--border, oklch(0.922 0 0)); vertical-align:middle; } .ds-group td { background:color-mix(in oklch, var(--muted, oklch(0.97 0 0)) 50%, transparent); font-size:12px; font-weight:500; padding:8px 24px; } .ds-group span { font-weight:400; color:var(--muted-foreground, oklch(0.52 0 0)); margin-left:8px; } .ds-row { cursor:pointer; transition:background .15s; } .ds-row:hover { background:color-mix(in oklch, var(--muted, oklch(0.97 0 0)) 50%, transparent); } .ds-row:focus-visible { outline:2px solid color-mix(in oklch, var(--ring, oklch(0.708 0 0)) 50%, transparent); } .ds-row td:first-child { padding-left:24px; } .ds-asset { display:flex; gap:8px; align-items:flex-start; } .ds-chev { color:var(--muted-foreground, oklch(0.52 0 0)); margin-top:2px; } .ds-name { font-weight:500; } .ds-sub { font-size:12px; color:var(--muted-foreground, oklch(0.52 0 0)); display:flex; align-items:center; gap:6px; } .ds-dot2 { width:6px; height:6px; border-radius:9999px; background:var(--warn, oklch(0.55 0.13 70)); } .ds-num { text-align:right; white-space:nowrap; } .ds-muted { color:var(--muted-foreground, oklch(0.52 0 0)); } .ds-strong { font-weight:500; } .ds-gain { color:var(--gain, oklch(0.52 0.13 155)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Category Standard, Done Cleanly",
+    "overview": "Outpace uses stock shadcn/ui components on the shadcn neutral palette, held to the craft level of the Linear and Vercel dashboards. Nothing on the screen is bespoke. Cards, tables, toggle groups, badges, an alert and a dropdown menu do all the work. The product's own ideas carry the page: the three returns (TRY, USD, real) and the benchmark verdicts against Turkish CPI, the S&P 500 and the Nasdaq 100.\n\nThe page is dense but calm. Grays do the structure, and color is kept for meaning: green and red on figures, amber for an old price. Every number uses tabular figures so columns line up. Light and dark are equal themes. The theme follows the device by default, and a menu in the top bar can fix it to light or dark.",
+    "keyCharacteristics": [
+      "Stock shadcn/ui components with the neutral palette, light and dark.",
+      "Geist for everything, tabular figures on by default.",
+      "Color only where it carries meaning: gain, loss, freshness, stale-price alert.",
+      "Thin borders and near-flat cards; depth comes from tone, not shadow.",
+      "One layout from 360px phones to wide desktops, with a bottom nav on phones."
+    ],
+    "rules": [
+      {
+        "name": "The Figures Only Rule",
+        "body": "Green and red color figures, never surfaces, icons, borders or headings. A return is green above +0.05%, red below −0.05%, and plain foreground in between. Negative numbers use a true minus sign (−).",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Means Old Rule",
+        "body": "Amber marks an old price and nothing else: the stale-price alert and the \"old\" freshness dot.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Dot Scale Rule",
+        "body": "Price freshness has one scale, used everywhere a price age appears (holding rows, price sources): green live, gray waiting, amber old, red failed. The dot is a 6px circle next to a short muted label; the label always says the age in words, so color is never the only signal.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "No uppercase labels, no letter-spaced small caps, no kicker text above headings. Labels are sentence case at 12px in the muted color.",
+        "section": "typography"
+      },
+      {
+        "name": "The Verdict First Rule",
+        "body": "Below lg, Benchmarks comes before Holdings, so the \"did I beat it\" answer is read before the long list. Price sources come after Holdings.",
+        "section": "layout"
+      },
+      {
+        "name": "The Phone Bottom Nav Rule",
+        "body": "Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding; the page gets 80px bottom padding so it never covers content.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Return Column Rule",
+        "body": "Below md, the holdings table shows Asset, Value and one return column. A TRY / USD / Real toggle in the Holdings card header picks which one.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Separation is a 1px border or a tone step. No heavy or offset shadows, no gradients.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use stock shadcn/ui components and the existing tokens before writing anything custom.",
+      "**Do** keep green and red on figures only, and show every return in all three forms (TRY, USD, real) somewhere on the screen.",
+      "**Do** show a freshness dot and age wherever a price appears.",
+      "**Do** lead a holding with its ticker (ticker headline, name and specs as subtitle). Only a deposit, which has no ticker, leads with its name.",
+      "**Do** check every screen at 360px and in both themes and both languages."
+    ],
+    "donts": [
+      "**Don't** use amber for anything but an old price.",
+      "**Don't** add bid, ask or spread columns to the table; they belong in the opened row, and only where a dealer spread exists.",
+      "**Don't** add uppercase kickers, eyebrows, gradients, or decorative color.",
+      "**Don't** bring back the exchange-board look of the rejected Portföy design."
+    ]
+  }
+}

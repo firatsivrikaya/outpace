@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Portföy</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--board:#141517;--row:#1C1E21;--line:#2C2F33;--lit:#F2F0EA;--dim:#9A9A94;--amber:#F2B33D;--red:#E5534B;--green:#3FB27F}
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:var(--board);color:var(--lit);font:400 14px/1.4 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:28px;padding:18px 40px;border-bottom:1px solid var(--line)}
+header b{font:700 18px Archivo;font-stretch:115%;color:var(--amber)}
+header a{color:var(--dim)}header a.on{color:var(--lit)}
+header .r{margin-left:auto;display:flex;gap:8px;font-size:12px}
+header .r span{padding:4px 9px;border:1px solid var(--line);border-radius:4px}
+header .r .on{background:var(--lit);color:var(--board)}
+main{padding:24px 40px;display:grid;grid-template-columns:420px 1fr;gap:28px}
+.summary{display:flex;flex-direction:column;gap:2px}
+.slot{background:var(--row);padding:16px 18px;display:flex;justify-content:space-between;align-items:baseline}
+.slot small{font-size:12px;color:var(--dim);letter-spacing:.06em}
+.slot strong{font:700 34px/1 Archivo;font-stretch:80%;color:var(--amber)}
+.slot.big strong{font-size:52px;color:var(--lit)}
+.slot .s{font:600 22px Archivo;font-stretch:85%}
+.tabs{display:flex;gap:2px;margin-top:14px}
+.tabs span{flex:1;text-align:center;padding:8px 0;background:var(--row);font-size:12px;color:var(--dim)}
+.tabs .on{background:var(--amber);color:var(--board);font-weight:700}
+.stale{margin-top:14px;padding:12px 16px;border:1px dashed #6B5A33;color:var(--amber);font-size:13px}
+table{width:100%;border-collapse:separate;border-spacing:0 2px}
+th{font:600 12px Archivo;letter-spacing:.08em;color:var(--dim);text-align:right;padding:4px 14px}
+th:first-child,td:first-child{text-align:left}
+th.al{color:var(--green)}th.sa{color:var(--red)}
+td{background:var(--row);padding:10px 14px;text-align:right}
+td.cls{background:transparent;color:var(--amber);font:700 12px Archivo;letter-spacing:.1em;padding:14px 14px 4px}
+td .d{display:block;font-size:12px;color:var(--dim)}
+.al{color:#BDE8D2}.sa{color:#F4C2BE}
+.up{color:var(--green)}.dn{color:var(--red)}
+.old{color:var(--amber)}
+</style></head><body>
+<header><b>PORTFÖY</b><a class="on">Genel bakış</a><a>İşlemler</a><a>Varlıklar</a><a>Midas'tan aktar</a>
+<div class="r"><span>Örnek veri</span><span class="on">TR</span><span>EN</span></div></header>
+<main>
+<section class="summary">
+ <div class="slot big"><small>TOPLAM</small><strong>₺1.284.650</strong></div>
+ <div class="slot"><small>TL GETİRİ</small><span class="s up">+%38,4</span></div>
+ <div class="slot"><small>DOLAR GETİRİSİ</small><span class="s up">+%9,1</span></div>
+ <div class="slot"><small>REEL GETİRİ · TÜFE</small><span class="s up">+%4,2</span></div>
+ <div class="tabs"><span>BUGÜN</span><span>1H</span><span>1A</span><span>YB</span><span>1Y</span><span class="on">TÜMÜ</span></div>
+ <div class="stale">Kapalıçarşı fiyatları 2 saattir güncellenmedi. Son fiyat gösteriliyor.</div>
+</section>
+<section><table>
+<tr><th>VARLIK</th><th>MİKTAR</th><th class="al">ALIŞ</th><th class="sa">SATIŞ</th><th>DEĞER</th><th>TL</th><th>USD</th><th>REEL</th></tr>
+<tr><td class="cls" colspan="8">ALTIN</td></tr>
+<tr><td>Gram altın</td><td>25 g</td><td class="al">6.470,96</td><td class="sa">6.471,83</td><td>₺161.775</td><td class="up">+%61,2</td><td class="up">+%27,0</td><td class="up">+%21,4</td></tr>
+<tr><td>Çeyrek altın<span class="d old">2 sa önce</span></td><td>6</td><td class="al">10.392</td><td class="sa">10.632</td><td>₺62.354</td><td class="up">+%54,8</td><td class="up">+%21,9</td><td class="up">+%16,6</td></tr>
+<tr><td>Cumhuriyet altını<span class="d old">2 sa önce</span></td><td>2</td><td class="al">43.082</td><td class="sa">43.724</td><td>₺86.164</td><td class="up">+%48,1</td><td class="up">+%16,7</td><td class="up">+%11,5</td></tr>
+<tr><td class="cls" colspan="8">DÖVİZ</td></tr>
+<tr><td>ABD doları</td><td>3.200</td><td class="al">49,70</td><td class="sa">49,79</td><td>₺159.100</td><td class="up">+%19,2</td><td>%0,0</td><td class="dn">−%10,2</td></tr>
+<tr><td>Euro</td><td>1.550</td><td class="al">57,61</td><td class="sa">57,73</td><td>₺89.300</td><td class="up">+%24,8</td><td class="up">+%4,7</td><td class="dn">−%6,0</td></tr>
+<tr><td class="cls" colspan="8">TEFAS</td></tr>
+<tr><td>TTE<span class="d">İş Portföy BIST Teknoloji · 27 Eki</span></td><td>184.500</td><td class="al">0,9885</td><td class="sa">0,9885</td><td>₺182.400</td><td class="up">+%22,6</td><td class="dn">−%3,4</td><td class="dn">−%7,7</td></tr>
+<tr><td>MAC<span class="d">Marmara Capital Hisse · 27 Eki</span></td><td>2.140</td><td class="al">45,00</td><td class="sa">45,00</td><td>₺96.300</td><td class="up">+%44,9</td><td class="up">+%14,2</td><td class="up">+%9,1</td></tr>
+</table></section>
+</main></body></html>
