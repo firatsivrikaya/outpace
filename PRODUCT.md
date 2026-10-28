@@ -20,7 +20,7 @@ Outpace is a portfolio tracker that answers the question a nominal gain can't: d
 
 ## Positioning
 
-Every holding and the total are shown three ways from the same numbers: return in TRY, return in USD, and real return after TÜİK CPI. The portfolio also answers two yes/no questions: did it beat TÜFE, and did it beat the S&P 500 and the Nasdaq 100? Each benchmark is a "shadow" of the same deposits, made on the same days, so the answer is the same in lira or dollars. Turkish asset classes are first-class: TEFAS funds, BIST stocks, gram gold and physical coins (çeyrek, yarım, tam, Cumhuriyet) and 22-carat bracelets, each with buy and sell prices.
+Every holding and the total are shown three ways from the same numbers: return in TRY, return in USD, and real return after TÜİK CPI. The portfolio also answers two yes/no questions: did it beat TÜFE, and did it beat the S&P 500 and the Nasdaq 100? Each benchmark is a "shadow" of the same deposits, made on the same days. Each yardstick is measured once, in its own currency, so the TRY/USD display switch changes money amounts but never a percentage. See docs/architecture.md. Turkish asset classes are first-class: TEFAS funds, BIST stocks, gram gold and physical coins (çeyrek, yarım, tam, Cumhuriyet) and 22-carat bracelets, each with buy and sell prices.
 
 ## Operating Context
 
