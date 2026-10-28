@@ -1,0 +1,16 @@
+{
+ "Update_Date": "2026-10-29 00:10:01",
+ "USD": {
+  "Buying": 49.8039,
+  "Type": "Currency",
+  "Selling": 49.8458,
+  "Change": -0.03
+ },
+ "GRA": {
+  "Selling": 6516.58,
+  "Type": "Gold",
+  "Name": "GRAMALTIN",
+  "Change": -0.02,
+  "Buying": 6515.77
+ }
+}

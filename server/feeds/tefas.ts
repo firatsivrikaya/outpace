@@ -1,0 +1,47 @@
+import { parseDay, type Day } from '../domain.ts';
+import type { Point } from '../series.ts';
+import { fetchOk, type Feed } from './feed.ts';
+
+const URL = 'https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir';
+// In months. 60 is the longest the API answers; 120 comes back with no rows.
+const PERIOD = 60;
+
+export const seriesOf = (fund: string) => `TEFAS:${fund}`;
+
+export function parseTefas(body: unknown): Point[] {
+  const rows = (body as { resultList?: { tarih?: unknown; fiyat?: unknown }[] | null }).resultList;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('TEFAS returned no prices');
+  }
+  return rows.map((r) => {
+    const bid = Number(r.fiyat);
+    if (!(bid > 0)) {
+      throw new Error(`TEFAS price ${String(r.fiyat)} on ${String(r.tarih)}`);
+    }
+    return { day: parseDay(String(r.tarih)), bid };
+  });
+}
+
+export const tefas: Feed = {
+  id: 'tefas',
+  names: { en: 'TEFAS', tr: 'TEFAS' },
+  ttl: 60 * 60_000,
+  lag: 1,
+  wants: ({ store, need }) => need.funds.some((f) => store.points(seriesOf(f)).length === 0),
+  async pull({ store, fetch, need }) {
+    const newest: Day[] = [];
+    for (const fund of need.funds) {
+      const res = await fetchOk(fetch, URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
+      });
+      const points = parseTefas(await res.json());
+      store.putPoints(seriesOf(fund), points);
+      const last = points.reduce((max, p) => (p.day > max ? p.day : max), points[0].day);
+      newest.push(last);
+    }
+    // The source is only as current as its most behind fund.
+    return newest.sort()[0] ?? null;
+  },
+};

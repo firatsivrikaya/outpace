@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import type { Day } from './domain.ts';
+import { converter } from './money.ts';
+import { at, series } from './series.ts';
+
+const d = (s: string) => s as Day;
+
+describe('step series', () => {
+  const s = series('step', [{ day: d('2026-10-27'), bid: 49.7, ask: 49.79 }, { day: d('2026-10-23'), bid: 49.5 }]);
+
+  it('carries the last point forward over a weekend or holiday', () => {
+    expect(at(s, d('2026-10-29'))).toEqual({ bid: 49.7, ask: 49.79, estimated: false });
+    expect(at(s, d('2026-10-25'))).toEqual({ bid: 49.5, ask: 49.5, estimated: false });
+  });
+
+  it('has no value before its first point', () => {
+    expect(() => at(s, d('2026-10-22'))).toThrow();
+  });
+});
+
+describe('CPI series', () => {
+  // August → September +2%, September → October +1%: each point is the level on the 1st.
+  const cpi = series('cpi', [
+    { day: d('2026-08-01'), bid: 100 },
+    { day: d('2026-09-01'), bid: 102 },
+    { day: d('2026-10-01'), bid: 103.02 },
+  ]);
+
+  it('is exact on a published month', () => {
+    expect(at(cpi, d('2026-09-01'))).toEqual({ bid: 102, ask: 102, estimated: false });
+  });
+
+  it('interpolates geometrically: 16 September is 15 of 30 days in, 102 × 1.01^(15/30)', () => {
+    expect(at(cpi, d('2026-09-16')).bid).toBeCloseTo(102 * 1.01 ** 0.5, 10);
+    expect(at(cpi, d('2026-09-16')).estimated).toBe(false);
+  });
+
+  it('extends at the last monthly rate past the last month and says it is estimated', () => {
+    expect(at(cpi, d('2026-10-16'))).toEqual({ bid: expect.closeTo(103.02 * 1.01 ** (15 / 31), 10), ask: expect.anything(), estimated: true });
+    expect(at(cpi, d('2026-11-01')).bid).toBeCloseTo(103.02 * 1.01, 10);
+    expect(at(cpi, d('2026-12-01')).bid).toBeCloseTo(103.02 * 1.01 ** 2, 10);
+  });
+
+  it('has no value before its first month', () => {
+    expect(() => at(cpi, d('2026-07-31'))).toThrow();
+  });
+});
+
+describe('convert', () => {
+  const fx = {
+    USD: series('step', [{ day: d('2026-01-02'), bid: 40, ask: 41 }, { day: d('2026-10-27'), bid: 49.7, ask: 49.79 }]),
+    EUR: series('step', [{ day: d('2026-01-02'), bid: 47, ask: 48 }, { day: d('2026-10-27'), bid: 57.61, ask: 57.73 }]),
+  };
+  const convert = converter(fx);
+  const today = d('2026-10-29');
+
+  it('sells dollars for lira at the bid: $100 × 49.70 = ₺4,970', () => {
+    expect(convert(100, 'USD', 'TRY', today)).toBeCloseTo(4970, 9);
+  });
+
+  it('buys dollars with lira at the ask: ₺4,979 / 49.79 = $100', () => {
+    expect(convert(4979, 'TRY', 'USD', today)).toBeCloseTo(100, 9);
+  });
+
+  it('crosses euros to dollars through lira: €100 × 57.61 / 49.79', () => {
+    expect(convert(100, 'EUR', 'USD', today)).toBeCloseTo(5761 / 49.79, 9);
+  });
+
+  it('uses the rate of the day asked: $100 on 2 January is ₺4,000', () => {
+    expect(convert(100, 'USD', 'TRY', d('2026-01-02'))).toBe(4000);
+    expect(convert(123, 'TRY', 'TRY', today)).toBe(123);
+  });
+});

@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import type { Asset, AssetId, Day, Txn } from './domain.ts';
+import { buildReport, type Benchmark, type Market } from './report.ts';
+import { series, type Point } from './series.ts';
+
+const d = (s: string) => s as Day;
+const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
+const asset = (id: string, unit: Asset['unit']): Asset => ({
+  id: id as AssetId,
+  market: id.split(':')[0],
+  symbol: id.split(':')[1],
+  quote: 'TRY',
+  unit,
+  names: { en: id, tr: id },
+  priceSeries: id,
+});
+let n = 0;
+const txn = (assetId: string, day: string, kind: Txn['kind'], qty: number, price: number, fee = 0): Txn => ({
+  id: String(++n),
+  assetId: assetId as AssetId,
+  day: d(day),
+  kind,
+  qty,
+  price,
+  ccy: 'TRY',
+  fee,
+});
+const flatEur = series('step', pts([['2000-01-01', 1]]));
+
+describe('one gram gold buy', () => {
+  const gold = asset('GOLD:GAUTRY', 'g');
+  const market: Market = {
+    prices: new Map([[gold.id, series('step', pts([['2025-03-01', 1990, 2000], ['2026-10-01', 4000, 4010]]))]]),
+    fx: { USD: series('step', pts([['2025-03-01', 29.9, 30], ['2026-10-01', 39.9, 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2025-03-01', 100], ['2026-10-01', 150]])),
+  };
+  const cpi: Benchmark = { id: 'cpi', ccy: 'TRY', series: market.cpi };
+  const r = buildReport([gold], [txn('GOLD:GAUTRY', '2025-03-01', 'buy', 10, 2000)], market, [cpi], 'all', d('2026-10-01'));
+
+  it('values 10 g at the ₺4,000 bid: ₺40,000, and $1,000 at the 40 ask', () => {
+    expect(r.value.TRY).toBe(40_000);
+    expect(r.value.USD).toBeCloseTo(1000, 9);
+    expect(r.holdings[0]).toMatchObject({ qty: 10, bid: 4000, ask: 4010 });
+  });
+
+  it('TRY +100%: ₺40,000 / ₺20,000 - 1', () => {
+    expect(r.returns.try.ret).toBeCloseTo(1, 12);
+    expect(r.returns.try.gain).toBeCloseTo(20_000, 9);
+  });
+
+  it('USD +50%: ($40,000 / 40) / (₺20,000 / 30) - 1 = $1,000 / $666.67 - 1', () => {
+    expect(r.returns.usd.ret).toBeCloseTo(0.5, 12);
+    expect(r.returns.usd.gain).toBeCloseTo(1000 - 20_000 / 30, 9);
+  });
+
+  it('real +33.3%: ₺40,000 / (₺20,000 × 150 / 100) - 1, and TÜFE itself rose 50%', () => {
+    expect(r.returns.real.ret).toBeCloseTo(1 / 3, 12);
+    expect(r.returns.real.gain).toBeCloseTo(10_000, 9);
+    expect(r.returns.real.estimated).toBe(false);
+    expect(r.benchmarks).toEqual([{ id: 'cpi', ret: expect.closeTo(0.5, 12), ahead: expect.closeTo(1 / 3, 12), estimated: false }]);
+  });
+
+  it('holding returns match the portfolio when it is the only holding', () => {
+    expect(r.holdings[0].returns.try.ret).toBeCloseTo(1, 12);
+    expect(r.holdings[0].returns.usd.ret).toBeCloseTo(0.5, 12);
+    expect(r.holdings[0].returns.real.ret).toBeCloseTo(1 / 3, 12);
+  });
+});
+
+describe('two buys and a partial sell', () => {
+  const fund = asset('TEFAS:TTE', 'share');
+  const flatUsd = series('step', pts([['2000-01-01', 40]]));
+  const market: Market = {
+    prices: new Map([
+      [fund.id, series('step', pts([['2025-01-01', 1], ['2025-04-01', 1.2], ['2025-07-01', 1.5], ['2025-09-01', 1.8], ['2025-10-01', 2]]))],
+    ]),
+    fx: { USD: flatUsd, EUR: flatEur },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2025-04-01', 110], ['2025-07-01', 120], ['2025-10-01', 132]])),
+  };
+  const txns = [
+    txn('TEFAS:TTE', '2025-01-01', 'buy', 1000, 1, 5),
+    txn('TEFAS:TTE', '2025-04-01', 'buy', 500, 1.2),
+    txn('TEFAS:TTE', '2025-07-01', 'sell', 600, 1.5, 3),
+  ];
+  const report = (p: 'all' | 'ytd' | 'm') => buildReport([fund], txns, market, [], p, d('2025-10-01'));
+
+  it('holds 1000 + 500 - 600 = 900 shares worth 900 × ₺2 = ₺1,800', () => {
+    expect(report('all').holdings[0].qty).toBe(900);
+    expect(report('all').value.TRY).toBe(1800);
+  });
+
+  it('TRY: ₺1,800 / (1,005 + 600 - 897) - 1 = 1800 / 708 - 1', () => {
+    expect(report('all').returns.try.ret).toBeCloseTo(1800 / 708 - 1, 12);
+    expect(report('all').returns.try.gain).toBeCloseTo(1092, 9);
+  });
+
+  it('real: 1800 / (1005 × 132/100 + 600 × 132/110 - 897 × 132/120) - 1 = 1800 / 1059.9 - 1', () => {
+    expect(report('all').returns.real.ret).toBeCloseTo(1800 / 1059.9 - 1, 12);
+  });
+
+  it('ytd starts before the first buy, so v0 is 0 and it equals all', () => {
+    expect(report('ytd').t0).toBe('2024-12-31');
+    expect(report('ytd').returns.real.ret).toBeCloseTo(1800 / 1059.9 - 1, 12);
+  });
+
+  it('m: v0 = 900 × ₺1.80 on 1 Sep, no flows; TRY 1800/1620 - 1, real against CPI 132/(120 × 1.1^(2/3))', () => {
+    const r = report('m');
+    expect(r.t0).toBe('2025-09-01');
+    expect(r.returns.try.ret).toBeCloseTo(1 / 9, 12);
+    expect(r.returns.real.ret).toBeCloseTo(1800 / (1620 * 1.1 ** (1 / 3)) - 1, 12);
+  });
+});
+
+describe('a benchmark verdict', () => {
+  // ₺3,000 at 30 and ₺4,000 at 40 are $100 each; the index goes 100 → 110 → 120 and the holding ends at ₺12,000
+  // at 50, which is $240. The dollar shadow is 100 × 120/100 + 100 × 120/110 = 2520/11, so it is 22/21 - 1 ahead.
+  const fund = asset('TEFAS:TTE', 'share');
+  const days = ['2025-01-02', '2025-06-02', '2026-01-02'];
+  const usdtry = [30, 40, 50];
+  const spx = [100, 110, 120];
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([[days[0], 100], [days[1], 100], [days[2], 12_000 / 70]]))]]),
+    fx: { USD: series('step', pts(days.map((day, i) => [day, usdtry[i], usdtry[i]]))), EUR: flatEur },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2026-02-01', 130]])),
+  };
+  const txns = [txn('TEFAS:TTE', days[0], 'buy', 30, 100), txn('TEFAS:TTE', days[1], 'buy', 40, 100)];
+  const inUsd: Benchmark = { id: 'spx', ccy: 'USD', series: series('step', pts(days.map((day, i) => [day, spx[i]]))) };
+  const inTry: Benchmark = { id: 'spx', ccy: 'TRY', series: series('step', pts(days.map((day, i) => [day, spx[i] * usdtry[i]]))) };
+  const [usd] = buildReport([fund], txns, market, [inUsd], 'all', d(days[2])).benchmarks;
+  const [lira] = buildReport([fund], txns, market, [inTry], 'all', d(days[2])).benchmarks;
+
+  it('is 22/21 - 1 ahead measured in dollars, with flows at each day’s rate', () => {
+    expect(usd.ahead).toBeCloseTo(22 / 21 - 1, 9);
+  });
+
+  it('is the same measured in lira against the index converted at each day’s rate', () => {
+    expect(lira.ahead).toBeCloseTo(22 / 21 - 1, 9);
+  });
+
+  it('holds although the plain TRY and USD returns differ', () => {
+    const r = buildReport([fund], txns, market, [], 'all', d(days[2]));
+    expect(r.returns.try.ret).toBeCloseTo(12_000 / 7000 - 1, 9);
+    expect(r.returns.usd.ret).toBeCloseTo(240 / 200 - 1, 9);
+  });
+});

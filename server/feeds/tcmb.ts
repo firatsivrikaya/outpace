@@ -1,0 +1,94 @@
+import type { Store } from '../db.ts';
+import { addDays, parseDay, type Day } from '../domain.ts';
+import type { Point } from '../series.ts';
+import { fetchOk, UA, type Feed } from './feed.ts';
+
+export const FX_SERIES = { USD: 'FX:USDTRY', EUR: 'FX:EURTRY' } as const;
+// A bulletin is never more than a long holiday away, so a walk back stops after this many days.
+const MAX_GAP = 15;
+
+export interface Bulletin {
+  day: Day;
+  USD: Point;
+  EUR: Point;
+}
+
+// One day's indicative rates. ForexBuying is what the bank pays for a unit, ForexSelling what it charges.
+export function parseTcmb(xml: string): Bulletin {
+  const date = /<Tarih_Date[^>]*\bTarih="(\d{2})\.(\d{2})\.(\d{4})"/.exec(xml);
+  if (!date) {
+    throw new Error('TCMB bulletin has no date');
+  }
+  const day = parseDay(`${date[3]}-${date[2]}-${date[1]}`);
+  const rate = (code: string): Point => {
+    const block = new RegExp(`<Currency[^>]*\\bKod="${code}"[\\s\\S]*?</Currency>`).exec(xml)?.[0] ?? '';
+    const read = (tag: string) => Number(new RegExp(`<${tag}>([\\d.]+)</${tag}>`).exec(block)?.[1]);
+    const unit = read('Unit') || 1;
+    const bid = read('ForexBuying') / unit;
+    const ask = read('ForexSelling') / unit;
+    if (!(bid > 0 && ask >= bid)) {
+      throw new Error(`TCMB has no ${code} rate on ${day}`);
+    }
+    return { day, bid, ask };
+  };
+  return { day, USD: rate('USD'), EUR: rate('EUR') };
+}
+
+const archiveUrl = (day: Day) => {
+  const [y, m, d] = day.split('-');
+  return `https://www.tcmb.gov.tr/kurlar/${y}${m}/${d}${m}${y}.xml`;
+};
+
+const store = (s: Store, b: Bulletin) => {
+  s.putPoints(FX_SERIES.USD, [b.USD]);
+  s.putPoints(FX_SERIES.EUR, [b.EUR]);
+};
+
+// The day whose bulletin would answer for `day`, if it isn't known yet: the walk back passes days already known
+// to have none (weekends, holidays) and stops at a stored bulletin.
+function unknownFor(s: Store, known: Set<string>, day: Day) {
+  for (let d = day, i = 0; i < MAX_GAP; i++, d = addDays(d, -1)) {
+    if (known.has(d)) {
+      return null;
+    }
+    if (!s.missed(FX_SERIES.USD, d)) {
+      return d;
+    }
+  }
+  return null;
+}
+
+const pastDays = (days: Day[], today: Day) => [...new Set(days)].filter((d) => d < today).sort();
+
+export const tcmb: Feed = {
+  id: 'tcmb',
+  names: { en: 'TCMB rates', tr: 'TCMB kurları' },
+  ttl: 30 * 60_000,
+  lag: 1,
+  wants({ store: s, need }) {
+    const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
+    return pastDays(need.days, need.today).some((d) => unknownFor(s, known, d) !== null);
+  },
+  async pull({ store: s, fetch, need }) {
+    const latest = parseTcmb(await (await fetchOk(fetch, 'https://www.tcmb.gov.tr/kurlar/today.xml')).text());
+    store(s, latest);
+    const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
+    for (const day of pastDays(need.days, need.today)) {
+      for (let d = unknownFor(s, known, day); d !== null; d = unknownFor(s, known, day)) {
+        const res = await fetch(archiveUrl(d), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
+        if (res.status === 404) {
+          s.putMiss(FX_SERIES.USD, d);
+          continue;
+        }
+        if (!res.ok) {
+          throw new Error(`${archiveUrl(d)} answered ${res.status}`);
+        }
+        const b = parseTcmb(await res.text());
+        store(s, b);
+        known.add(b.day);
+        known.add(d);
+      }
+    }
+    return latest.day;
+  },
+};

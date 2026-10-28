@@ -1,0 +1,30 @@
+{
+ "errorCode": null,
+ "errorMessage": null,
+ "resultList": [
+  {
+   "fonKodu": "TTE",
+   "fonUnvan": "İŞ PORTFÖY BIST TEKNOLOJİ AĞIRLIK SINIRLAMALI ENDEKSİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)",
+   "kategoriDerece": 139,
+   "kategoriFonSay": 201,
+   "tarih": "2026-10-26",
+   "fiyat": 0.996185
+  },
+  {
+   "fonKodu": "TTE",
+   "fonUnvan": "İŞ PORTFÖY BIST TEKNOLOJİ AĞIRLIK SINIRLAMALI ENDEKSİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)",
+   "kategoriDerece": 139,
+   "kategoriFonSay": 201,
+   "tarih": "2026-10-27",
+   "fiyat": 0.99785
+  },
+  {
+   "fonKodu": "TTE",
+   "fonUnvan": "İŞ PORTFÖY BIST TEKNOLOJİ AĞIRLIK SINIRLAMALI ENDEKSİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)",
+   "kategoriDerece": 139,
+   "kategoriFonSay": 201,
+   "tarih": "2026-10-28",
+   "fiyat": 0.988548
+  }
+ ]
+}

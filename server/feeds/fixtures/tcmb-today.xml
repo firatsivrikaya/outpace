@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="isokur.xsl"?>
+<Tarih_Date Tarih="27.10.2026" Date="10/27/2026"  Bulten_No="2026/203" >
+		<Currency CrossOrder="0" Kod="USD" CurrencyCode="USD">
+			<Unit>1</Unit>
+			<Isim>ABD DOLARI</Isim>
+			<CurrencyName>US DOLLAR</CurrencyName>
+			<ForexBuying>49.6997</ForexBuying>
+			<ForexSelling>49.7892</ForexSelling>
+			<BanknoteBuying>49.6649</BanknoteBuying>
+			<BanknoteSelling>49.8639</BanknoteSelling>
+			<CrossRateUSD/>
+			<CrossRateOther/>
+		
+	</Currency>
+	<Currency CrossOrder="1" Kod="AUD" CurrencyCode="AUD">
+			<Unit>1</Unit>
+			<Isim>AVUSTRALYA DOLARI</Isim>
+			<CurrencyName>AUSTRALIAN DOLLAR</CurrencyName>
+			<ForexBuying>34.8336</ForexBuying>
+			<ForexSelling>35.0607</ForexSelling>
+			<BanknoteBuying>34.6733</BanknoteBuying>
+			<BanknoteSelling>35.2711</BanknoteSelling>
+				<CrossRateUSD>1.4234</CrossRateUSD>
+				<CrossRateOther/>
+		
+	</Currency>
+	<Currency CrossOrder="9" Kod="EUR" CurrencyCode="EUR">
+			<Unit>1</Unit>
+			<Isim>EURO</Isim>
+			<CurrencyName>EURO</CurrencyName>
+			<ForexBuying>55.4243</ForexBuying>
+			<ForexSelling>55.5241</ForexSelling>
+			<BanknoteBuying>55.3855</BanknoteBuying>
+			<BanknoteSelling>55.6074</BanknoteSelling>
+				<CrossRateUSD/>
+				<CrossRateOther>1.1152</CrossRateOther>
+		
+	</Currency>
+</Tarih_Date>

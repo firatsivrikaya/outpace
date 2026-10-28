@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   root: 'web',
@@ -9,4 +9,6 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./web/src', import.meta.url)) } },
   build: { outDir: '../dist', emptyOutDir: true },
   server: { host: true },
+  // Vite serves from web/, but the tests live in server/ as well.
+  test: { root: '.', include: ['{server,web}/**/*.test.ts'] },
 });

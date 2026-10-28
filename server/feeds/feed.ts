@@ -1,0 +1,76 @@
+import type { SourceRow, Store } from '../db.ts';
+import { addDays, type Day } from '../domain.ts';
+
+export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
+
+// What the report about to be built will look up.
+export interface Need {
+  today: Day;
+  days: Day[];
+  funds: string[];
+}
+
+export interface Pull {
+  store: Store;
+  fetch: typeof fetch;
+  need: Need;
+}
+
+export interface Feed {
+  id: string;
+  names: { en: string; tr: string };
+  // How long a good fetch counts as current.
+  ttl: number;
+  // How many days the newest point may trail today while the source is still up to date: TEFAS prices after
+  // the close, TCMB skips holidays, CPI lands early in the next month.
+  lag: number;
+  // True when the report needs points this feed hasn't stored yet, whatever the ttl says.
+  wants?(p: Pull): boolean;
+  // Fetches and stores points, and returns the newest day the source has published.
+  pull(p: Pull): Promise<Day | null>;
+}
+
+const RETRY_AFTER = 60_000;
+export const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+
+export async function fetchOk(fetchFn: typeof fetch, url: string, init: RequestInit = {}) {
+  const res = await fetchFn(url, { ...init, headers: { 'User-Agent': UA, ...init.headers }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) {
+    throw new Error(`${url} answered ${res.status}`);
+  }
+  return res;
+}
+
+export async function refresh(feed: Feed, p: Pull, now: number) {
+  const row = p.store.source(feed.id);
+  const wait = row.error ? RETRY_AFTER : feed.ttl;
+  if (row.attemptedAt !== null && now - row.attemptedAt < wait && !feed.wants?.(p)) {
+    return;
+  }
+  try {
+    p.store.recordSource(feed.id, now, { asOf: await feed.pull(p) });
+  } catch (e) {
+    p.store.recordSource(feed.id, now, { error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+export function stateOf(feed: Feed, row: SourceRow, now: number, today: Day) {
+  const state: Freshness =
+    row.error !== null || row.fetchedAt === null
+      ? 'failed'
+      : now - row.fetchedAt > 3 * feed.ttl
+        ? 'stale'
+        : row.asOf === null || row.asOf < addDays(today, -feed.lag)
+          ? 'pending'
+          : 'live';
+  return {
+    id: feed.id,
+    names: feed.names,
+    state,
+    asOf: row.asOf,
+    fetchedAt: row.fetchedAt === null ? null : new Date(row.fetchedAt).toISOString(),
+    // Minutes since the last good fetch, as the price-sources card shows it.
+    age: row.fetchedAt === null ? null : Math.round((now - row.fetchedAt) / 60_000),
+    error: row.error,
+  };
+}
