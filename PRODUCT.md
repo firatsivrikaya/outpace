@@ -37,7 +37,7 @@ Every holding and the total are shown three ways from the same numbers: return i
 - Self-hosted and single-user for now; the data model keeps a user id so accounts can come later.
 - English is the primary language; Turkish is a full translation, switchable. Numbers follow the active locale (1.234,56 ₺ in Turkish).
 - Benchmarks: TÜFE, S&P 500 and Nasdaq 100, all handled the same way, as dated series the deposits are replayed into. Beating TÜFE equals the real return. The US indices use dividend-inclusive prices (SPY and QQQ adjusted closes are the likely source, not yet verified) converted at each day's USD/TRY.
-- CPI starts as a hand-kept monthly TÜFE table in the repo. EVDS can replace it later without changing the math.
+- CPI comes from the TCMB consumer prices page, a public table of monthly and annual TÜFE changes since 2005, chained into an index. No key is needed. The current month is estimated from the last monthly rate until TÜİK publishes it.
 - Undecided: whether the main return figure is time-weighted or money-weighted.
 - Undecided: for users outside Turkey, which home currency and which inflation index replace TRY and TÜFE. The benchmark model already allows any series.
 
