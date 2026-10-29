@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { Freshness, Signed } from './bits.tsx';
 import { CASH_QUOTES, type Format } from './lib/format.ts';
 import { detailIn, nameIn, type Lang, type Strings } from './lib/i18n.ts';
-import { CLASSES, HOLDINGS, SOURCES, returnsOf, valueIn, valueOf, type Display, type Holding, type Period } from './lib/sample.ts';
+import { CLASSES, HOLDINGS, SOURCES, paidIn, returnsOf, tradesOf, valueIn, valueOf, type Display, type Holding, type Period } from './lib/sample.ts';
 
 export type Show = 'try' | 'usd' | 'real';
 const RETURNS: Show[] = ['try', 'usd', 'real'];
@@ -96,7 +96,8 @@ function Row({ h, isOpen, lang, ccy, s, f, period, show, onOpen }: RowProps) {
     const r = returnsOf(h, period);
     const [bid, ask] = f.prices(h, ccy);
     const value = valueIn(h, ccy);
-    const gain = ccy === 'USD' ? value - value / (1 + r.usd) : r.gain;
+    const paid = paidIn(h, ccy);
+    const trades = isOpen ? tradesOf(h, ccy) : [];
     // Only things bought from a dealer (gold, cash, stocks, crypto) have a buy/sell gap worth showing.
     const hasSpread = ask !== '—' && bid !== '—';
     const src = SOURCES.find((x) => x.id === h.source)!;
@@ -152,12 +153,44 @@ function Row({ h, isOpen, lang, ccy, s, f, period, show, onOpen }: RowProps) {
                 ) : (
                   <Item label={s.cols.price} value={bid} className="md:hidden" />
                 )}
+                <Item label={s.detail.paid} value={f.money(paid, ccy)} />
+                <Item label={s.detail.now} value={f.money(value, ccy)} />
+                <Item label={s.detail.gain} value={f.gain(value - paid, ccy)} />
                 <Item label={s.detail.cost} value={f.cost(h)} />
                 <Item label={s.detail.bought} value={f.date(h.bought)} />
-                <Item label={s.detail.gain} value={f.gain(gain, ccy)} />
                 <Item label={s.detail.source} value={`${nameIn(lang, src)} · ${s.ago(src.age)}`} className="col-span-2 sm:col-span-1 xl:col-span-2" />
               </dl>
-              {hasSpread && <p className="mt-3 text-xs text-muted-foreground">{s.detail.valuedAt}</p>}
+              {trades.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="text-xs font-medium text-muted-foreground">{s.detail.trades}</h3>
+                  <table className="mt-1.5 w-full text-sm">
+                    <thead className="text-xs text-muted-foreground">
+                      <tr className="border-b">
+                        <th className="py-1.5 text-left font-normal">{s.detail.tradeCols.day}</th>
+                        <th className="py-1.5 text-left font-normal">{s.detail.tradeCols.kind}</th>
+                        <th className="py-1.5 text-right font-normal">{s.detail.tradeCols.qty}</th>
+                        <th className="hidden py-1.5 text-right font-normal sm:table-cell">{s.detail.tradeCols.price}</th>
+                        <th className="py-1.5 text-right font-normal">{s.detail.tradeCols.amount}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {trades.map((t) => (
+                        <tr key={t.day + t.kind} className="border-b last:border-0">
+                          <td className="py-1.5">{f.date(t.day)}</td>
+                          <td className={cn('py-1.5', t.kind === 'sell' && 'text-muted-foreground')}>{s.detail.kinds[t.kind]}</td>
+                          <td className="py-1.5 text-right">{h.unit === 'cash' && h.quote !== 'TRY' ? f.money(t.qty, h.quote) : f.num(t.qty, t.qty % 1 ? 2 : 0)}</td>
+                          <td className="hidden py-1.5 text-right sm:table-cell">{f.cost(h, t.price)}</td>
+                          <td className="py-1.5 text-right">{f.money(t.amount, ccy)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                {s.detail.paidNote}
+                {hasSpread && ` ${s.detail.valuedAt}`}
+              </p>
             </TableCell>
           </TableRow>
         )}

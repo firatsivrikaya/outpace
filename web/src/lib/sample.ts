@@ -89,6 +89,63 @@ export const HOLDINGS: Holding[] = [
   { id: 'spy', cls: 'us', name: 'SPY', detail: 'SPDR S&P 500', qty: 4, unit: 'share', quote: 'USD', bid: 690.4, ask: 690.6, ret: 0.162, held: 1.1, bought: '2025-09-02', cost: 594.1, source: 'alpaca' },
 ];
 
+// The lira per unit a holding cost: cash and deposits are costed in lira, everything else in its quote currency.
+export const costCcy = (h: Holding): Quote => (h.unit === 'cash' ? 'TRY' : h.quote);
+
+// What a bank would have given `ago` years back, with the same dated FX moves the returns use.
+function convertThen(amount: number, from: Quote, to: Display, ago: number) {
+  const lira = from === 'TRY' ? amount : (amount * rate(from)) / (1 + fxOver(from, ago));
+  return to === 'TRY' ? lira : lira / (FX.USD.ask / (1 + fxOver('USD', ago)));
+}
+
+export interface Trade {
+  day: string;
+  kind: 'buy' | 'sell';
+  qty: number;
+  // Per unit, in the holding's cost currency.
+  price: number;
+  // What changed hands, in the display currency at that day's rate.
+  amount: number;
+}
+
+const STEP: Record<Holding['unit'], number> = { piece: 1, share: 1, g: 0.5, coin: 0, cash: 0 };
+const snap = (q: number, step: number) => (step ? Math.round(q / step) * step : q);
+const yearsAfter = (day: string, years: number) => new Date(Date.parse(day) + years * 365.25 * 864e5).toISOString().slice(0, 10);
+
+// Two buys and a smaller sell that leave today's quantity at the average cost. Lira cash has no trades.
+export function tradesOf(h: Holding, to: Display): Trade[] {
+  if (h.id === 'try') {
+    return [];
+  }
+  const step = STEP[h.unit];
+  const first = Math.min(h.qty, snap(h.qty * 0.6, step) || h.qty);
+  const sold = first === h.qty ? 0 : snap(h.qty * 0.1, step);
+  const second = h.qty + sold - first;
+  const p1 = second ? h.cost * 0.9 : h.cost;
+  const p2 = second ? (h.cost * (first + second) - p1 * first) / second : 0;
+  const rows: Omit<Trade, 'amount'>[] = [
+    { day: h.bought, kind: 'buy', qty: first, price: p1 },
+    { day: yearsAfter(h.bought, h.held * 0.4), kind: 'buy', qty: second, price: p2 },
+    { day: yearsAfter(h.bought, h.held * 0.75), kind: 'sell', qty: sold, price: h.cost * (1 + h.ret * 0.6) },
+  ];
+  return rows
+    .filter((t) => t.qty > 0)
+    .map((t) => {
+      const ago = h.held * (1 - (Date.parse(t.day) - Date.parse(h.bought)) / (h.held * 365.25 * 864e5));
+      return { ...t, amount: convertThen(t.qty * t.price, costCcy(h), to, ago) };
+    });
+}
+
+// What today's quantity cost, at the rates of the days it was bought.
+export function paidIn(h: Holding, to: Display) {
+  const buys = tradesOf(h, to).filter((t) => t.kind === 'buy');
+  if (buys.length === 0) {
+    return convert(h.qty * h.cost, costCcy(h), to);
+  }
+  const bought = buys.reduce((a, t) => a + t.qty, 0);
+  return (buys.reduce((a, t) => a + t.amount, 0) * h.qty) / bought;
+}
+
 export interface Returns {
   try: number;
   usd: number;

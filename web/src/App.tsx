@@ -18,7 +18,7 @@ import { Holdings, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, nameIn, type Lang } from './lib/i18n.ts';
-import { HOLDINGS, PERIODS, SOURCES, totalOf, type Display, type Period } from './lib/sample.ts';
+import { HOLDINGS, PERIODS, SOURCES, paidIn, totalOf, type Display, type Period } from './lib/sample.ts';
 
 type Theme = 'system' | 'light' | 'dark';
 
@@ -151,6 +151,7 @@ export function App() {
             <CardContent>
               <div className="text-2xl font-semibold tracking-tight sm:text-3xl">{ccy === 'USD' ? f.money(tot.usd, 'USD') : f.money(tot.value)}</div>
               <p className="mt-1 text-sm text-muted-foreground">{ccy === 'USD' ? f.money(tot.value) : f.money(tot.usd, 'USD')}</p>
+              <p className="text-sm text-muted-foreground">{s.paidTotal(f.money(HOLDINGS.reduce((a, h) => a + paidIn(h, ccy), 0), ccy))}</p>
             </CardContent>
           </Card>
           <Stat f={f} label={s.tryRet} value={tot.returns.try} sub={f.gain(tot.returns.gain, 'TRY')} />

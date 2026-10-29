@@ -51,8 +51,9 @@ export function formatter(lang: Lang) {
     return [fmt(h.bid), h.cls === 'fund' ? '—' : fmt(h.ask)];
   }
 
-  const cost = (h: Holding) =>
-    h.quote === 'TRY' || CASH_QUOTES[h.id] ? money(h.cost, 'TRY', h.cost < 1 ? 4 : 2) : money(h.cost, h.quote, 2);
+  // A per-unit cost or trade price, in the currency the holding is costed in.
+  const cost = (h: Holding, v = h.cost) =>
+    h.quote === 'TRY' || CASH_QUOTES[h.id] ? money(v, 'TRY', v < 1 ? 4 : 2) : money(v, h.quote, 2);
 
   return { num, money, pct, gain, date, prices, cost };
 }
