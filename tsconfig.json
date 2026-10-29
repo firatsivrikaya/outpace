@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "paths": { "@/*": ["./web/src/*"] }
   },
-  "include": ["web/src"]
+  "include": ["web/src", "shared"]
 }

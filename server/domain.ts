@@ -1,10 +1,12 @@
-export type Ccy = 'TRY' | 'USD' | 'EUR';
+import type { Ccy, Period } from '../shared/view.ts';
+import { PERIODS } from '../shared/view.ts';
+
+export type { Ccy, Period };
+export { PERIODS };
 export type Day = string & { readonly __day: unique symbol };
 export type AssetId = string & { readonly __assetId: unique symbol };
-export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
 
 export const CCYS: readonly Ccy[] = ['TRY', 'USD', 'EUR'];
-export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
 
 export interface Asset {
   id: AssetId;

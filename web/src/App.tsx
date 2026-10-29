@@ -14,11 +14,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Holdings, type Show } from './Holdings.tsx';
+import { PERIODS, type Display, type Period, type View } from '../../shared/view.ts';
+import { Holdings, minutesSince, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
-import { STRINGS, nameIn, type Lang } from './lib/i18n.ts';
-import { HOLDINGS, PERIODS, SOURCES, paidIn, totalOf, type Display, type Period } from './lib/sample.ts';
+import { STRINGS, type Lang } from './lib/i18n.ts';
+import { useView } from './lib/useView.ts';
 
 type Theme = 'system' | 'light' | 'dark';
 
@@ -61,8 +62,7 @@ export function App() {
   const [open, setOpen] = useState(params.get('open') ?? '');
   const [theme, setTheme] = useTheme(savedTheme());
   const s = STRINGS[lang];
-  const f = useMemo(() => formatter(lang), [lang]);
-  const tot = useMemo(() => totalOf(HOLDINGS, period), [period]);
+  const { view, now } = useView();
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -70,7 +70,6 @@ export function App() {
   }, [lang, s]);
 
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
-  const troubled = SOURCES.filter((x) => x.state !== 'live' && x.id !== 'alpaca');
 
   return (
     <div className="min-h-dvh pb-20 md:pb-0">
@@ -85,9 +84,11 @@ export function App() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Badge variant="outline" className="text-muted-foreground">
-              {s.sample}
-            </Badge>
+            {view?.sample && (
+              <Badge variant="outline" className="text-muted-foreground">
+                {s.sample}
+              </Badge>
+            )}
             <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && setLang(v as Lang)} aria-label="Language">
               <ToggleGroupItem value="en">EN</ToggleGroupItem>
               <ToggleGroupItem value="tr">TR</ToggleGroupItem>
@@ -111,13 +112,72 @@ export function App() {
         </div>
       </header>
 
+      {view ? (
+        <Overview view={view} now={now} lang={lang} ccy={ccy} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} />
+      ) : (
+        <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{s.loading}</main>
+      )}
+    </div>
+  );
+}
+
+function CcyToggle({ value, onChange, label, className }: { value: Display; onChange: (d: Display) => void; label: string; className?: string }) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v as Display)} aria-label={label} className={className}>
+      <ToggleGroupItem value="TRY" className="px-3">
+        ₺ TRY
+      </ToggleGroupItem>
+      <ToggleGroupItem value="USD" className="px-3">
+        $ USD
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
+function Stat({ f, label, value, sub, className }: { f: Format; label: string; value: number | null; sub: string; className?: string }) {
+    return (
+      <Card className={`gap-1 py-4 sm:gap-2 sm:py-6 ${className ?? ''}`}>
+        <CardHeader className="px-3 sm:px-6">
+          <CardDescription className="text-xs sm:text-sm">{label}</CardDescription>
+        </CardHeader>
+        <CardContent className="px-3 sm:px-6">
+          <Signed value={value ?? 0} text={f.pct(value)} className="text-lg font-semibold tracking-tight sm:text-3xl" />
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{sub}</p>
+        </CardContent>
+      </Card>
+    );
+}
+
+interface OverviewProps {
+  view: View;
+  now: number;
+  lang: Lang;
+  ccy: Display;
+  setCcy: (d: Display) => void;
+  period: Period;
+  setPeriod: (p: Period) => void;
+  show: Show;
+  setShow: (s: Show) => void;
+  open: string;
+  setOpen: (id: string) => void;
+}
+
+function Overview({ view, now, lang, ccy, setCcy, period, setPeriod, show, setShow, open, setOpen }: OverviewProps) {
+  const s = STRINGS[lang];
+  const f = useMemo(() => formatter(lang), [lang]);
+  const tot = view.periods[period];
+  const other: Display = ccy === 'USD' ? 'TRY' : 'USD';
+  const cpi = tot.benchmarks.find((b) => b.id === 'cpi');
+  // Only sources that price something held are worth a warning.
+  const troubled = view.sources.filter((x) => x.state !== 'live' && view.holdings.some((h) => h.source === x.id));
+  return (
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-start justify-between gap-3">
             <div>
             <h1 className="text-2xl font-semibold tracking-tight">{s.title}</h1>
             <p className="text-sm text-muted-foreground">
-              {s.asOf} · {s.periods[period]}
+              {s.asOf(f.date(view.today))} · {s.periods[period]}
             </p>
             </div>
             <CcyToggle value={ccy} onChange={setCcy} label={s.ccyLabel} className="sm:hidden" />
@@ -149,27 +209,29 @@ export function App() {
               <CardDescription>{s.total}</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-semibold tracking-tight sm:text-3xl">{ccy === 'USD' ? f.money(tot.usd, 'USD') : f.money(tot.value)}</div>
-              <p className="mt-1 text-sm text-muted-foreground">{ccy === 'USD' ? f.money(tot.value) : f.money(tot.usd, 'USD')}</p>
-              <p className="text-sm text-muted-foreground">{s.paidTotal(f.money(HOLDINGS.reduce((a, h) => a + paidIn(h, ccy), 0), ccy))}</p>
+              <div className="text-2xl font-semibold tracking-tight sm:text-3xl">{f.money(view.value[ccy], ccy)}</div>
+              <p className="mt-1 text-sm text-muted-foreground">{f.money(view.value[other], other)}</p>
+              <p className="text-sm text-muted-foreground">{s.paidTotal(f.money(view.costBasis[ccy], ccy))}</p>
             </CardContent>
           </Card>
-          <Stat f={f} label={s.tryRet} value={tot.returns.try} sub={f.gain(tot.returns.gain, 'TRY')} />
-          <Stat f={f} label={s.usdRet} value={tot.returns.usd} sub={f.gain(tot.gainUsd, 'USD')} />
-          <Stat f={f} label={s.realRet} value={tot.returns.real} sub={s.cpi(f.pct(tot.benchmarks[0].ret, false))} />
+          <Stat f={f} label={s.tryRet} value={tot.returns.try.ret} sub={f.gain(tot.returns.try.gain, 'TRY')} />
+          <Stat f={f} label={s.usdRet} value={tot.returns.usd.ret} sub={f.gain(tot.returns.usd.gain, 'USD')} />
+          <Stat f={f} label={s.realRet} value={tot.returns.real.ret} sub={cpi ? s.cpi(f.pct(cpi.ret.TRY, false)) : ''} />
         </div>
 
+        {troubled.length > 0 && (
         <Alert className="border-warn-border bg-warn-bg text-foreground">
           <TriangleAlert className="text-warn" />
           <AlertTitle>{s.oldPrices}</AlertTitle>
           <AlertDescription>
             <ul className="list-disc space-y-0.5 pl-4">
               {troubled.map((x) => (
-                <li key={x.id}>{s.notices[x.id as keyof typeof s.notices]}</li>
+                <li key={x.id}>{s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')}</li>
               ))}
             </ul>
           </AlertDescription>
         </Alert>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
             <Card className="self-start lg:col-start-3 lg:row-start-1">
@@ -188,15 +250,17 @@ export function App() {
                   </TableHeader>
                   <TableBody>
                     {tot.benchmarks.map((b) => {
-                      const amount = f.pct(Math.abs(b.ahead), false);
+                      const amount = f.pct(b.ahead === null ? null : Math.abs(b.ahead), false);
                       return (
                         <TableRow key={b.id}>
-                          <TableCell className="font-medium">{nameIn(lang, b)}</TableCell>
-                          <TableCell className="text-right text-muted-foreground">{f.pct(ccy === 'USD' ? b.retUsd : b.ret)}</TableCell>
+                          <TableCell className="font-medium">{b.names[lang]}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">{f.pct(b.ret[ccy])}</TableCell>
                           <TableCell className="text-right">
-                            <Badge variant="outline" className={b.ahead >= 0 ? 'text-gain' : 'text-loss'}>
-                              {b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}
-                            </Badge>
+                            {b.ahead !== null && (
+                              <Badge variant="outline" className={b.ahead >= 0 ? 'text-gain' : 'text-loss'}>
+                                {b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}
+                              </Badge>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -207,7 +271,7 @@ export function App() {
             </Card>
 
           <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-            <Holdings lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} />
+            <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} />
           </div>
             <Card className="self-start lg:col-start-3 lg:row-start-2">
               <CardHeader>
@@ -215,10 +279,10 @@ export function App() {
               </CardHeader>
               <CardContent>
                 <ul className="divide-y text-sm">
-                  {SOURCES.map((src) => (
+                  {view.sources.map((src) => (
                     <li key={src.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                      <span>{nameIn(lang, src)}</span>
-                      <Freshness state={src.state} label={`${s.state[src.state]} · ${s.ago(src.age)}`} />
+                      <span>{src.names[lang]}</span>
+                      <Freshness state={src.state} label={`${s.state[src.state]} · ${src.fetchedAt ? s.ago(minutesSince(src.fetchedAt, now)!) : '—'}`} />
                     </li>
                   ))}
                 </ul>
@@ -226,35 +290,7 @@ export function App() {
             </Card>
         </div>
 
-        <p className="text-xs text-muted-foreground">{s.footnote}</p>
+        <p className="text-xs text-muted-foreground">{s.footnote(f.num(view.fx.USD.ask, 2))}</p>
       </main>
-    </div>
   );
-}
-
-function CcyToggle({ value, onChange, label, className }: { value: Display; onChange: (d: Display) => void; label: string; className?: string }) {
-  return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v as Display)} aria-label={label} className={className}>
-      <ToggleGroupItem value="TRY" className="px-3">
-        ₺ TRY
-      </ToggleGroupItem>
-      <ToggleGroupItem value="USD" className="px-3">
-        $ USD
-      </ToggleGroupItem>
-    </ToggleGroup>
-  );
-}
-
-function Stat({ f, label, value, sub, className }: { f: Format; label: string; value: number; sub: string; className?: string }) {
-    return (
-      <Card className={`gap-1 py-4 sm:gap-2 sm:py-6 ${className ?? ''}`}>
-        <CardHeader className="px-3 sm:px-6">
-          <CardDescription className="text-xs sm:text-sm">{label}</CardDescription>
-        </CardHeader>
-        <CardContent className="px-3 sm:px-6">
-          <Signed value={value} text={f.pct(value)} className="text-lg font-semibold tracking-tight sm:text-3xl" />
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{sub}</p>
-        </CardContent>
-      </Card>
-    );
 }

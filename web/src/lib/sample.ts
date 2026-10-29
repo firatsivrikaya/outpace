@@ -1,13 +1,10 @@
-// Made-up portfolio for the main-screen mockup. None of it comes from a real account.
+// Made-up portfolio for the main screen when no server answers. None of it comes from a real account.
+import { PERIODS, type ClassId, type Freshness, type HoldingView, type Money, type Names, type Period, type View } from '../../../shared/view.ts';
 
-export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
-export type Quote = 'TRY' | 'USD' | 'EUR';
-export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
-export type ClassId = 'gold' | 'fx' | 'deposit' | 'fund' | 'bist' | 'crypto' | 'us';
+type Returns = View['periods'][Period]['returns'];
+type Quote = 'TRY' | 'USD' | 'EUR';
 
-export const PERIODS: Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
-
-export interface Source {
+interface Source {
   id: string;
   name: string;
   en?: { name?: string };
@@ -16,7 +13,7 @@ export interface Source {
   age: number;
 }
 
-export interface Holding {
+interface Holding {
   id: string;
   cls: ClassId;
   name: string;
@@ -37,14 +34,14 @@ export interface Holding {
 }
 
 // Bank quotes in lira per unit: the bank buys at bid and sells at ask.
-export const FX = { USD: { bid: 49.7, ask: 49.79 }, EUR: { bid: 57.61, ask: 57.73 } } as const;
-export type Display = 'TRY' | 'USD';
+const FX = { USD: { bid: 49.7, ask: 49.79 }, EUR: { bid: 57.61, ask: 57.73 } } as const;
+type Display = 'TRY' | 'USD';
 const USDTRY = FX.USD.bid;
 const rate = (q: Quote) => (q === 'TRY' ? 1 : FX[q].bid);
 
 // Converts at the rate a bank would actually give: selling foreign currency for lira gets its bid, and buying
 // dollars with lira pays the dollar's ask. A euro amount shown in dollars crosses through lira.
-export function convert(amount: number, from: Quote, to: Display) {
+function convert(amount: number, from: Quote, to: Display) {
   if (from === to) {
     return amount;
   }
@@ -58,7 +55,7 @@ const ANNUAL = { USD: 0.19, EUR: 0.22, CPI: 0.3 };
 const fxOver = (q: Quote, years: number) => (q === 'TRY' ? 0 : (1 + ANNUAL[q]) ** years - 1);
 const cpiOver = (years: number) => (1 + ANNUAL.CPI) ** years - 1;
 
-export const SOURCES: Source[] = [
+const SOURCES: Source[] = [
   { id: 'tcmb', name: 'TCMB + canlı kur', en: { name: 'TCMB + live rate' }, state: 'live', age: 1 },
   { id: 'gram', name: 'Ons × USD/TRY', en: { name: 'Ounce × USD/TRY' }, state: 'live', age: 3 },
   { id: 'bazaar', name: 'Kapalıçarşı', en: { name: 'Grand Bazaar' }, state: 'stale', age: 128 },
@@ -68,9 +65,8 @@ export const SOURCES: Source[] = [
   { id: 'alpaca', name: 'Alpaca', state: 'pending', age: 960 },
 ];
 
-export const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
 
-export const HOLDINGS: Holding[] = [
+const HOLDINGS: Holding[] = [
   { id: 'gram', cls: 'gold', name: 'GAUTRY', detail: 'Gram altın · 24\u00a0ayar', en: { detail: 'Gram gold · 24\u00a0karat' }, qty: 25, unit: 'g', quote: 'TRY', bid: 6470.96, ask: 6471.83, ret: 0.78, held: 1.6, bought: '2025-03-12', cost: 4014, source: 'gram' },
   { id: 'ceyrek', cls: 'gold', name: 'CEYREK', detail: 'Çeyrek altın · 1,75\u00a0g · 22\u00a0ayar', en: { detail: 'Quarter gold coin · 1.75\u00a0g, 22\u00a0karat' }, qty: 6, unit: 'piece', quote: 'TRY', bid: 10392, ask: 10632, ret: 0.7, held: 1.4, bought: '2025-05-20', cost: 6713, source: 'bazaar' },
   { id: 'cumhuriyet', cls: 'gold', name: 'CUMHURIYET', detail: 'Cumhuriyet altını · 7,02\u00a0g · 22\u00a0ayar', en: { detail: 'Republic gold coin · 7.02\u00a0g, 22\u00a0karat' }, qty: 2, unit: 'piece', quote: 'TRY', bid: 43082, ask: 43724, ret: 0.62, held: 1.2, bought: '2025-08-02', cost: 29090, source: 'bazaar' },
@@ -90,7 +86,7 @@ export const HOLDINGS: Holding[] = [
 ];
 
 // The lira per unit a holding cost: cash and deposits are costed in lira, everything else in its quote currency.
-export const costCcy = (h: Holding): Quote => (h.unit === 'cash' ? 'TRY' : h.quote);
+const costCcy = (h: Holding): Quote => (h.unit === 'cash' ? 'TRY' : h.quote);
 
 // What a bank would have given `ago` years back, with the same dated FX moves the returns use.
 function convertThen(amount: number, from: Quote, to: Display, ago: number) {
@@ -98,7 +94,7 @@ function convertThen(amount: number, from: Quote, to: Display, ago: number) {
   return to === 'TRY' ? lira : lira / (FX.USD.ask / (1 + fxOver('USD', ago)));
 }
 
-export interface Trade {
+interface Trade {
   day: string;
   kind: 'buy' | 'sell';
   qty: number;
@@ -114,7 +110,7 @@ const yearsAfter = (day: string, years: number) => new Date(Date.parse(day) + ye
 
 // Two buys and a smaller sell that leave today's quantity at the average cost. Lira cash and deposits are not
 // traded, so they have none.
-export function tradesOf(h: Holding, to: Display): Trade[] {
+function tradesOf(h: Holding, to: Display): Trade[] {
   if (h.id === 'try' || h.cls === 'deposit') {
     return [];
   }
@@ -138,7 +134,7 @@ export function tradesOf(h: Holding, to: Display): Trade[] {
 }
 
 // What today's quantity cost, at the rates of the days it was bought.
-export function paidIn(h: Holding, to: Display) {
+function paidIn(h: Holding, to: Display) {
   const buys = tradesOf(h, to).filter((t) => t.kind === 'buy');
   if (buys.length === 0) {
     return convert(h.qty * h.cost, costCcy(h), to);
@@ -147,7 +143,7 @@ export function paidIn(h: Holding, to: Display) {
   return (buys.reduce((a, t) => a + t.amount, 0) * h.qty) / bought;
 }
 
-export interface Returns {
+interface Growth {
   try: number;
   usd: number;
   real: number;
@@ -155,8 +151,8 @@ export interface Returns {
   gain: number;
 }
 
-export const valueOf = (h: Holding) => h.qty * h.bid * rate(h.quote);
-export const valueIn = (h: Holding, to: Display) => convert(h.qty * h.bid, h.quote, to);
+const valueOf = (h: Holding) => h.qty * h.bid * rate(h.quote);
+const valueIn = (h: Holding, to: Display) => convert(h.qty * h.bid, h.quote, to);
 
 // A small fixed wobble so short windows don't all move together.
 const wobble = (h: Holding, p: Period) => {
@@ -166,7 +162,7 @@ const wobble = (h: Holding, p: Period) => {
 
 // TRY, USD and real return of one holding over a window, all from the same quote-currency move, the dated FX
 // change and CPI, the way the backend will derive them.
-export function returnsOf(h: Holding, p: Period): Returns {
+function returnsOf(h: Holding, p: Period): Growth {
   const years = p === 'all' ? h.held : Math.min(YEARS[p], h.held);
   const own =
     p === 'all' || years === h.held ? h.ret : (1 + h.ret) ** (years / h.held) - 1 + (h.ret === 0 ? 0 : wobble(h, p));
@@ -179,7 +175,7 @@ export function returnsOf(h: Holding, p: Period): Returns {
 
 // What the same money would be worth had it gone into each benchmark on the same days. Inflation is one of them:
 // beating TÜFE is the real return. The backend will hold each as a dated series; here each grows at a fixed rate.
-export interface Benchmark {
+interface Benchmark {
   id: 'cpi' | 'spx' | 'ndx';
   name: string;
   en?: { name?: string };
@@ -187,7 +183,7 @@ export interface Benchmark {
   annual: number;
 }
 
-export const BENCHMARKS: Benchmark[] = [
+const BENCHMARKS: Benchmark[] = [
   { id: 'cpi', name: 'TÜFE', en: { name: 'Turkish CPI' }, quote: 'TRY', annual: ANNUAL.CPI },
   { id: 'spx', name: 'S&P 500', quote: 'USD', annual: 0.15 },
   { id: 'ndx', name: 'Nasdaq 100', quote: 'USD', annual: 0.2 },
@@ -195,7 +191,7 @@ export const BENCHMARKS: Benchmark[] = [
 
 const growthOf = (b: Benchmark, years: number) => (1 + b.annual) ** years * (1 + fxOver(b.quote, years));
 
-export function totalOf(list: Holding[], p: Period) {
+function totalOf(list: Holding[], p: Period) {
   let now = 0;
   let nowUsd = 0;
   let start = 0;
@@ -229,5 +225,101 @@ export function totalOf(list: Holding[], p: Period) {
     returns: { try: now / start - 1, usd: nowUsd / startUsd - 1, real: now / shadow.get('cpi')! - 1, gain: now - start },
     gainUsd: nowUsd - startUsd,
     benchmarks,
+  };
+}
+
+const LABELS: Record<string, Names> = { vadeli: { tr: '32 gün vadeli', en: '32-day deposit' } };
+const AS_OF_LAG: Record<string, number> = { tefas: 1, bist: 1, alpaca: 1 };
+
+const istanbulDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(ms));
+const both = (f: (to: Display) => number): Money => ({ TRY: f('TRY'), USD: f('USD') });
+
+function measuredOf(h: Holding, p: Period): Returns {
+  const r = returnsOf(h, p);
+  const v = valueOf(h);
+  const usd = valueIn(h, 'USD');
+  return {
+    try: { ret: r.try, gain: r.gain },
+    usd: { ret: r.usd, gain: usd - usd / (1 + r.usd) },
+    real: { ret: r.real, gain: v - v / (1 + r.real), estimated: true },
+  };
+}
+
+// The made-up portfolio in the same shape the server sends, so the screen has one code path.
+export function sampleView(now = Date.now()): View {
+  const today = istanbulDay(now);
+  const holdings: HoldingView[] = HOLDINGS.map((h) => {
+    const cash = h.unit === 'cash' && h.cls !== 'deposit';
+    const quote = h.id === 'usd' || h.id === 'eur' ? FX[h.quote as 'USD' | 'EUR'] : undefined;
+    return {
+      id: h.id,
+      ticker: h.name,
+      ...(LABELS[h.id] ? { label: LABELS[h.id] } : {}),
+      names: { tr: h.detail ?? '', en: h.en?.detail ?? h.detail ?? '' },
+      cls: h.cls,
+      unit: h.unit,
+      quote: h.quote,
+      qty: h.qty,
+      bid: both((to) => convert(h.bid, h.quote, to)),
+      ask: both((to) => convert(h.ask, h.quote, to)),
+      ...(quote ? { pair: { bid: quote.bid, ask: quote.ask } } : {}),
+      value: both((to) => valueIn(h, to)),
+      costBasis: cash ? null : both((to) => paidIn(h, to)),
+      avgCost: cash || h.cls === 'deposit' ? null : { amount: h.cost, ccy: costCcy(h) },
+      firstBought: cash ? null : h.bought,
+      source: h.id === 'try' ? null : h.source,
+      trades: cash
+        ? []
+        : tradesOf(h, 'TRY').map((t, i) => ({
+            id: `${h.id}-${i}`,
+            day: t.day,
+            kind: t.kind,
+            qty: t.qty,
+            price: t.price,
+            ccy: costCcy(h),
+            amount: { TRY: t.amount, USD: tradesOf(h, 'USD')[i].amount },
+          })),
+    };
+  });
+
+  const periods = {} as View['periods'];
+  for (const p of PERIODS) {
+    const t = totalOf(HOLDINGS, p);
+    const cpi = t.benchmarks.find((b) => b.id === 'cpi')!;
+    periods[p] = {
+      t0: today,
+      returns: {
+        try: { ret: t.returns.try, gain: t.returns.gain },
+        usd: { ret: t.returns.usd, gain: t.gainUsd },
+        real: { ret: t.returns.real, gain: t.value - cpi.worth, estimated: true },
+      },
+      benchmarks: t.benchmarks.map((b) => ({
+        id: b.id,
+        names: { tr: b.name, en: b.en?.name ?? b.name },
+        ret: { TRY: b.ret, USD: b.retUsd },
+        ahead: b.ahead,
+        estimated: b.id === 'cpi',
+      })),
+      holdings: Object.fromEntries(HOLDINGS.map((h) => [h.id, measuredOf(h, p)])),
+    };
+  }
+
+  const value = both((to) => HOLDINGS.reduce((a, h) => a + valueIn(h, to), 0));
+  return {
+    today,
+    sample: true,
+    fx: { USD: FX.USD, EUR: FX.EUR },
+    value,
+    costBasis: both((to) => holdings.reduce((a, h) => a + (h.costBasis ?? h.value)[to], 0)),
+    holdings,
+    periods,
+    sources: SOURCES.map((s) => ({
+      id: s.id,
+      names: { tr: s.name, en: s.en?.name ?? s.name },
+      state: s.state,
+      asOf: istanbulDay(now - (AS_OF_LAG[s.id] ?? 0) * 864e5),
+      fetchedAt: new Date(now - s.age * 60_000).toISOString(),
+      error: s.state === 'failed' ? 'No answer' : null,
+    })),
   };
 }

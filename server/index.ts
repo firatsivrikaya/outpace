@@ -1,8 +1,8 @@
+import { createHash } from 'node:crypto';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { report, tick } from './app.ts';
+import { tick, view } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
-import { parsePeriod } from './domain.ts';
 
 const PORT = Number(process.env.PORT ?? 8790);
 const DATA = process.env.OUTPACE_DATA ?? 'data';
@@ -24,31 +24,32 @@ async function schedule() {
 }
 void schedule();
 
-const send = (res: ServerResponse, status: number, body: unknown) => {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(body));
+const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', ...headers });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
 };
 
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   try {
-    if (req.method === 'GET' && url.pathname === '/api/assets') {
+    if (req.method === 'GET' && url.pathname === '/api/v1/assets') {
       return send(res, 200, market.assets());
     }
-    if (req.method === 'GET' && url.pathname === '/api/report') {
-      let period;
-      try {
-        period = parsePeriod(url.searchParams.get('period') ?? 'all');
-      } catch (e) {
-        return send(res, 400, { error: (e as Error).message });
-      }
+    if (req.method === 'GET' && url.pathname === '/api/v1/view') {
       if (!warm) {
-        return send(res, 503, { error: 'Prices are still loading' });
+        return send(res, 503, { error: 'Prices are still loading' }, { 'Retry-After': '5' });
       }
-      return send(res, 200, report(market, ledger, period));
+      // The view holds only absolute times, so the same ledger and prices give the same bytes.
+      const body = JSON.stringify(view(market, ledger));
+      const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, { ETag: etag });
+        return res.end();
+      }
+      return send(res, 200, body, { ETag: etag });
     }
     send(res, 404, { error: 'Not found' });
   } catch (e) {
-    send(res, 500, { error: e instanceof Error ? e.message : 'Report failed' });
+    send(res, 500, { error: e instanceof Error ? e.message : 'View failed' });
   }
 }).listen(PORT, () => console.log(`Outpace API on http://localhost:${PORT}`));

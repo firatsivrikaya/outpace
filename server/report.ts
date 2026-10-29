@@ -1,11 +1,13 @@
 import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Txn } from './domain.ts';
 import { expand, inside, type Scope } from './ledger.ts';
-import { converter, type FxSeries } from './money.ts';
+import type { Money, Names, TradeView } from '../shared/view.ts';
+import { converter, type Convert, type FxSeries } from './money.ts';
 import { shadow, type Flow } from './outpace.ts';
 import { at, FLAT, type Series } from './series.ts';
 
 export interface Benchmark {
   id: string;
+  names: Names;
   ccy: Ccy;
   series: Series;
 }
@@ -97,15 +99,75 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
     value: { TRY: valueOf(all, t1, 'TRY'), USD: valueOf(all, t1, 'USD') },
     returns: returnsOf(all),
     benchmarks: benchmarks.map((b) => {
-      const base = against(all, b.ccy, FLAT).worth;
       const { v1, worth } = against(all, b.ccy, b.series);
+      // The benchmark's money, valued today in a display currency, against the same money kept in that currency.
+      const retIn = (ccy: Ccy) => {
+        const base = against(all, ccy, FLAT).worth;
+        return base > 0 ? convert(worth, b.ccy, ccy, t1) / base - 1 : null;
+      };
       return {
         id: b.id,
-        ret: base > 0 ? worth / base - 1 : null,
+        names: b.names,
+        ret: { TRY: retIn('TRY'), USD: retIn('USD') },
         ahead: worth > 0 ? v1 / worth - 1 : null,
         estimated: at(b.series, t1).estimated,
       };
     }),
     holdings,
   };
+}
+
+export interface Position {
+  trades: TradeView[];
+  costBasis: Money;
+  avgCost: { amount: number; ccy: Ccy };
+  firstBought: Day;
+}
+
+// Each asset's buys and sells, and what the quantity still held cost: a buy adds its price and fee at that day's
+// rates, a sell removes its share of the cost so far. `txns` are in day order.
+export function positions(assets: Asset[], txns: Txn[], convert: Convert) {
+  const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
+  const open = new Map<AssetId, { trades: TradeView[]; qty: number; cost: number; TRY: number; USD: number; first: Day }>();
+  for (const t of txns) {
+    if (t.kind !== 'buy' && t.kind !== 'sell') {
+      continue;
+    }
+    const quote = quoteOf.get(t.asset) ?? t.ccy;
+    const p = open.get(t.asset) ?? { trades: [], qty: 0, cost: 0, TRY: 0, USD: 0, first: t.day };
+    const worth = t.qty * t.price;
+    if (t.kind === 'buy') {
+      p.cost += convert(worth + t.fee, t.ccy, quote, t.day);
+      p.TRY += convert(worth + t.fee, t.ccy, 'TRY', t.day);
+      p.USD += convert(worth + t.fee, t.ccy, 'USD', t.day);
+      p.qty += t.qty;
+    } else {
+      const kept = p.qty > t.qty ? 1 - t.qty / p.qty : 0;
+      p.cost *= kept;
+      p.TRY *= kept;
+      p.USD *= kept;
+      p.qty -= t.qty;
+    }
+    p.trades.push({
+      id: t.id,
+      day: t.day,
+      kind: t.kind,
+      qty: t.qty,
+      price: t.price,
+      ccy: t.ccy,
+      amount: { TRY: convert(worth, t.ccy, 'TRY', t.day), USD: convert(worth, t.ccy, 'USD', t.day) },
+    });
+    open.set(t.asset, p);
+  }
+  return new Map(
+    [...open].map(([id, p]): [AssetId, Position] => [
+      id,
+      {
+        trades: p.trades,
+        costBasis: { TRY: p.TRY, USD: p.USD },
+        avgCost: { amount: p.qty > 0 ? p.cost / p.qty : 0, ccy: quoteOf.get(id) ?? p.trades[0].ccy },
+        firstBought: p.first,
+      },
+    ]),
+  );
 }

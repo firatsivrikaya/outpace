@@ -102,7 +102,7 @@ An import first shows a preview: new rows, duplicates, unknown symbols with cand
 
 ## What changes in the current slice
 
-The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order. Steps 1 to 3 are done: `server/ledger.ts` holds `expand()` and `inside()`, `data/market.db` and `data/users/default.db` are separate files, and `tick()` in `server/app.ts` runs every minute while `report()` only reads.
+The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order. Steps 1 to 4 are done: `server/ledger.ts` holds `expand()` and `inside()`, `data/market.db` and `data/users/default.db` are separate files, `tick()` in `server/app.ts` runs every minute, and `view()` only reads. The wire types are in `shared/view.ts`. The web app polls `/api/v1/view` every minute with its ETag and falls back to the sample portfolio when no server answers or the address has `?sample`. Server-sent events and the IndexedDB copy for offline use are still to come.
 
 1. Replace `report.ts`'s "every buy is a flow" with the ledger and the boundary rule. Start with hand-computed tests for buy-from-cash, a USD→TRY conversion at a broker rate, a dividend with withholding, and USD interest.
 2. Measure each yardstick in its own currency.

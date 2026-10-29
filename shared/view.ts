@@ -1,0 +1,102 @@
+// What GET /api/v1/view returns: everything the overview shows, every period at once, already computed. Times
+// are absolute so a cached copy still tells its true age. Shared by the server and every client.
+
+export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
+export type Display = 'TRY' | 'USD';
+export type Ccy = 'TRY' | 'USD' | 'EUR';
+export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
+export type ClassId = 'gold' | 'fx' | 'deposit' | 'fund' | 'bist' | 'crypto' | 'us';
+export type Unit = 'g' | 'piece' | 'share' | 'coin' | 'cash';
+
+export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
+
+export type Names = { en: string; tr: string };
+export type Money = Record<Display, number>;
+
+// A return against one yardstick, and the gain in that yardstick's own currency. `ret` is null when no money was
+// in the scope over the window.
+export interface Measured {
+  ret: number | null;
+  gain: number;
+}
+
+export interface Returns {
+  try: Measured;
+  usd: Measured;
+  real: Measured & { estimated: boolean };
+}
+
+export interface BenchmarkView {
+  id: string;
+  names: Names;
+  // The benchmark's own return on the same money, shown in either display currency.
+  ret: Record<Display, number | null>;
+  // How far the portfolio is ahead of it, measured once in the benchmark's currency.
+  ahead: number | null;
+  estimated: boolean;
+}
+
+export interface TradeView {
+  id: string;
+  day: string;
+  kind: 'buy' | 'sell';
+  qty: number;
+  // Per unit, in `ccy`.
+  price: number;
+  ccy: Ccy;
+  // What changed hands, at that day's bank rate.
+  amount: Money;
+}
+
+export interface HoldingView {
+  id: string;
+  ticker: string;
+  // Shown instead of the ticker when an asset has none, such as a term deposit.
+  label?: Names;
+  names: Names;
+  cls: ClassId;
+  unit: Unit;
+  quote: Ccy;
+  qty: number;
+  // Per unit in each display currency, at bank sides. Equal when the asset has one price, as a fund does.
+  bid: Money;
+  ask: Money;
+  // Foreign cash shows its pair rate, lira per unit, instead of a price.
+  pair?: { bid: number; ask: number };
+  value: Money;
+  // What today's quantity cost at the rates of the days it was bought; null for cash.
+  costBasis: Money | null;
+  avgCost: { amount: number; ccy: Ccy } | null;
+  firstBought: string | null;
+  source: string | null;
+  trades: TradeView[];
+}
+
+export interface SourceView {
+  id: string;
+  names: Names;
+  state: Freshness;
+  asOf: string | null;
+  fetchedAt: string | null;
+  error: string | null;
+}
+
+export interface PeriodView {
+  t0: string;
+  returns: Returns;
+  benchmarks: BenchmarkView[];
+  holdings: Record<string, Returns>;
+}
+
+export interface View {
+  today: string;
+  sample: boolean;
+  // Bank rates in lira, which convert every amount shown in dollars.
+  fx: { USD: { bid: number; ask: number }; EUR: { bid: number; ask: number } };
+  value: Money;
+  // What everything held cost, with cash at its value.
+  costBasis: Money;
+  holdings: HoldingView[];
+  periods: Record<Period, PeriodView>;
+  sources: SourceView[];
+}

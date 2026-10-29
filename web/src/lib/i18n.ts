@@ -1,4 +1,4 @@
-import type { ClassId, Freshness, Holding, Period } from './sample.ts';
+import type { ClassId, Freshness, HoldingView, Period } from '../../../shared/view.ts';
 
 export type Lang = 'tr' | 'en';
 
@@ -6,8 +6,9 @@ const tr = {
   brand: 'Outpace',
   nav: ['Genel bakış', 'İşlemler', 'Varlıklar', "Midas'tan aktar"],
   sample: 'Örnek veri',
+  loading: 'Fiyatlar yükleniyor…',
   title: 'Genel bakış',
-  asOf: '28 Ekim 2026 itibarıyla',
+  asOf: (date: string) => `${date} itibarıyla`,
   total: 'Toplam değer',
   paidTotal: (v: string) => `Toplam maliyet ${v}`,
   tryRet: 'TL getirisi',
@@ -41,14 +42,15 @@ const tr = {
   state: { live: 'Canlı', pending: 'Bekleniyor', stale: 'Eski', failed: 'Yanıt yok' } as Record<Freshness, string>,
   ago: (min: number) =>
     min < 1 ? 'az önce' : min < 60 ? `${Math.round(min)} dk önce` : min < 1440 ? `${Math.round(min / 60)} sa önce` : `${Math.round(min / 1440)} gün önce`,
-  fundPrice: '27 Eki fiyatı',
-  lastClose: 'dünkü kapanış',
-  notices: {
-    bazaar: 'Kapalıçarşı fiyatları 2 saattir güncellenmedi. Altın sikkeler ve bilezik son alınan fiyatla gösteriliyor.',
-    bist: 'İş Yatırım yanıt vermiyor. BIST hisseleri dünkü kapanışla gösteriliyor.',
-    tefas: 'TEFAS bugünkü fiyatları akşam yayımlar. Fonlar 27 Ekim fiyatıyla gösteriliyor.',
-  },
-  unit: (h: Holding, qty: string) =>
+  priceOf: (date: string) => `${date} fiyatı`,
+  // One line per source that is not live, naming what it means for the prices shown.
+  notice: (state: Freshness, name: string, ago: string, date: string) =>
+    state === 'failed'
+      ? `${name} yanıt vermiyor. Fiyatlar ${date} tarihli.`
+      : state === 'stale'
+        ? `${name} fiyatları ${ago} güncellenmedi.`
+        : `${name} bugünkü fiyatı henüz yayımlamadı. ${date} fiyatı kullanılıyor.`,
+  unit: (h: Pick<HoldingView, 'unit' | 'cls'>, qty: string) =>
     h.unit === 'g'
       ? `${qty} g`
       : h.unit === 'piece'
@@ -73,16 +75,17 @@ const tr = {
     valuedAt: 'Değer alış fiyatıyla hesaplanır: bugün satsanız eline geçecek tutar.',
   },
   theme: { label: 'Tema', system: 'Cihaza göre', light: 'Açık', dark: 'Koyu' },
-  footnote:
-    'Reel getiri TÜİK TÜFE ile hesaplanır. Bu ayın enflasyonu açıklanmadığı için tahmindir. S&P 500 ve Nasdaq 100 temettüler dahil, o günkü dolar kuruyla. Dolar değerleri TL tutarı bankanın dolar satış kuruyla (49,79) çevirir.',
+  footnote: (rate: string) =>
+    `Reel getiri TÜİK TÜFE ile hesaplanır. Bu ayın enflasyonu açıklanmadığı için tahmindir. Endeksler temettüler dahil, o günkü dolar kuruyla. Dolar değerleri TL tutarı bankanın dolar satış kuruyla (${rate}) çevirir.`,
 };
 
 const en: typeof tr = {
   brand: 'Outpace',
   nav: ['Overview', 'Transactions', 'Assets', 'Import from Midas'],
   sample: 'Sample data',
+  loading: 'Loading prices…',
   title: 'Overview',
-  asOf: 'As of 28 October 2026',
+  asOf: (date: string) => `As of ${date}`,
   total: 'Total value',
   paidTotal: (v: string) => `Cost basis ${v}`,
   tryRet: 'TRY return',
@@ -116,14 +119,14 @@ const en: typeof tr = {
   state: { live: 'Live', pending: 'Waiting', stale: 'Old', failed: 'No answer' },
   ago: (min: number) =>
     min < 1 ? 'just now' : min < 60 ? `${Math.round(min)} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} d ago`,
-  fundPrice: '27 Oct price',
-  lastClose: 'yesterday’s close',
-  notices: {
-    bazaar: 'Grand Bazaar prices are 2 hours old. Gold coins and bracelets use the last price received.',
-    bist: 'İş Yatırım is not answering. BIST stocks use yesterday’s close.',
-    tefas: 'TEFAS publishes today’s prices in the evening. Funds use the 27 October price.',
-  },
-  unit: (h: Holding, qty: string) =>
+  priceOf: (date: string) => `${date} price`,
+  notice: (state: Freshness, name: string, ago: string, date: string) =>
+    state === 'failed'
+      ? `${name} is not answering. Prices are from ${date}.`
+      : state === 'stale'
+        ? `${name} prices were last updated ${ago}.`
+        : `${name} has not published today’s price yet. Using the ${date} price.`,
+  unit: (h: Pick<HoldingView, 'unit' | 'cls'>, qty: string) =>
     h.unit === 'g' ? `${qty} g` : h.unit === 'piece' ? `${qty} pcs` : h.unit === 'share' ? `${qty} sh` : qty,
   detail: {
     spread: 'Spread',
@@ -140,19 +143,10 @@ const en: typeof tr = {
     valuedAt: 'Value uses the bid: what you would get if you sold today.',
   },
   theme: { label: 'Theme', system: 'System', light: 'Light', dark: 'Dark' },
-  footnote:
-    'Real return uses TÜİK CPI. This month’s inflation is not out yet, so it is estimated. S&P 500 and Nasdaq 100 include dividends, at each day’s dollar rate. USD values convert lira at the bank’s dollar selling rate (49.79).',
+  footnote: (rate: string) =>
+    `Real return uses TÜİK CPI. This month’s inflation is not out yet, so it is estimated. Benchmarks include dividends, at each day’s dollar rate. USD values convert lira at the bank’s dollar selling rate (${rate}).`,
 };
 
 export const STRINGS = { tr, en };
 export type Strings = typeof tr;
 
-interface Named {
-  name: string;
-  detail?: string;
-  en?: { name?: string; detail?: string };
-}
-
-// Data carries its Turkish name and, where it differs, an English one.
-export const nameIn = (lang: Lang, x: Named) => (lang === 'en' && x.en?.name) || x.name;
-export const detailIn = (lang: Lang, x: Named) => (lang === 'en' && x.en?.detail) || x.detail;

@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import type { Freshness as State } from './lib/sample.ts';
+import type { Freshness as State } from '../../shared/view.ts';
 
 const DOT: Record<State, string> = {
   live: 'bg-gain',
