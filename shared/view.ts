@@ -2,8 +2,8 @@
 // are absolute so a cached copy still tells its true age. Shared by the server and every client.
 
 export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
-export type Display = 'TRY' | 'USD';
-export type Ccy = 'TRY' | 'USD' | 'EUR';
+// An ISO 4217 code. Nothing assumes lira: each user's profile names a home currency.
+export type Ccy = string;
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 export type ClassId = 'gold' | 'fx' | 'deposit' | 'fund' | 'bist' | 'crypto' | 'us';
 export type Unit = 'g' | 'piece' | 'share' | 'coin' | 'cash';
@@ -11,7 +11,8 @@ export type Unit = 'g' | 'piece' | 'share' | 'coin' | 'cash';
 export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
 
 export type Names = { en: string; tr: string };
-export type Money = Record<Display, number>;
+// An amount in each of the view's display currencies.
+export type Money = Record<Ccy, number>;
 
 // A return against one yardstick, and the gain in that yardstick's own currency. `ret` is null when no money was
 // in the scope over the window.
@@ -20,8 +21,9 @@ export interface Measured {
   gain: number;
 }
 
+// Against flat home currency, flat dollars, and home CPI.
 export interface Returns {
-  try: Measured;
+  home: Measured;
   usd: Measured;
   real: Measured & { estimated: boolean };
 }
@@ -30,7 +32,7 @@ export interface BenchmarkView {
   id: string;
   names: Names;
   // The benchmark's own return on the same money, shown in either display currency.
-  ret: Record<Display, number | null>;
+  ret: Record<Ccy, number | null>;
   // How far the portfolio is ahead of it, measured once in the benchmark's currency.
   ahead: number | null;
   estimated: boolean;
@@ -61,7 +63,7 @@ export interface HoldingView {
   // Per unit in each display currency, at bank sides. Equal when the asset has one price, as a fund does.
   bid: Money;
   ask: Money;
-  // Foreign cash shows its pair rate, lira per unit, instead of a price.
+  // Foreign cash shows its pair rate, home currency per unit, instead of a price.
   pair?: { bid: number; ask: number };
   value: Money;
   // What today's quantity cost at the rates of the days it was bought; null for cash.
@@ -91,8 +93,11 @@ export interface PeriodView {
 export interface View {
   today: string;
   sample: boolean;
-  // Bank rates in lira, which convert every amount shown in dollars.
-  fx: { USD: { bid: number; ask: number }; EUR: { bid: number; ask: number } };
+  home: Ccy;
+  // The currencies amounts can be shown in, home first.
+  display: Ccy[];
+  // Bank rates in the home currency, which convert every amount shown in another.
+  fx: Record<Ccy, { bid: number; ask: number }>;
   value: Money;
   // What everything held cost, with cash at its value.
   costBasis: Money;

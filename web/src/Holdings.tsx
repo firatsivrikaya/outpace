@@ -4,20 +4,20 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import type { ClassId, Display, HoldingView, Period, SourceView, View } from '../../shared/view.ts';
+import type { Ccy, ClassId, HoldingView, Period, SourceView, View } from '../../shared/view.ts';
 import { Freshness, Signed } from './bits.tsx';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 
-export type Show = 'try' | 'usd' | 'real';
-const RETURNS: Show[] = ['try', 'usd', 'real'];
+export type Show = 'home' | 'usd' | 'real';
+const RETURNS: Show[] = ['home', 'usd', 'real'];
 const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
 
 interface Props {
   view: View;
   now: number;
   lang: Lang;
-  ccy: Display;
+  ccy: Ccy;
   s: Strings;
   f: Format;
   period: Period;
@@ -41,7 +41,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
           <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show}>
             {RETURNS.map((k) => (
               <ToggleGroupItem key={k} value={k} className="px-3">
-                {s.cols[k]}
+                {k === 'home' ? s.ccyCol(view.home) : s.cols[k]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -57,7 +57,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               <TableHead className="text-right">{s.cols.value}</TableHead>
               {RETURNS.map((k) => (
                 <TableHead key={k} className={cn(retClass(k, show), k === 'real' && 'pr-6')}>
-                  {s.cols[k]}
+                  {k === 'home' ? s.ccyCol(view.home) : s.cols[k]}
                 </TableHead>
               ))}
             </TableRow>
@@ -68,7 +68,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               if (list.length === 0) {
                 return null;
               }
-              const share = list.reduce((a, h) => a + h.value.TRY, 0) / view.value.TRY;
+              const share = list.reduce((a, h) => a + h.value[view.home], 0) / view.value[view.home];
               return (
                 <Fragment key={c}>
                   <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -88,6 +88,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       h={h}
                       src={view.sources.find((x) => x.id === h.source)}
                       returns={view.periods[period].holdings[h.id]}
+                      home={view.home}
                       isOpen={open === h.id}
                       now={now}
                       lang={lang}
@@ -112,10 +113,11 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   h: HoldingView;
   src: SourceView | undefined;
   returns: View['periods'][Period]['returns'];
+  home: Ccy;
   isOpen: boolean;
 };
 
-function Row({ h, src, returns: r, isOpen, now, lang, ccy, s, f, show, onOpen }: RowProps) {
+function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onOpen }: RowProps) {
   const cash = h.unit === 'cash' && h.cls !== 'deposit';
   // Foreign cash shows its pair rate; lira cash and deposits have no price to show.
   const [bid, ask] = h.pair
@@ -123,13 +125,13 @@ function Row({ h, src, returns: r, isOpen, now, lang, ccy, s, f, show, onOpen }:
     : cash || h.cls === 'deposit'
       ? ['—', '—']
       : [f.price(h.bid[ccy], ccy), f.price(h.ask[ccy], ccy)];
-  const spread = h.pair ? h.pair.ask / h.pair.bid - 1 : h.ask.TRY / h.bid.TRY - 1;
+  const spread = h.pair ? h.pair.ask / h.pair.bid - 1 : h.ask[home] / h.bid[home] - 1;
   // Only things bought from a dealer have a buy/sell gap worth showing; a fund has one price.
   const hasSpread = bid !== '—' && spread > 0;
   const value = h.value[ccy];
   const age = minutesSince(src?.fetchedAt ?? null, now);
   const ageLabel = !src ? '' : src.state === 'live' || !src.asOf ? (age === null ? '' : s.ago(age)) : s.priceOf(f.shortDate(src.asOf));
-  const qty = s.unit(h, cash && h.quote !== 'TRY' ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : f.num(h.qty, h.qty % 1 ? 2 : 0));
+  const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : f.num(h.qty, h.qty % 1 ? 2 : 0));
   const title = h.label ? h.label[lang] : h.ticker;
   return (
     <>
@@ -162,7 +164,7 @@ function Row({ h, src, returns: r, isOpen, now, lang, ccy, s, f, show, onOpen }:
         <TableCell className="text-right font-medium">{f.money(value, ccy)}</TableCell>
         {RETURNS.map((k) => (
           <TableCell key={k} className={cn(retClass(k, show), k === 'real' && 'pr-6')}>
-            {cash && h.quote === 'TRY' && k === 'try' ? '—' : <Signed value={r[k].ret ?? 0} text={f.pct(r[k].ret)} />}
+            {cash && h.quote === home && k === 'home' ? '—' : <Signed value={r[k].ret ?? 0} text={f.pct(r[k].ret)} />}
           </TableCell>
         ))}
       </TableRow>

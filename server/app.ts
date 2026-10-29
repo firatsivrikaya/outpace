@@ -1,11 +1,11 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { CASH_ASSETS, PERIODS, todayIn, type Asset, type Day, type Period, type Txn } from './domain.ts';
+import { CASH_ASSETS, PERIODS, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, GRAM_LIVE_SERIES, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
-import { buildReport, positions, windowOf, type Benchmark } from './report.ts';
+import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
 import type { ClassId, HoldingView, View } from '../shared/view.ts';
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, type Series } from './series.ts';
@@ -53,11 +53,9 @@ const CLASS_OF: Record<string, ClassId> = {
   NYSEARCA: 'us',
 };
 
-// Cash keeps the pair ticker people know it by.
-const tickerOf = (a: Asset) => (a.market === 'CASH' && a.quote !== 'TRY' ? `${a.quote}TRY` : a.symbol);
-
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
-export function view(store: MarketDb, ledger: Ledger, now = Date.now()): View {
+export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
+  const { home, display } = profile;
   const assets = [...CASH_ASSETS, ...store.assets()];
   const txns = ledger.transactions();
   const today = todayIn(now);
@@ -68,12 +66,13 @@ export function view(store: MarketDb, ledger: Ledger, now = Date.now()): View {
     fx,
     cpi: cpiSeries,
   };
-  const benchmarks: Benchmark[] = [{ id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: 'TRY', series: cpiSeries }];
-  const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today));
-  const convert = converter(fx);
-  const held = positions(assets, txns, convert);
+  const benchmarks: Benchmark[] = [{ id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries }];
+  const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
+  const convert = converter(fx, home);
+  const held = positions(assets, txns, convert, display);
   const byId = new Map(assets.map((a) => [a.id, a]));
-  const rate = (ccy: 'USD' | 'EUR') => {
+  const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
+  const rate = (ccy: string) => {
     const { bid, ask } = at(fx[ccy], today);
     return { bid, ask };
   };
@@ -86,10 +85,11 @@ export function view(store: MarketDb, ledger: Ledger, now = Date.now()): View {
   const holdings: HoldingView[] = latest.holdings.map((h) => {
       const a = byId.get(h.assetId)!;
       const p = held.get(a.id);
-      const money = (v: number) => ({ TRY: convert(v, a.quote, 'TRY', today), USD: convert(v, a.quote, 'USD', today) });
+      const money = (v: number) => inEach(display, (c) => convert(v, a.quote, c, today));
       return {
         id: a.id,
-        ticker: tickerOf(a),
+        // Cash keeps the pair ticker people know it by.
+        ticker: foreignCash(a) ? `${a.quote}${home}` : a.symbol,
         names: a.names,
         cls: CLASS_OF[a.market] ?? 'fx',
         unit: a.unit,
@@ -97,24 +97,25 @@ export function view(store: MarketDb, ledger: Ledger, now = Date.now()): View {
         qty: h.qty,
         bid: money(h.bid),
         ask: money(h.ask),
-        ...(a.market === 'CASH' && a.quote !== 'TRY' ? { pair: rate(a.quote) } : {}),
+        ...(foreignCash(a) ? { pair: rate(a.quote) } : {}),
         value: h.value,
         costBasis: p?.costBasis ?? null,
         avgCost: p?.avgCost ?? null,
         firstBought: p?.firstBought ?? null,
         // Foreign cash moves with the TCMB rate that prices it.
-        source: a.market === 'CASH' ? (a.quote === 'TRY' ? null : tcmb.id) : pricing(a).source,
+        source: a.market === 'CASH' ? (foreignCash(a) ? tcmb.id : null) : pricing(a).source,
         trades: p?.trades ?? [],
       };
     });
-  const sum = (ccy: 'TRY' | 'USD') => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[ccy], 0);
 
   return {
     today,
     sample: false,
-    fx: { USD: rate('USD'), EUR: rate('EUR') },
+    home,
+    display,
+    fx: Object.fromEntries(Object.keys(fx).map((c) => [c, rate(c)])),
     value: latest.value,
-    costBasis: { TRY: sum('TRY'), USD: sum('USD') },
+    costBasis: inEach(display, (c) => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[c], 0)),
     holdings,
     periods,
     sources: FEEDS.map((f) => {

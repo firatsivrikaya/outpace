@@ -3,6 +3,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { tick, view } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
+import { DEFAULT_PROFILE } from './domain.ts';
 
 const PORT = Number(process.env.PORT ?? 8790);
 const DATA = process.env.OUTPACE_DATA ?? 'data';
@@ -40,7 +41,7 @@ createServer((req, res) => {
         return send(res, 503, { error: 'Prices are still loading' }, { 'Retry-After': '5' });
       }
       // The view holds only absolute times, so the same ledger and prices give the same bytes.
-      const body = JSON.stringify(view(market, ledger));
+      const body = JSON.stringify(view(market, ledger, DEFAULT_PROFILE));
       const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, { ETag: etag });

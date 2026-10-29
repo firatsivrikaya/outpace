@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openLedger } from './db.ts';
-import { CASH_ASSETS, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
+import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
 import { buildReport, type Market } from './report.ts';
 import { FLAT, series, type Point } from './series.ts';
@@ -39,11 +39,11 @@ describe('a buy paid from cash already held', () => {
     entry('2025-01-01', { kind: 'deposit', ccy: 'TRY', amount: 20_000 }),
     entry('2025-03-01', { kind: 'buy', asset: id('GOLD:GAUTRY'), qty: 10, price: 2000, ccy: 'TRY', fee: 0, funding: 'cash' }),
   ];
-  const r = buildReport([...CASH_ASSETS, gold], txns, market, [], 'all', d('2025-10-01'));
+  const r = buildReport([...CASH_ASSETS, gold], txns, market, [], 'all', d('2025-10-01'), TR);
 
   it('counts the deposit as the only new money: ₺40,000 / ₺20,000 - 1 = +100%, not 0%', () => {
     expect(r.value.TRY).toBe(40_000);
-    expect(r.returns.try.ret).toBeCloseTo(1, 12);
+    expect(r.returns.home.ret).toBeCloseTo(1, 12);
   });
 
   it('dates the portfolio’s money to the deposit: real 40,000 / (20,000 × 150/100) - 1 = +33.3%', () => {
@@ -65,15 +65,15 @@ describe('dollars converted to lira at a broker’s rate', () => {
     entry('2025-01-01', { kind: 'deposit', ccy: 'USD', amount: 1000 }),
     entry('2025-02-01', { kind: 'convert', from: 'USD', sold: 1000, ccy: 'TRY', bought: 39_500 }),
   ];
-  const r = buildReport(CASH_ASSETS, txns, marketOf([39.9, 40], []), [], 'all', d('2025-03-01'));
+  const r = buildReport(CASH_ASSETS, txns, marketOf([39.9, 40], []), [], 'all', d('2025-03-01'), TR);
 
   it('holds ₺39,500 and no dollars', () => {
     expect(r.holdings.map((h) => [h.assetId, h.qty])).toEqual([['CASH:TRY', 39_500]]);
   });
 
   it('shows the spread as a loss, not a withdrawal: TRY 39,500 / (1,000 × 39.90) - 1, ₺400 down', () => {
-    expect(r.returns.try.ret).toBeCloseTo(39_500 / 39_900 - 1, 12);
-    expect(r.returns.try.gain).toBeCloseTo(-400, 9);
+    expect(r.returns.home.ret).toBeCloseTo(39_500 / 39_900 - 1, 12);
+    expect(r.returns.home.gain).toBeCloseTo(-400, 9);
   });
 
   it('USD (39,500 / 40) / 1,000 - 1 = -1.25%', () => {
@@ -88,7 +88,7 @@ describe('a dividend with tax withheld', () => {
     entry('2025-01-02', { kind: 'buy', asset: id('NASDAQ:QQQM'), qty: 10, price: 100, ccy: 'USD', fee: 0, funding: 'external' }),
     entry('2025-06-02', { kind: 'dividend', asset: id('NASDAQ:QQQM'), ccy: 'USD', gross: 10, tax: 1.5 }),
   ];
-  const r = buildReport([...CASH_ASSETS, qqqm], txns, marketOf([40, 40], [[qqqm, pts([['2025-01-02', 100]])]]), [], 'all', d('2025-07-01'));
+  const r = buildReport([...CASH_ASSETS, qqqm], txns, marketOf([40, 40], [[qqqm, pts([['2025-01-02', 100]])]]), [], 'all', d('2025-07-01'), TR);
 
   it('is not new money for the portfolio: $1,008.50 / $1,000 - 1 = +0.85%', () => {
     expect(r.value.USD).toBeCloseTo(1008.5, 9);
@@ -111,7 +111,7 @@ describe('interest on dollars', () => {
     entry('2025-01-01', { kind: 'deposit', ccy: 'USD', amount: 1000 }),
     entry('2025-02-01', { kind: 'interest', asset: id('CASH:USD'), ccy: 'USD', gross: 10, tax: 1 }),
   ];
-  const r = buildReport(CASH_ASSETS, txns, marketOf([40, 40], []), [], 'all', d('2025-03-01'));
+  const r = buildReport(CASH_ASSETS, txns, marketOf([40, 40], []), [], 'all', d('2025-03-01'), TR);
 
   it('is a return on the cash itself: $1,009 / $1,000 - 1 = +0.9%', () => {
     expect(holdingOf(r, 'CASH:USD').returns.usd.ret).toBeCloseTo(0.009, 12);

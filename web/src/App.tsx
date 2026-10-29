@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { PERIODS, type Display, type Period, type View } from '../../shared/view.ts';
+import { PERIODS, type Ccy, type Period, type View } from '../../shared/view.ts';
 import { Holdings, minutesSince, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
@@ -57,8 +57,9 @@ function savedTheme(): Theme {
 export function App() {
   const [lang, setLang] = useState<Lang>(pick('lang', ['en', 'tr'] as const, 'en'));
   const [period, setPeriod] = useState<Period>(pick('period', PERIODS, 'all'));
-  const [show, setShow] = useState<Show>(pick('show', ['try', 'usd', 'real'] as const, 'try'));
-  const [ccy, setCcy] = useState<Display>(pick('ccy', ['TRY', 'USD'] as const, 'TRY'));
+  const [show, setShow] = useState<Show>(pick('show', ['home', 'usd', 'real'] as const, 'home'));
+  // The view decides which currencies exist; a choice it doesn't offer falls back to home.
+  const [chosen, setCcy] = useState<Ccy | null>(params.get('ccy'));
   const [open, setOpen] = useState(params.get('open') ?? '');
   const [theme, setTheme] = useTheme(savedTheme());
   const s = STRINGS[lang];
@@ -113,7 +114,7 @@ export function App() {
       </header>
 
       {view ? (
-        <Overview view={view} now={now} lang={lang} ccy={ccy} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} />
+        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{s.loading}</main>
       )}
@@ -121,15 +122,23 @@ export function App() {
   );
 }
 
-function CcyToggle({ value, onChange, label, className }: { value: Display; onChange: (d: Display) => void; label: string; className?: string }) {
+interface CcyToggleProps {
+  options: Ccy[];
+  value: Ccy;
+  onChange: (c: Ccy) => void;
+  f: Format;
+  label: string;
+  className?: string;
+}
+
+function CcyToggle({ options, value, onChange, f, label, className }: CcyToggleProps) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v as Display)} aria-label={label} className={className}>
-      <ToggleGroupItem value="TRY" className="px-3">
-        ₺ TRY
-      </ToggleGroupItem>
-      <ToggleGroupItem value="USD" className="px-3">
-        $ USD
-      </ToggleGroupItem>
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label} className={className}>
+      {options.map((c) => (
+        <ToggleGroupItem key={c} value={c} className="px-3">
+          {f.symbol(c) === c ? c : `${f.symbol(c)} ${c}`}
+        </ToggleGroupItem>
+      ))}
     </ToggleGroup>
   );
 }
@@ -152,8 +161,8 @@ interface OverviewProps {
   view: View;
   now: number;
   lang: Lang;
-  ccy: Display;
-  setCcy: (d: Display) => void;
+  chosen: Ccy | null;
+  setCcy: (c: Ccy) => void;
   period: Period;
   setPeriod: (p: Period) => void;
   show: Show;
@@ -162,11 +171,12 @@ interface OverviewProps {
   setOpen: (id: string) => void;
 }
 
-function Overview({ view, now, lang, ccy, setCcy, period, setPeriod, show, setShow, open, setOpen }: OverviewProps) {
+function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen }: OverviewProps) {
   const s = STRINGS[lang];
   const f = useMemo(() => formatter(lang), [lang]);
   const tot = view.periods[period];
-  const other: Display = ccy === 'USD' ? 'TRY' : 'USD';
+  const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
+  const other = view.display.find((c) => c !== ccy);
   const cpi = tot.benchmarks.find((b) => b.id === 'cpi');
   // Only sources that price something held are worth a warning.
   const troubled = view.sources.filter((x) => x.state !== 'live' && view.holdings.some((h) => h.source === x.id));
@@ -180,10 +190,10 @@ function Overview({ view, now, lang, ccy, setCcy, period, setPeriod, show, setSh
               {s.asOf(f.date(view.today))} · {s.periods[period]}
             </p>
             </div>
-            <CcyToggle value={ccy} onChange={setCcy} label={s.ccyLabel} className="sm:hidden" />
+            <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} className="sm:hidden" />
           </div>
           <div className="flex w-full items-center gap-2 sm:w-auto">
-          <CcyToggle value={ccy} onChange={setCcy} label={s.ccyLabel} className="hidden sm:flex" />
+          <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} className="hidden sm:flex" />
           <ToggleGroup
             type="single"
             variant="outline"
@@ -210,13 +220,13 @@ function Overview({ view, now, lang, ccy, setCcy, period, setPeriod, show, setSh
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-semibold tracking-tight sm:text-3xl">{f.money(view.value[ccy], ccy)}</div>
-              <p className="mt-1 text-sm text-muted-foreground">{f.money(view.value[other], other)}</p>
+              {other && <p className="mt-1 text-sm text-muted-foreground">{f.money(view.value[other], other)}</p>}
               <p className="text-sm text-muted-foreground">{s.paidTotal(f.money(view.costBasis[ccy], ccy))}</p>
             </CardContent>
           </Card>
-          <Stat f={f} label={s.tryRet} value={tot.returns.try.ret} sub={f.gain(tot.returns.try.gain, 'TRY')} />
+          <Stat f={f} label={s.homeRet(view.home)} value={tot.returns.home.ret} sub={f.gain(tot.returns.home.gain, view.home)} />
           <Stat f={f} label={s.usdRet} value={tot.returns.usd.ret} sub={f.gain(tot.returns.usd.gain, 'USD')} />
-          <Stat f={f} label={s.realRet} value={tot.returns.real.ret} sub={cpi ? s.cpi(f.pct(cpi.ret.TRY, false)) : ''} />
+          <Stat f={f} label={s.realRet} value={tot.returns.real.ret} sub={cpi ? s.cpi(f.pct(cpi.ret[view.home], false)) : ''} />
         </div>
 
         {troubled.length > 0 && (

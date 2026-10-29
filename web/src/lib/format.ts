@@ -8,7 +8,7 @@ export function formatter(lang: Lang) {
   const locale = lang === 'tr' ? 'tr-TR' : 'en-GB';
   const num = (v: number, digits = 0) =>
     new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
-  const money = (v: number, ccy: Ccy = 'TRY', digits = 0) =>
+  const money = (v: number, ccy: Ccy, digits = 0) =>
     minus(
       new Intl.NumberFormat(locale, {
         style: 'currency',
@@ -36,7 +36,11 @@ export function formatter(lang: Lang) {
     new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
   const shortDate = (iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(iso));
 
-  return { num, money, price, pct, gain, date, shortDate };
+  const symbol = (ccy: Ccy) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency: ccy, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')
+      ?.value ?? ccy;
+
+  return { num, money, price, pct, gain, date, shortDate, symbol };
 }
 
 export type Format = ReturnType<typeof formatter>;

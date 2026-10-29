@@ -6,7 +6,14 @@ export { PERIODS };
 export type Day = string & { readonly __day: unique symbol };
 export type AssetId = string & { readonly __assetId: unique symbol };
 
-export const CCYS: readonly Ccy[] = ['TRY', 'USD', 'EUR'];
+export interface Profile {
+  // Amounts convert through it, and the real return uses its CPI.
+  home: Ccy;
+  display: Ccy[];
+}
+
+// Until profiles are stored, everyone is the first user: in Turkey, also watching dollars.
+export const DEFAULT_PROFILE: Profile = { home: 'TRY', display: ['TRY', 'USD'] };
 
 export interface Asset {
   id: AssetId;
@@ -66,7 +73,7 @@ export function parseAssetId(s: string): AssetId {
 }
 
 export function parseCcy(s: string): Ccy {
-  if (!(CCYS as string[]).includes(s)) {
+  if (!/^[A-Z]{3}$/.test(s)) {
     throw new Error(`Not a currency: ${s}`);
   }
   return s as Ccy;

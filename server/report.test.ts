@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Asset, AssetId, Day, Txn } from './domain.ts';
+import { DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { converter } from './money.ts';
 import { buildReport, positions, type Benchmark, type Market } from './report.ts';
 import { series, type Point } from './series.ts';
@@ -38,7 +38,7 @@ describe('one gram gold buy', () => {
     cpi: series('cpi', pts([['2025-03-01', 100], ['2026-10-01', 150]])),
   };
   const cpi: Benchmark = { id: 'cpi', names: { en: 'CPI', tr: 'TÜFE' }, ccy: 'TRY', series: market.cpi };
-  const r = buildReport([gold], [txn('GOLD:GAUTRY', '2025-03-01', 'buy', 10, 2000)], market, [cpi], 'all', d('2026-10-01'));
+  const r = buildReport([gold], [txn('GOLD:GAUTRY', '2025-03-01', 'buy', 10, 2000)], market, [cpi], 'all', d('2026-10-01'), TR);
 
   it('values 10 g at the ₺4,000 bid: ₺40,000, and $1,000 at the 40 ask', () => {
     expect(r.value.TRY).toBe(40_000);
@@ -47,8 +47,8 @@ describe('one gram gold buy', () => {
   });
 
   it('TRY +100%: ₺40,000 / ₺20,000 - 1', () => {
-    expect(r.returns.try.ret).toBeCloseTo(1, 12);
-    expect(r.returns.try.gain).toBeCloseTo(20_000, 9);
+    expect(r.returns.home.ret).toBeCloseTo(1, 12);
+    expect(r.returns.home.gain).toBeCloseTo(20_000, 9);
   });
 
   it('USD +50%: ($40,000 / 40) / (₺20,000 / 30) - 1 = $1,000 / $666.67 - 1', () => {
@@ -70,7 +70,7 @@ describe('one gram gold buy', () => {
   });
 
   it('holding returns match the portfolio when it is the only holding', () => {
-    expect(r.holdings[0].returns.try.ret).toBeCloseTo(1, 12);
+    expect(r.holdings[0].returns.home.ret).toBeCloseTo(1, 12);
     expect(r.holdings[0].returns.usd.ret).toBeCloseTo(0.5, 12);
     expect(r.holdings[0].returns.real.ret).toBeCloseTo(1 / 3, 12);
   });
@@ -91,7 +91,7 @@ describe('two buys and a partial sell', () => {
     txn('TEFAS:TTE', '2025-04-01', 'buy', 500, 1.2),
     txn('TEFAS:TTE', '2025-07-01', 'sell', 600, 1.5, 3),
   ];
-  const report = (p: 'all' | 'ytd' | 'm') => buildReport([fund], txns, market, [], p, d('2025-10-01'));
+  const report = (p: 'all' | 'ytd' | 'm') => buildReport([fund], txns, market, [], p, d('2025-10-01'), TR);
 
   it('holds 1000 + 500 - 600 = 900 shares worth 900 × ₺2 = ₺1,800', () => {
     expect(report('all').holdings[0].qty).toBe(900);
@@ -99,8 +99,8 @@ describe('two buys and a partial sell', () => {
   });
 
   it('TRY: ₺1,800 / (1,005 + 600 - 897) - 1 = 1800 / 708 - 1', () => {
-    expect(report('all').returns.try.ret).toBeCloseTo(1800 / 708 - 1, 12);
-    expect(report('all').returns.try.gain).toBeCloseTo(1092, 9);
+    expect(report('all').returns.home.ret).toBeCloseTo(1800 / 708 - 1, 12);
+    expect(report('all').returns.home.gain).toBeCloseTo(1092, 9);
   });
 
   it('real: 1800 / (1005 × 132/100 + 600 × 132/110 - 897 × 132/120) - 1 = 1800 / 1059.9 - 1', () => {
@@ -108,7 +108,7 @@ describe('two buys and a partial sell', () => {
   });
 
   it('cost basis: buys cost 1,005 + 600 = 1,605 for 1,500; selling 600 keeps 900/1,500 of it, ₺963, ₺1.07 each', () => {
-    const p = positions([fund], txns, converter(market.fx)).get(fund.id)!;
+    const p = positions([fund], txns, converter(market.fx, 'TRY'), ['TRY', 'USD']).get(fund.id)!;
     expect(p.costBasis.TRY).toBeCloseTo(963, 9);
     expect(p.costBasis.USD).toBeCloseTo(963 / 40, 9);
     expect(p.avgCost).toEqual({ amount: expect.closeTo(1.07, 12), ccy: 'TRY' });
@@ -124,7 +124,7 @@ describe('two buys and a partial sell', () => {
   it('m: v0 = 900 × ₺1.80 on 1 Sep, no flows; TRY 1800/1620 - 1, real against CPI 132/(120 × 1.1^(2/3))', () => {
     const r = report('m');
     expect(r.t0).toBe('2025-09-01');
-    expect(r.returns.try.ret).toBeCloseTo(1 / 9, 12);
+    expect(r.returns.home.ret).toBeCloseTo(1 / 9, 12);
     expect(r.returns.real.ret).toBeCloseTo(1800 / (1620 * 1.1 ** (1 / 3)) - 1, 12);
   });
 });
@@ -144,8 +144,8 @@ describe('a benchmark verdict', () => {
   const txns = [txn('TEFAS:TTE', days[0], 'buy', 30, 100), txn('TEFAS:TTE', days[1], 'buy', 40, 100)];
   const inUsd: Benchmark = { id: 'spx', names: { en: 'S&P 500', tr: 'S&P 500' }, ccy: 'USD', series: series('step', pts(days.map((day, i) => [day, spx[i]]))) };
   const inTry: Benchmark = { id: 'spx', names: { en: 'S&P 500', tr: 'S&P 500' }, ccy: 'TRY', series: series('step', pts(days.map((day, i) => [day, spx[i] * usdtry[i]]))) };
-  const [usd] = buildReport([fund], txns, market, [inUsd], 'all', d(days[2])).benchmarks;
-  const [lira] = buildReport([fund], txns, market, [inTry], 'all', d(days[2])).benchmarks;
+  const [usd] = buildReport([fund], txns, market, [inUsd], 'all', d(days[2]), TR).benchmarks;
+  const [lira] = buildReport([fund], txns, market, [inTry], 'all', d(days[2]), TR).benchmarks;
 
   it('is 22/21 - 1 ahead measured in dollars, with flows at each day’s rate', () => {
     expect(usd.ahead).toBeCloseTo(22 / 21 - 1, 9);
@@ -156,8 +156,29 @@ describe('a benchmark verdict', () => {
   });
 
   it('holds although the plain TRY and USD returns differ', () => {
-    const r = buildReport([fund], txns, market, [], 'all', d(days[2]));
-    expect(r.returns.try.ret).toBeCloseTo(12_000 / 7000 - 1, 9);
+    const r = buildReport([fund], txns, market, [], 'all', d(days[2]), TR);
+    expect(r.returns.home.ret).toBeCloseTo(12_000 / 7000 - 1, 9);
     expect(r.returns.usd.ret).toBeCloseTo(240 / 200 - 1, 9);
+  });
+});
+
+describe('a user whose home currency is the dollar', () => {
+  // 10 QQQM bought at $100 now trade at $120; a euro costs $1.10 to sell and $1.12 to buy; US CPI rose 10%.
+  const qqqm: Asset = { ...asset('NASDAQ:QQQM', 'share'), quote: 'USD' };
+  const market: Market = {
+    prices: new Map([[qqqm.id, series('step', pts([['2025-01-02', 100], ['2026-01-02', 120]]))]]),
+    fx: { EUR: series('step', pts([['2000-01-01', 1.1, 1.12]])) },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 110]])),
+  };
+  const buy: Txn = { ...txn('NASDAQ:QQQM', '2025-01-02', 'buy', 10, 100), ccy: 'USD' };
+  const r = buildReport([qqqm], [buy], market, [], 'all', d('2026-01-02'), { home: 'USD', display: ['USD', 'EUR'] });
+
+  it('measures the home return in dollars and needs no lira rate at all', () => {
+    expect(r.returns.home.ret).toBeCloseTo(0.2, 12);
+    expect(r.returns.real.ret).toBeCloseTo(1200 / 1100 - 1, 12);
+  });
+
+  it('shows amounts in dollars and in euros at the euro ask', () => {
+    expect(r.value).toEqual({ USD: 1200, EUR: expect.closeTo(1200 / 1.12, 9) });
   });
 });

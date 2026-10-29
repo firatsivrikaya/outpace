@@ -51,7 +51,7 @@ describe('convert', () => {
     USD: series('step', [{ day: d('2026-01-02'), bid: 40, ask: 41 }, { day: d('2026-10-27'), bid: 49.7, ask: 49.79 }]),
     EUR: series('step', [{ day: d('2026-01-02'), bid: 47, ask: 48 }, { day: d('2026-10-27'), bid: 57.61, ask: 57.73 }]),
   };
-  const convert = converter(fx);
+  const convert = converter(fx, 'TRY');
   const today = d('2026-10-29');
 
   it('sells dollars for lira at the bid: $100 × 49.70 = ₺4,970', () => {

@@ -1,4 +1,4 @@
-import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Txn } from './domain.ts';
+import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { expand, inside, type Scope } from './ledger.ts';
 import type { Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
@@ -39,9 +39,20 @@ export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1
 // Quantities below this are float dust left after selling or spending everything.
 const DUST = 1e-9;
 
-export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchmarks: Benchmark[], period: Period, today: Day) {
+// One amount per display currency.
+export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
+
+export function buildReport(
+  assets: Asset[],
+  txns: Txn[],
+  market: Market,
+  benchmarks: Benchmark[],
+  period: Period,
+  today: Day,
+  { home, display }: Profile,
+) {
   const { t0, t1 } = windowOf(period, today, txns);
-  const convert = converter(market.fx);
+  const convert = converter(market.fx, home);
   const postings = txns.flatMap(expand);
   const quote = (a: Asset, day: Day) => at(market.prices.get(a.id)!, day);
 
@@ -69,9 +80,9 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
   };
 
   const returnsOf = (scope: Scope) => ({
-    try: against(scope, 'TRY', FLAT).measured,
+    home: against(scope, home, FLAT).measured,
     usd: against(scope, 'USD', FLAT).measured,
-    real: { ...against(scope, 'TRY', market.cpi).measured, estimated: at(market.cpi, t1).estimated },
+    real: { ...against(scope, home, market.cpi).measured, estimated: at(market.cpi, t1).estimated },
   });
 
   const all: Scope = { kind: 'all' };
@@ -87,7 +98,7 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
         qty,
         bid,
         ask,
-        value: { TRY: convert(qty * bid, a.quote, 'TRY', t1), USD: convert(qty * bid, a.quote, 'USD', t1) },
+        value: inEach(display, (c) => convert(qty * bid, a.quote, c, t1)),
         returns: returnsOf({ kind: 'asset', id: a.id }),
       };
     });
@@ -96,7 +107,7 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
     period,
     t0,
     t1,
-    value: { TRY: valueOf(all, t1, 'TRY'), USD: valueOf(all, t1, 'USD') },
+    value: inEach(display, (c) => valueOf(all, t1, c)),
     returns: returnsOf(all),
     benchmarks: benchmarks.map((b) => {
       const { v1, worth } = against(all, b.ccy, b.series);
@@ -108,7 +119,7 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
       return {
         id: b.id,
         names: b.names,
-        ret: { TRY: retIn('TRY'), USD: retIn('USD') },
+        ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
         ahead: worth > 0 ? v1 / worth - 1 : null,
         estimated: at(b.series, t1).estimated,
       };
@@ -126,26 +137,28 @@ export interface Position {
 
 // Each asset's buys and sells, and what the quantity still held cost: a buy adds its price and fee at that day's
 // rates, a sell removes its share of the cost so far. `txns` are in day order.
-export function positions(assets: Asset[], txns: Txn[], convert: Convert) {
+export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[]) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
-  const open = new Map<AssetId, { trades: TradeView[]; qty: number; cost: number; TRY: number; USD: number; first: Day }>();
+  const open = new Map<AssetId, { trades: TradeView[]; qty: number; cost: number; shown: Money; first: Day }>();
   for (const t of txns) {
     if (t.kind !== 'buy' && t.kind !== 'sell') {
       continue;
     }
     const quote = quoteOf.get(t.asset) ?? t.ccy;
-    const p = open.get(t.asset) ?? { trades: [], qty: 0, cost: 0, TRY: 0, USD: 0, first: t.day };
+    const p = open.get(t.asset) ?? { trades: [], qty: 0, cost: 0, shown: inEach(display, () => 0), first: t.day };
     const worth = t.qty * t.price;
     if (t.kind === 'buy') {
       p.cost += convert(worth + t.fee, t.ccy, quote, t.day);
-      p.TRY += convert(worth + t.fee, t.ccy, 'TRY', t.day);
-      p.USD += convert(worth + t.fee, t.ccy, 'USD', t.day);
+      for (const c of display) {
+        p.shown[c] += convert(worth + t.fee, t.ccy, c, t.day);
+      }
       p.qty += t.qty;
     } else {
       const kept = p.qty > t.qty ? 1 - t.qty / p.qty : 0;
       p.cost *= kept;
-      p.TRY *= kept;
-      p.USD *= kept;
+      for (const c of display) {
+        p.shown[c] *= kept;
+      }
       p.qty -= t.qty;
     }
     p.trades.push({
@@ -155,7 +168,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert) {
       qty: t.qty,
       price: t.price,
       ccy: t.ccy,
-      amount: { TRY: convert(worth, t.ccy, 'TRY', t.day), USD: convert(worth, t.ccy, 'USD', t.day) },
+      amount: inEach(display, (c) => convert(worth, t.ccy, c, t.day)),
     });
     open.set(t.asset, p);
   }
@@ -164,7 +177,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert) {
       id,
       {
         trades: p.trades,
-        costBasis: { TRY: p.TRY, USD: p.USD },
+        costBasis: p.shown,
         avgCost: { amount: p.qty > 0 ? p.cost / p.qty : 0, ccy: quoteOf.get(id) ?? p.trades[0].ccy },
         firstBought: p.first,
       },

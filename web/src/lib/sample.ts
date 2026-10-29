@@ -239,7 +239,7 @@ function measuredOf(h: Holding, p: Period): Returns {
   const v = valueOf(h);
   const usd = valueIn(h, 'USD');
   return {
-    try: { ret: r.try, gain: r.gain },
+    home: { ret: r.try, gain: r.gain },
     usd: { ret: r.usd, gain: usd - usd / (1 + r.usd) },
     real: { ret: r.real, gain: v - v / (1 + r.real), estimated: true },
   };
@@ -289,7 +289,7 @@ export function sampleView(now = Date.now()): View {
     periods[p] = {
       t0: today,
       returns: {
-        try: { ret: t.returns.try, gain: t.returns.gain },
+        home: { ret: t.returns.try, gain: t.returns.gain },
         usd: { ret: t.returns.usd, gain: t.gainUsd },
         real: { ret: t.returns.real, gain: t.value - cpi.worth, estimated: true },
       },
@@ -308,6 +308,8 @@ export function sampleView(now = Date.now()): View {
   return {
     today,
     sample: true,
+    home: 'TRY',
+    display: ['TRY', 'USD'],
     fx: { USD: FX.USD, EUR: FX.EUR },
     value,
     costBasis: both((to) => holdings.reduce((a, h) => a + (h.costBasis ?? h.value)[to], 0)),
