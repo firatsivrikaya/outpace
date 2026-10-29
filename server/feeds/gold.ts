@@ -1,5 +1,5 @@
 import { addDays, dayOfMs, msOfDay, parseDay, type Day } from '../domain.ts';
-import { at, series, type Point, type Series } from '../series.ts';
+import { at, series, splice, type Point, type Series } from '../series.ts';
 import { fetchOk, type Feed } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
@@ -39,16 +39,10 @@ export function parseTruncgil(body: unknown): Point {
 // the place of the derived price on its day.
 export function gramSeries(xau: Point[], usdtry: Series, live: Point[]): Series {
   const first = usdtry.points[0]?.day;
-  const byDay = new Map<string, Point>();
-  for (const p of xau) {
-    if (first !== undefined && p.day >= first) {
-      byDay.set(p.day, { day: p.day, bid: (p.bid * at(usdtry, p.day).bid) / GRAMS_PER_OUNCE });
-    }
-  }
-  for (const p of live) {
-    byDay.set(p.day, p);
-  }
-  return series('step', [...byDay.values()]);
+  const estimate = xau
+    .filter((p) => first !== undefined && p.day >= first)
+    .map((p) => ({ day: p.day, bid: (p.bid * at(usdtry, p.day).bid) / GRAMS_PER_OUNCE }));
+  return series('step', splice(estimate, live));
 }
 
 const startOf = (days: Day[]) => days.reduce((min, d) => (d < min ? d : min), days[0] ?? PAXG_SINCE);

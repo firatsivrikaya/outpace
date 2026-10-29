@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { needOf, tick } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { AssetId, Day, Txn } from './domain.ts';
+import { parseBars, parseDividends } from './feeds/alpaca.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { gramSeries, parseKlines, parseTruncgil } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
-import { at, series } from './series.ts';
+import { at, series, totalReturn } from './series.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./feeds/fixtures/${name}`, import.meta.url), 'utf8');
 const d = (s: string) => s as Day;
@@ -61,12 +62,39 @@ describe('feed parsers on saved responses', () => {
 });
 
 describe('gram gold', () => {
-  it('is the ounce × USD/TRY bid / 31.1035, with the live quote on its own day', () => {
+  it('is the ounce × USD/TRY bid / 31.1035 before any live quote', () => {
     const usdtry = series('step', [{ day: d('2025-10-28'), bid: 42, ask: 42.1 }]);
-    const xau = [{ day: d('2025-10-28'), bid: 3968.36 }, { day: d('2025-10-29'), bid: 3956.23 }];
-    const gram = gramSeries(xau, usdtry, [{ day: d('2025-10-29'), bid: 5400, ask: 5410 }]);
+    const gram = gramSeries([{ day: d('2025-10-28'), bid: 3968.36 }], usdtry, []);
     expect(at(gram, d('2025-10-28')).bid).toBeCloseTo((3968.36 * 42) / 31.1035, 9);
-    expect(at(gram, d('2025-10-30'))).toEqual({ bid: 5400, ask: 5410, estimated: false });
+  });
+
+  it('scales the estimate to meet the first live quote, so the switch is not a return', () => {
+    // The estimate is ₺5,000 then ₺5,100; the first live quote on the second day is ₺5,355, 5% above it.
+    const usdtry = series('step', [{ day: d('2025-10-27'), bid: 1, ask: 1 }]);
+    const xau = [{ day: d('2025-10-27'), bid: 5000 * 31.1035 }, { day: d('2025-10-28'), bid: 5100 * 31.1035 }];
+    const gram = gramSeries(xau, usdtry, [{ day: d('2025-10-28'), bid: 5355, ask: 5360 }]);
+    expect(at(gram, d('2025-10-27')).bid).toBeCloseTo(5250, 9);
+    expect(at(gram, d('2025-10-28'))).toEqual({ bid: 5355, ask: 5360, estimated: false });
+    expect(at(gram, d('2025-10-28')).bid / at(gram, d('2025-10-27')).bid - 1).toBeCloseTo(5100 / 5000 - 1, 12);
+  });
+});
+
+describe('benchmarks', () => {
+  it('Alpaca: raw closes per symbol and dividends by ex-date', () => {
+    const bars = { bars: { SPY: [{ t: '2026-10-28T04:00:00Z', c: 765.1 }, { t: '2026-10-29T04:00:00Z', c: 768.27 }] } };
+    expect(parseBars(bars)).toEqual({ SPY: [{ day: '2026-10-28', bid: 765.1 }, { day: '2026-10-29', bid: 768.27 }] });
+    const actions = { corporate_actions: { cash_dividends: [{ symbol: 'QQQ', ex_date: '2026-09-22', rate: 0.68 }] } };
+    expect(parseDividends(actions)).toEqual({ QQQ: [{ day: '2026-09-22', bid: 0.68 }] });
+    expect(() => parseBars({ message: 'forbidden' })).toThrow();
+  });
+
+  it('total return reinvests a dividend at the ex-date close: 100 → 98 with a 3 paid is +1%', () => {
+    const tr = totalReturn(
+      [{ day: d('2026-01-01'), bid: 100 }, { day: d('2026-01-02'), bid: 98 }, { day: d('2026-01-03'), bid: 99 }],
+      [{ day: d('2026-01-02'), bid: 3 }],
+    );
+    expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
+    expect(at(tr, d('2026-01-03')).bid).toBeCloseTo((1.01 * 99) / 98, 12);
   });
 });
 

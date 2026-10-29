@@ -1,5 +1,6 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { CASH_ASSETS, PERIODS, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
+import { alpaca, closesOf, dividendsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, GRAM_LIVE_SERIES, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
@@ -8,9 +9,9 @@ import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
 import type { ClassId, HoldingView, View } from '../shared/view.ts';
 import { converter, type FxSeries } from './money.ts';
-import { at, FLAT, series, type Series } from './series.ts';
+import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
-export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi];
+export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi, alpaca];
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
@@ -66,7 +67,16 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     fx,
     cpi: cpiSeries,
   };
-  const benchmarks: Benchmark[] = [{ id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries }];
+  // Each benchmark is measured in its own currency. An index whose prices have not arrived yet is left out.
+  const index = (id: string, en: string, tr: string, symbol: string): Benchmark[] => {
+    const closes = store.points(closesOf(symbol));
+    return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(closes, store.points(dividendsOf(symbol))) }];
+  };
+  const benchmarks: Benchmark[] = [
+    { id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries },
+    ...index('spx', 'S&P 500', 'S&P 500', 'SPY'),
+    ...index('ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),
+  ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
   const held = positions(assets, txns, convert, display);

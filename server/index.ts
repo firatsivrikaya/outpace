@@ -5,6 +5,11 @@ import { tick, view } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE } from './domain.ts';
 
+// Keys such as Alpaca's live in .env.local, which never leaves the machine.
+try {
+  process.loadEnvFile('.env.local');
+} catch {}
+
 const PORT = Number(process.env.PORT ?? 8790);
 const DATA = process.env.OUTPACE_DATA ?? 'data';
 const EVERY = 60_000;
