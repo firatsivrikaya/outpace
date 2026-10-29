@@ -201,6 +201,7 @@ export function totalOf(list: Holding[], p: Period) {
   let start = 0;
   let startUsd = 0;
   const shadow = new Map(BENCHMARKS.map((b) => [b.id, 0]));
+  const shadowUsd = new Map(BENCHMARKS.map((b) => [b.id, 0]));
   for (const h of list) {
     const v = valueOf(h);
     const r = returnsOf(h, p);
@@ -209,16 +210,18 @@ export function totalOf(list: Holding[], p: Period) {
     now += v;
     nowUsd += valueIn(h, 'USD');
     start += s;
-    startUsd += s / (USDTRY / (1 + fxOver('USD', years)));
+    const sUsd = s / (USDTRY / (1 + fxOver('USD', years)));
+    startUsd += sUsd;
     for (const b of BENCHMARKS) {
       shadow.set(b.id, shadow.get(b.id)! + s * growthOf(b, years));
+      shadowUsd.set(b.id, shadowUsd.get(b.id)! + (sUsd * growthOf(b, years)) / (1 + fxOver('USD', years)));
     }
   }
   const benchmarks = BENCHMARKS.map((b) => {
     const worth = shadow.get(b.id)!;
     // How much more the portfolio is worth than that shadow. The same in lira or dollars, and against TÜFE it is
     // exactly the real return.
-    return { ...b, ret: worth / start - 1, ahead: now / worth - 1, worth };
+    return { ...b, ret: worth / start - 1, retUsd: shadowUsd.get(b.id)! / startUsd - 1, ahead: now / worth - 1, worth };
   });
   return {
     value: now,

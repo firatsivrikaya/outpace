@@ -182,7 +182,7 @@ export function App() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>{s.benchCols.name}</TableHead>
-                      <TableHead className="text-right">{s.benchCols.ret}</TableHead>
+                      <TableHead className="text-right">{s.benchCols.ret(ccy)}</TableHead>
                       <TableHead className="text-right">{s.benchCols.you}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -192,7 +192,7 @@ export function App() {
                       return (
                         <TableRow key={b.id}>
                           <TableCell className="font-medium">{nameIn(lang, b)}</TableCell>
-                          <TableCell className="text-right text-muted-foreground">{f.pct(b.ret)}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">{f.pct(ccy === 'USD' ? b.retUsd : b.ret)}</TableCell>
                           <TableCell className="text-right">
                             <Badge variant="outline" className={b.ahead >= 0 ? 'text-gain' : 'text-loss'}>
                               {b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}
