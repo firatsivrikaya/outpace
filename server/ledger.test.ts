@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openStore } from './db.ts';
+import { openLedger } from './db.ts';
 import { CASH_ASSETS, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
 import { buildReport, type Market } from './report.ts';
@@ -146,7 +146,7 @@ describe('the entry store', () => {
   const deposit = (amount: number, entryId = 'a'): Txn => ({ id: entryId, day: d('2025-01-01'), broker: 'manual', kind: 'deposit', ccy: 'TRY', amount });
 
   it('ignores an entry recorded twice, refuses changing it in place, and lets an edit supersede it', () => {
-    const store = openStore(':memory:');
+    const store = openLedger(':memory:');
     store.record(deposit(100));
     store.record(deposit(100));
     expect(() => store.record(deposit(200))).toThrow(/supersede/);
@@ -155,7 +155,7 @@ describe('the entry store', () => {
   });
 
   it('refuses a second edit of the same entry', () => {
-    const store = openStore(':memory:');
+    const store = openLedger(':memory:');
     store.record(deposit(100));
     store.record(deposit(200, 'b'), 'a');
     expect(() => store.record(deposit(300, 'c'), 'a')).toThrow();

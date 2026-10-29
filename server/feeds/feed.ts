@@ -1,4 +1,4 @@
-import type { SourceRow, Store } from '../db.ts';
+import type { SourceRow, MarketDb } from '../db.ts';
 import { addDays, type Day } from '../domain.ts';
 
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
@@ -11,7 +11,7 @@ export interface Need {
 }
 
 export interface Pull {
-  store: Store;
+  store: MarketDb;
   fetch: typeof fetch;
   need: Need;
 }

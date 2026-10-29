@@ -156,7 +156,7 @@ function Row({ h, isOpen, lang, ccy, s, f, period, show, onOpen }: RowProps) {
                 <Item label={s.detail.paid} value={f.money(paid, ccy)} />
                 <Item label={s.detail.now} value={f.money(value, ccy)} />
                 <Item label={s.detail.gain} value={f.gain(value - paid, ccy)} />
-                <Item label={s.detail.cost} value={f.cost(h)} />
+                {h.cls !== 'deposit' && <Item label={s.detail.cost} value={f.cost(h)} />}
                 <Item label={s.detail.bought} value={f.date(h.bought)} />
                 <Item label={s.detail.source} value={`${nameIn(lang, src)} · ${s.ago(src.age)}`} className="col-span-2 sm:col-span-1 xl:col-span-2" />
               </dl>

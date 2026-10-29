@@ -1,4 +1,4 @@
-import type { Store } from '../db.ts';
+import type { MarketDb } from '../db.ts';
 import { addDays, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
 import { fetchOk, UA, type Feed } from './feed.ts';
@@ -39,14 +39,14 @@ const archiveUrl = (day: Day) => {
   return `https://www.tcmb.gov.tr/kurlar/${y}${m}/${d}${m}${y}.xml`;
 };
 
-const store = (s: Store, b: Bulletin) => {
+const store = (s: MarketDb, b: Bulletin) => {
   s.putPoints(FX_SERIES.USD, [b.USD]);
   s.putPoints(FX_SERIES.EUR, [b.EUR]);
 };
 
 // The day whose bulletin would answer for `day`, if it isn't known yet: the walk back passes days already known
 // to have none (weekends, holidays) and stops at a stored bulletin.
-function unknownFor(s: Store, known: Set<string>, day: Day) {
+function unknownFor(s: MarketDb, known: Set<string>, day: Day) {
   for (let d = day, i = 0; i < MAX_GAP; i++, d = addDays(d, -1)) {
     if (known.has(d)) {
       return null;

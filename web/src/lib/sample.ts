@@ -112,9 +112,10 @@ const STEP: Record<Holding['unit'], number> = { piece: 1, share: 1, g: 0.5, coin
 const snap = (q: number, step: number) => (step ? Math.round(q / step) * step : q);
 const yearsAfter = (day: string, years: number) => new Date(Date.parse(day) + years * 365.25 * 864e5).toISOString().slice(0, 10);
 
-// Two buys and a smaller sell that leave today's quantity at the average cost. Lira cash has no trades.
+// Two buys and a smaller sell that leave today's quantity at the average cost. Lira cash and deposits are not
+// traded, so they have none.
 export function tradesOf(h: Holding, to: Display): Trade[] {
-  if (h.id === 'try') {
+  if (h.id === 'try' || h.cls === 'deposit') {
     return [];
   }
   const step = STEP[h.unit];

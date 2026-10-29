@@ -69,7 +69,7 @@ No query can forget a `WHERE user_id`, because a user's data is a separate file.
 
 ## Fetching runs on a schedule, never on a request
 
-Each source declares when it publishes: intraday, daily after a set hour, or monthly. A pure `plan()` works out the jobs from the schedules, the fetch log and what the ledgers need. Adding a TEFAS fund you have never held creates a backfill job on the next tick. Writes are keyed by `(series, day)`, so a repeated or crashed job is harmless.
+Each source declares when it publishes: intraday, daily after a set hour, or monthly. Each pass works out the jobs from the schedules, the fetch log and what the ledgers need (`needOf()`), and starts a minute after the previous pass ends. Adding a TEFAS fund you have never held creates a backfill job on the next tick. Writes are keyed by `(series, day)`, so a repeated or crashed job is harmless.
 
 Freshness is computed, not stored:
 
@@ -102,7 +102,7 @@ An import first shows a preview: new rows, duplicates, unknown symbols with cand
 
 ## What changes in the current slice
 
-The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order:
+The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order. Steps 1 to 3 are done: `server/ledger.ts` holds `expand()` and `inside()`, `data/market.db` and `data/users/default.db` are separate files, and `tick()` in `server/app.ts` runs every minute while `report()` only reads.
 
 1. Replace `report.ts`'s "every buy is a flow" with the ledger and the boundary rule. Start with hand-computed tests for buy-from-cash, a USD→TRY conversion at a broker rate, a dividend with withholding, and USD interest.
 2. Measure each yardstick in its own currency.

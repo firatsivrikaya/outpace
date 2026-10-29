@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { openStore } from './db.ts';
-import type { Day } from './domain.ts';
+import { needOf, tick } from './app.ts';
+import { openLedger, openMarket } from './db.ts';
+import type { AssetId, Day, Txn } from './domain.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { gramSeries, parseKlines, parseTruncgil } from './feeds/gold.ts';
@@ -75,7 +76,7 @@ describe('refresh', () => {
   const down = (async () => new Response('', { status: 503 })) as unknown as typeof fetch;
 
   it('keeps the last good prices and their fetch time when a later fetch fails', async () => {
-    const store = openStore(':memory:');
+    const store = openMarket(':memory:');
     await refresh(tefas, { store, fetch: ok, need }, 1000);
     await refresh(tefas, { store, fetch: down, need }, 1000 + 2 * tefas.ttl);
     expect(store.points('TEFAS:TTE')).toHaveLength(3);
@@ -85,7 +86,7 @@ describe('refresh', () => {
   });
 
   it('does not refetch within the ttl', async () => {
-    const store = openStore(':memory:');
+    const store = openMarket(':memory:');
     let calls = 0;
     const counting = (async () => (calls++, new Response(fixture('tefas-tte.json')))) as unknown as typeof fetch;
     await refresh(tefas, { store, fetch: counting, need }, 0);
@@ -94,7 +95,7 @@ describe('refresh', () => {
   });
 
   it('is live after a good fetch, pending when the newest point trails, stale when the fetch is old', async () => {
-    const store = openStore(':memory:');
+    const store = openMarket(':memory:');
     await refresh(tefas, { store, fetch: ok, need }, 0);
     const row = store.source('tefas');
     expect(stateOf(tefas, row, 0, d('2026-10-29')).state).toBe('live');
@@ -103,7 +104,7 @@ describe('refresh', () => {
   });
 
   it('TCMB fetches only the days asked for, walking back over a 404 weekend once', async () => {
-    const store = openStore(':memory:');
+    const store = openMarket(':memory:');
     const xml = fixture('tcmb-today.xml');
     const asked: string[] = [];
     const fetchFn = (async (url: string) => {
@@ -124,8 +125,29 @@ describe('refresh', () => {
   });
 
   it('CPI source reports the level date of its newest month', async () => {
-    const store = openStore(':memory:');
+    const store = openMarket(':memory:');
     await refresh(cpi, { store, fetch: (async () => new Response(fixture('tcmb-cpi.html'))) as unknown as typeof fetch, need }, 0);
     expect(store.source('cpi').asOf).toBe('2026-10-01');
+  });
+});
+
+describe('the scheduler', () => {
+  const buy: Txn = { id: 'b', day: d('2025-02-10'), broker: 'manual', kind: 'buy', asset: 'TEFAS:TTE' as AssetId, qty: 10, price: 1, ccy: 'TRY', fee: 0, funding: 'external' };
+
+  it('needs every entry day, every period start, today, and the funds the ledgers hold', () => {
+    const need = needOf([[buy]], d('2026-10-29'));
+    expect(need.funds).toEqual(['TTE']);
+    expect(need.days).toEqual(expect.arrayContaining(['2025-02-10', '2025-02-09', '2025-12-31', '2026-09-29', '2026-10-28', '2026-10-29']));
+  });
+
+  it('fetches a fund the ledger holds without a request asking for it', async () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    ledger.record(buy);
+    const fetchFn = (async (url: string) =>
+      url.includes('tefas') ? new Response(fixture('tefas-tte.json')) : new Response('', { status: 503 })) as unknown as typeof fetch;
+    await tick(market, [ledger], fetchFn, Date.parse('2026-10-29T12:00:00Z'));
+    expect(market.points('TEFAS:TTE')).toHaveLength(3);
+    expect(market.source('tcmb').error).toContain('503');
   });
 });

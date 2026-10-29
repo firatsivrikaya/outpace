@@ -5,13 +5,10 @@ import { parseAssetId, parseCcy, parseDay, parseTxn, type Asset, type Day, type 
 import { expand } from './ledger.ts';
 import type { Point } from './series.ts';
 
-const SCHEMA = `
+const MARKET_SCHEMA = `
 CREATE TABLE IF NOT EXISTS assets (
   id TEXT PRIMARY KEY, market TEXT NOT NULL, symbol TEXT NOT NULL, quote TEXT NOT NULL, unit TEXT NOT NULL,
   name_en TEXT NOT NULL, name_tr TEXT NOT NULL, price_series TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS entries (
-  id TEXT PRIMARY KEY, body TEXT NOT NULL, supersedes TEXT UNIQUE REFERENCES entries(id), recorded_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS points (
   series TEXT NOT NULL, day TEXT NOT NULL, bid REAL NOT NULL, ask REAL, PRIMARY KEY (series, day)
@@ -19,6 +16,12 @@ CREATE TABLE IF NOT EXISTS points (
 CREATE TABLE IF NOT EXISTS misses (series TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (series, day));
 CREATE TABLE IF NOT EXISTS sources (
   id TEXT PRIMARY KEY, fetched_at INTEGER, as_of TEXT, attempted_at INTEGER, error TEXT
+);
+`;
+
+const LEDGER_SCHEMA = `
+CREATE TABLE IF NOT EXISTS entries (
+  id TEXT PRIMARY KEY, body TEXT NOT NULL, supersedes TEXT UNIQUE REFERENCES entries(id), recorded_at INTEGER NOT NULL
 );
 `;
 
@@ -39,14 +42,21 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
   return value as T;
 }
 
-export type Store = ReturnType<typeof openStore>;
-
-export function openStore(path: string) {
+function open(path: string, schema: string) {
   if (path !== ':memory:') {
     mkdirSync(dirname(path), { recursive: true });
   }
   const db = new DatabaseSync(path);
-  db.exec(SCHEMA);
+  db.exec(schema);
+  return db;
+}
+
+export type MarketDb = ReturnType<typeof openMarket>;
+export type Ledger = ReturnType<typeof openLedger>;
+
+// The asset catalog, price points and fetch log. Only the scheduler writes to it.
+export function openMarket(path: string) {
+  const db = open(path, MARKET_SCHEMA);
   const upsertPoint = db.prepare('INSERT OR REPLACE INTO points (series, day, bid, ask) VALUES (?, ?, ?, ?)');
 
   return {
@@ -68,32 +78,6 @@ export function openStore(path: string) {
       db.prepare('INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
         a.id, a.market, a.symbol, a.quote, a.unit, a.names.en, a.names.tr, a.priceSeries,
       );
-    },
-
-    // The entries nothing has superseded yet.
-    transactions(): Txn[] {
-      const rows = db
-        .prepare(
-          `SELECT body FROM entries e WHERE NOT EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id)
-           ORDER BY json_extract(body, '$.day'), id`,
-        )
-        .all() as Row[];
-      return rows.map((r) => parseTxn(JSON.parse(String(r.body))));
-    },
-
-    // Entries are never changed in place: an edit is a new entry that supersedes the old one. Recording the same
-    // entry twice is a no-op, so an import can be rerun.
-    record(t: Txn, supersedes?: string, at = Date.now()) {
-      expand(t);
-      const body = JSON.stringify(t);
-      const prev = db.prepare('SELECT body FROM entries WHERE id = ?').get(t.id) as Row | undefined;
-      if (prev) {
-        if (prev.body !== body) {
-          throw new Error(`Entry ${t.id} already exists with other details; supersede it instead`);
-        }
-        return;
-      }
-      db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
     },
 
     points(series: string): Point[] {
@@ -142,6 +126,38 @@ export function openStore(path: string) {
         at,
         ok ? null : outcome.error,
       );
+    },
+  };
+}
+
+// One user's entries. Only that user's requests write to it.
+export function openLedger(path: string) {
+  const db = open(path, LEDGER_SCHEMA);
+  return {
+    // The entries nothing has superseded yet.
+    transactions(): Txn[] {
+      const rows = db
+        .prepare(
+          `SELECT body FROM entries e WHERE NOT EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id)
+           ORDER BY json_extract(body, '$.day'), id`,
+        )
+        .all() as Row[];
+      return rows.map((r) => parseTxn(JSON.parse(String(r.body))));
+    },
+
+    // Entries are never changed in place: an edit is a new entry that supersedes the old one. Recording the same
+    // entry twice is a no-op, so an import can be rerun.
+    record(t: Txn, supersedes?: string, at = Date.now()) {
+      expand(t);
+      const body = JSON.stringify(t);
+      const prev = db.prepare('SELECT body FROM entries WHERE id = ?').get(t.id) as Row | undefined;
+      if (prev) {
+        if (prev.body !== body) {
+          throw new Error(`Entry ${t.id} already exists with other details; supersede it instead`);
+        }
+        return;
+      }
+      db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
     },
   };
 }

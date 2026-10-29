@@ -1,7 +1,7 @@
-import type { Store } from './db.ts';
-import { CASH_ASSETS, todayIn, type Asset, type Period } from './domain.ts';
+import type { Ledger, MarketDb } from './db.ts';
+import { CASH_ASSETS, PERIODS, todayIn, type Asset, type Day, type Period, type Txn } from './domain.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
-import { refresh, stateOf, type Feed } from './feeds/feed.ts';
+import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, GRAM_LIVE_SERIES, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
@@ -13,7 +13,7 @@ export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi];
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
-const PRICES: Record<string, { source: string | null; build(store: Store, fx: FxSeries, id: string): Series }> = {
+const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string): Series }> = {
   CASH: { source: null, build: () => FLAT },
   TEFAS: { source: tefas.id, build: (store, _fx, id) => series('step', store.points(id)) },
   'GOLD:GAUTRY': {
@@ -24,17 +24,28 @@ const PRICES: Record<string, { source: string | null; build(store: Store, fx: Fx
 
 const pricing = (a: Asset) => PRICES[a.priceSeries] ?? PRICES[a.market];
 
-export async function report(store: Store, period: Period, fetchFn: typeof fetch = fetch, now = Date.now()) {
-  const assets = [...CASH_ASSETS, ...store.assets()];
-  const txns = store.transactions();
-  const today = todayIn(now);
-  const { t0 } = windowOf(period, today, txns);
-  const need = {
+// What the ledgers will look up: every entry's day, the start of every period, and the TEFAS funds they touch.
+export function needOf(ledgers: Txn[][], today: Day): Need {
+  const txns = ledgers.flat();
+  const funds = txns.flatMap((t) => ('asset' in t && t.asset?.startsWith('TEFAS:') ? [t.asset.slice('TEFAS:'.length)] : []));
+  return {
     today,
-    days: [...txns.map((t) => t.day), t0, today],
-    funds: assets.filter((a) => a.market === 'TEFAS').map((a) => a.symbol),
+    days: [...txns.map((t) => t.day), ...PERIODS.map((p) => windowOf(p, today, txns).t0), today],
+    funds: [...new Set(funds)],
   };
-  await Promise.all(FEEDS.map((f) => refresh(f, { store, fetch: fetchFn, need }, now)));
+}
+
+// One scheduler pass: each feed fetches if its ttl ran out or the ledgers need points it lacks.
+export async function tick(market: MarketDb, ledgers: Ledger[], fetchFn: typeof fetch = fetch, now = Date.now()) {
+  const need = needOf(ledgers.map((l) => l.transactions()), todayIn(now));
+  await Promise.all(FEEDS.map((f) => refresh(f, { store: market, fetch: fetchFn, need }, now)));
+}
+
+// Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
+export function report(store: MarketDb, ledger: Ledger, period: Period, now = Date.now()) {
+  const assets = [...CASH_ASSETS, ...store.assets()];
+  const txns = ledger.transactions();
+  const today = todayIn(now);
 
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));

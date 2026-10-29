@@ -1,4 +1,5 @@
-import { openStore } from './db.ts';
+import { join } from 'node:path';
+import { openLedger, openMarket } from './db.ts';
 import { parseAssetId, parseDay, type Asset, type Txn } from './domain.ts';
 
 // Made-up transactions at roughly the market prices of their days. None of it comes from a real account.
@@ -43,7 +44,9 @@ const TXNS = [
   trade('seed-4', 'GOLD:GAUTRY', '2025-11-17', 'sell', 5, 5460, 10),
 ];
 
-const store = openStore(process.env.OUTPACE_DB ?? 'data/outpace.db');
-ASSETS.forEach((a) => store.putAsset(a));
-TXNS.forEach((t) => store.record(t));
+const data = process.env.OUTPACE_DATA ?? 'data';
+const market = openMarket(join(data, 'market.db'));
+const ledger = openLedger(join(data, 'users', 'default.db'));
+ASSETS.forEach((a) => market.putAsset(a));
+TXNS.forEach((t) => ledger.record(t));
 console.log(`Seeded ${ASSETS.length} assets and ${TXNS.length} transactions`);
