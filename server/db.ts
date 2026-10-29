@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { parseAssetId, parseCcy, parseDay, type Asset, type Day, type Txn } from './domain.ts';
+import { parseAssetId, parseCcy, parseDay, parseTxn, type Asset, type Day, type Txn } from './domain.ts';
+import { expand } from './ledger.ts';
 import type { Point } from './series.ts';
 
 const SCHEMA = `
@@ -9,10 +10,8 @@ CREATE TABLE IF NOT EXISTS assets (
   id TEXT PRIMARY KEY, market TEXT NOT NULL, symbol TEXT NOT NULL, quote TEXT NOT NULL, unit TEXT NOT NULL,
   name_en TEXT NOT NULL, name_tr TEXT NOT NULL, price_series TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS transactions (
-  id TEXT PRIMARY KEY, asset_id TEXT NOT NULL REFERENCES assets(id), day TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('buy', 'sell')), qty REAL NOT NULL, price REAL NOT NULL, ccy TEXT NOT NULL,
-  fee REAL NOT NULL DEFAULT 0
+CREATE TABLE IF NOT EXISTS entries (
+  id TEXT PRIMARY KEY, body TEXT NOT NULL, supersedes TEXT UNIQUE REFERENCES entries(id), recorded_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS points (
   series TEXT NOT NULL, day TEXT NOT NULL, bid REAL NOT NULL, ask REAL, PRIMARY KEY (series, day)
@@ -59,7 +58,7 @@ export function openStore(path: string) {
         market: String(r.market),
         symbol: String(r.symbol),
         quote: parseCcy(String(r.quote)),
-        unit: oneOf(r.unit, ['share', 'g']),
+        unit: oneOf(r.unit, ['share', 'g', 'cash']),
         names: { en: String(r.name_en), tr: String(r.name_tr) },
         priceSeries: String(r.price_series),
       }));
@@ -71,23 +70,30 @@ export function openStore(path: string) {
       );
     },
 
+    // The entries nothing has superseded yet.
     transactions(): Txn[] {
-      return (db.prepare('SELECT * FROM transactions ORDER BY day, id').all() as Row[]).map((r) => ({
-        id: String(r.id),
-        assetId: parseAssetId(String(r.asset_id)),
-        day: parseDay(String(r.day)),
-        kind: oneOf(r.kind, ['buy', 'sell']),
-        qty: Number(r.qty),
-        price: Number(r.price),
-        ccy: parseCcy(String(r.ccy)),
-        fee: Number(r.fee),
-      }));
+      const rows = db
+        .prepare(
+          `SELECT body FROM entries e WHERE NOT EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id)
+           ORDER BY json_extract(body, '$.day'), id`,
+        )
+        .all() as Row[];
+      return rows.map((r) => parseTxn(JSON.parse(String(r.body))));
     },
 
-    putTxn(t: Txn) {
-      db.prepare('INSERT OR REPLACE INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-        t.id, t.assetId, t.day, t.kind, t.qty, t.price, t.ccy, t.fee,
-      );
+    // Entries are never changed in place: an edit is a new entry that supersedes the old one. Recording the same
+    // entry twice is a no-op, so an import can be rerun.
+    record(t: Txn, supersedes?: string, at = Date.now()) {
+      expand(t);
+      const body = JSON.stringify(t);
+      const prev = db.prepare('SELECT body FROM entries WHERE id = ?').get(t.id) as Row | undefined;
+      if (prev) {
+        if (prev.body !== body) {
+          throw new Error(`Entry ${t.id} already exists with other details; supersede it instead`);
+        }
+        return;
+      }
+      db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
     },
 
     points(series: string): Point[] {

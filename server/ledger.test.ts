@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { openStore } from './db.ts';
+import { CASH_ASSETS, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
+import { expand } from './ledger.ts';
+import { buildReport, type Market } from './report.ts';
+import { FLAT, series, type Point } from './series.ts';
+
+const d = (s: string) => s as Day;
+const id = (s: string) => s as AssetId;
+const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
+const asset = (s: string, quote: Asset['quote'], unit: Asset['unit']): Asset => ({
+  id: id(s),
+  market: s.split(':')[0],
+  symbol: s.split(':')[1],
+  quote,
+  unit,
+  names: { en: s, tr: s },
+  priceSeries: s,
+});
+let n = 0;
+type Body = Txn extends infer T ? (T extends Txn ? Omit<T, 'id' | 'broker' | 'day'> : never) : never;
+const entry = (day: string, body: Body) => ({ id: String(++n), broker: 'midas', day: d(day), ...body }) as Txn;
+const marketOf = (usdtry: [number, number], prices: [Asset, Point[]][], cpi: Point[] = pts([['2025-01-01', 100], ['2025-12-01', 100]])): Market => ({
+  prices: new Map([...CASH_ASSETS.map((a) => [a.id, FLAT] as const), ...prices.map(([a, p]) => [a.id, series('step', p)] as const)]),
+  fx: { USD: series('step', pts([['2000-01-01', ...usdtry]])), EUR: series('step', pts([['2000-01-01', 50]])) },
+  cpi: series('cpi', cpi),
+});
+const holdingOf = (r: ReturnType<typeof buildReport>, s: string) => r.holdings.find((h) => h.assetId === s)!;
+
+describe('a buy paid from cash already held', () => {
+  // ₺20,000 goes in on 1 January and buys 10 g at ₺2,000 on 1 March. Gold ends at ₺4,000, TÜFE goes 100 → 110 → 150.
+  const gold = asset('GOLD:GAUTRY', 'TRY', 'g');
+  const market = marketOf(
+    [40, 40],
+    [[gold, pts([['2025-01-01', 2000], ['2025-10-01', 4000]])]],
+    pts([['2025-01-01', 100], ['2025-03-01', 110], ['2025-10-01', 150]]),
+  );
+  const txns = [
+    entry('2025-01-01', { kind: 'deposit', ccy: 'TRY', amount: 20_000 }),
+    entry('2025-03-01', { kind: 'buy', asset: id('GOLD:GAUTRY'), qty: 10, price: 2000, ccy: 'TRY', fee: 0, funding: 'cash' }),
+  ];
+  const r = buildReport([...CASH_ASSETS, gold], txns, market, [], 'all', d('2025-10-01'));
+
+  it('counts the deposit as the only new money: ₺40,000 / ₺20,000 - 1 = +100%, not 0%', () => {
+    expect(r.value.TRY).toBe(40_000);
+    expect(r.returns.try.ret).toBeCloseTo(1, 12);
+  });
+
+  it('dates the portfolio’s money to the deposit: real 40,000 / (20,000 × 150/100) - 1 = +33.3%', () => {
+    expect(r.returns.real.ret).toBeCloseTo(1 / 3, 12);
+  });
+
+  it('dates the gold’s money to the buy: real 40,000 / (20,000 × 150/110) - 1 = +46.7%', () => {
+    expect(holdingOf(r, 'GOLD:GAUTRY').returns.real.ret).toBeCloseTo(110 / 75 - 1, 12);
+  });
+
+  it('lists the gold and not the spent cash', () => {
+    expect(r.holdings.map((h) => h.assetId)).toEqual(['GOLD:GAUTRY']);
+  });
+});
+
+describe('dollars converted to lira at a broker’s rate', () => {
+  // $1,000 goes in and is sold for ₺39,500, a rate of 39.50 against the bank’s 39.90 bid and 40.00 ask.
+  const txns = [
+    entry('2025-01-01', { kind: 'deposit', ccy: 'USD', amount: 1000 }),
+    entry('2025-02-01', { kind: 'convert', from: 'USD', sold: 1000, ccy: 'TRY', bought: 39_500 }),
+  ];
+  const r = buildReport(CASH_ASSETS, txns, marketOf([39.9, 40], []), [], 'all', d('2025-03-01'));
+
+  it('holds ₺39,500 and no dollars', () => {
+    expect(r.holdings.map((h) => [h.assetId, h.qty])).toEqual([['CASH:TRY', 39_500]]);
+  });
+
+  it('shows the spread as a loss, not a withdrawal: TRY 39,500 / (1,000 × 39.90) - 1, ₺400 down', () => {
+    expect(r.returns.try.ret).toBeCloseTo(39_500 / 39_900 - 1, 12);
+    expect(r.returns.try.gain).toBeCloseTo(-400, 9);
+  });
+
+  it('USD (39,500 / 40) / 1,000 - 1 = -1.25%', () => {
+    expect(r.returns.usd.ret).toBeCloseTo(-0.0125, 12);
+  });
+});
+
+describe('a dividend with tax withheld', () => {
+  // 10 QQQM at $100 bought with outside money; a $10 dividend pays $8.50 after 15% withholding. The price stays at $100.
+  const qqqm = asset('NASDAQ:QQQM', 'USD', 'share');
+  const txns = [
+    entry('2025-01-02', { kind: 'buy', asset: id('NASDAQ:QQQM'), qty: 10, price: 100, ccy: 'USD', fee: 0, funding: 'external' }),
+    entry('2025-06-02', { kind: 'dividend', asset: id('NASDAQ:QQQM'), ccy: 'USD', gross: 10, tax: 1.5 }),
+  ];
+  const r = buildReport([...CASH_ASSETS, qqqm], txns, marketOf([40, 40], [[qqqm, pts([['2025-01-02', 100]])]]), [], 'all', d('2025-07-01'));
+
+  it('is not new money for the portfolio: $1,008.50 / $1,000 - 1 = +0.85%', () => {
+    expect(r.value.USD).toBeCloseTo(1008.5, 9);
+    expect(r.returns.usd.ret).toBeCloseTo(0.0085, 12);
+  });
+
+  it('is money handed back by QQQM: $1,000 / ($1,000 - $8.50) - 1', () => {
+    expect(holdingOf(r, 'NASDAQ:QQQM').returns.usd.ret).toBeCloseTo(1000 / 991.5 - 1, 12);
+  });
+
+  it('is new money for the dollar cash it lands in, so that cash made 0%', () => {
+    expect(holdingOf(r, 'CASH:USD').qty).toBeCloseTo(8.5, 12);
+    expect(holdingOf(r, 'CASH:USD').returns.usd.ret).toBeCloseTo(0, 12);
+  });
+});
+
+describe('interest on dollars', () => {
+  // $1,000 earns $10 gross, $1 withheld.
+  const txns = [
+    entry('2025-01-01', { kind: 'deposit', ccy: 'USD', amount: 1000 }),
+    entry('2025-02-01', { kind: 'interest', asset: id('CASH:USD'), ccy: 'USD', gross: 10, tax: 1 }),
+  ];
+  const r = buildReport(CASH_ASSETS, txns, marketOf([40, 40], []), [], 'all', d('2025-03-01'));
+
+  it('is a return on the cash itself: $1,009 / $1,000 - 1 = +0.9%', () => {
+    expect(holdingOf(r, 'CASH:USD').returns.usd.ret).toBeCloseTo(0.009, 12);
+    expect(r.returns.usd.ret).toBeCloseTo(0.009, 12);
+  });
+});
+
+describe('expand', () => {
+  const kinds: Txn[] = [
+    entry('2025-01-01', { kind: 'buy', asset: id('BIST:THYAO'), qty: 3, price: 310.25, ccy: 'TRY', fee: 1.7, funding: 'cash' }),
+    entry('2025-01-01', { kind: 'sell', asset: id('BIST:THYAO'), qty: 3, price: 330, ccy: 'TRY', fee: 1.8, funding: 'external' }),
+    entry('2025-01-01', { kind: 'withdraw', ccy: 'EUR', amount: 12 }),
+    entry('2025-01-01', { kind: 'fee', asset: null, ccy: 'USD', amount: 2 }),
+  ];
+
+  it('balances every kind', () => {
+    for (const t of kinds) {
+      expect(expand(t).reduce((s, p) => s + p.amount, 0)).toBeCloseTo(0, 9);
+    }
+  });
+
+  it('refuses an entry that cannot balance', () => {
+    expect(() => expand(entry('2025-01-01', { kind: 'convert', from: 'USD', sold: 1, ccy: 'TRY', bought: Number.NaN }))).toThrow();
+  });
+
+  it('refuses buying cash, which is what a conversion is for', () => {
+    expect(() => expand(entry('2025-01-01', { kind: 'buy', asset: id('CASH:USD'), qty: 1, price: 40, ccy: 'TRY', fee: 0, funding: 'cash' }))).toThrow(/conversion/);
+  });
+});
+
+describe('the entry store', () => {
+  const deposit = (amount: number, entryId = 'a'): Txn => ({ id: entryId, day: d('2025-01-01'), broker: 'manual', kind: 'deposit', ccy: 'TRY', amount });
+
+  it('ignores an entry recorded twice, refuses changing it in place, and lets an edit supersede it', () => {
+    const store = openStore(':memory:');
+    store.record(deposit(100));
+    store.record(deposit(100));
+    expect(() => store.record(deposit(200))).toThrow(/supersede/);
+    store.record(deposit(200, 'b'), 'a');
+    expect(store.transactions()).toEqual([deposit(200, 'b')]);
+  });
+
+  it('refuses a second edit of the same entry', () => {
+    const store = openStore(':memory:');
+    store.record(deposit(100));
+    store.record(deposit(200, 'b'), 'a');
+    expect(() => store.record(deposit(300, 'c'), 'a')).toThrow();
+  });
+});

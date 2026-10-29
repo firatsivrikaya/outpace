@@ -23,25 +23,27 @@ const ASSETS: Asset[] = [
   },
 ];
 
-const txn = (id: string, assetId: string, day: string, kind: Txn['kind'], qty: number, price: number, fee = 0): Txn => ({
+const trade = (id: string, asset: string, day: string, kind: 'buy' | 'sell', qty: number, price: number, fee = 0): Txn => ({
   id,
-  assetId: parseAssetId(assetId),
   day: parseDay(day),
+  broker: 'manual',
   kind,
+  asset: parseAssetId(asset),
   qty,
   price,
   ccy: 'TRY',
   fee,
+  funding: 'external',
 });
 
 const TXNS = [
-  txn('seed-1', 'TEFAS:TTE', '2025-02-10', 'buy', 100_000, 0.786523),
-  txn('seed-2', 'GOLD:GAUTRY', '2025-03-11', 'buy', 20, 3440, 25),
-  txn('seed-3', 'TEFAS:TTE', '2025-06-16', 'buy', 50_000, 0.876174),
-  txn('seed-4', 'GOLD:GAUTRY', '2025-11-17', 'sell', 5, 5460, 10),
+  trade('seed-1', 'TEFAS:TTE', '2025-02-10', 'buy', 100_000, 0.786523),
+  trade('seed-2', 'GOLD:GAUTRY', '2025-03-11', 'buy', 20, 3440, 25),
+  trade('seed-3', 'TEFAS:TTE', '2025-06-16', 'buy', 50_000, 0.876174),
+  trade('seed-4', 'GOLD:GAUTRY', '2025-11-17', 'sell', 5, 5460, 10),
 ];
 
 const store = openStore(process.env.OUTPACE_DB ?? 'data/outpace.db');
 ASSETS.forEach((a) => store.putAsset(a));
-TXNS.forEach((t) => store.putTxn(t));
+TXNS.forEach((t) => store.record(t));
 console.log(`Seeded ${ASSETS.length} assets and ${TXNS.length} transactions`);

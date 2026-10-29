@@ -15,15 +15,17 @@ const asset = (id: string, unit: Asset['unit']): Asset => ({
   priceSeries: id,
 });
 let n = 0;
-const txn = (assetId: string, day: string, kind: Txn['kind'], qty: number, price: number, fee = 0): Txn => ({
+const txn = (asset: string, day: string, kind: 'buy' | 'sell', qty: number, price: number, fee = 0): Txn => ({
   id: String(++n),
-  assetId: assetId as AssetId,
   day: d(day),
+  broker: 'manual',
   kind,
+  asset: asset as AssetId,
   qty,
   price,
   ccy: 'TRY',
   fee,
+  funding: 'external',
 });
 const flatEur = series('step', pts([['2000-01-01', 1]]));
 

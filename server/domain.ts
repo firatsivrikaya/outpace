@@ -11,21 +11,42 @@ export interface Asset {
   market: string;
   symbol: string;
   quote: Ccy;
-  unit: 'share' | 'g';
+  unit: 'share' | 'g' | 'cash';
   names: { en: string; tr: string };
   priceSeries: string;
 }
 
-export interface Txn {
+export const cashOf = (ccy: Ccy) => `CASH:${ccy}` as AssetId;
+
+// Cash is held like any other asset, at a price of 1 in its own currency.
+export const CASH_ASSETS: Asset[] = (
+  [
+    ['TRY', 'Turkish lira', 'Türk lirası'],
+    ['USD', 'US dollar', 'ABD doları'],
+    ['EUR', 'Euro', 'Euro'],
+  ] as const
+).map(([ccy, en, tr]) => ({ id: cashOf(ccy), market: 'CASH', symbol: ccy, quote: ccy, unit: 'cash', names: { en, tr }, priceSeries: 'CASH' }));
+
+// Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.
+export type Funding = 'cash' | 'external';
+
+interface Entry {
   id: string;
-  assetId: AssetId;
   day: Day;
-  kind: 'buy' | 'sell';
-  qty: number;
-  price: number;
-  ccy: Ccy;
-  fee: number;
+  broker: string;
 }
+
+// What a person or a broker did. Amounts are in `ccy`; a conversion's are in the currency bought.
+export type Txn = Entry &
+  (
+    | { kind: 'buy' | 'sell'; asset: AssetId; qty: number; price: number; ccy: Ccy; fee: number; funding: Funding }
+    | { kind: 'deposit' | 'withdraw'; ccy: Ccy; amount: number }
+    | { kind: 'convert'; from: Ccy; sold: number; ccy: Ccy; bought: number }
+    | { kind: 'dividend' | 'interest'; asset: AssetId; ccy: Ccy; gross: number; tax: number }
+    | { kind: 'fee'; asset: AssetId | null; ccy: Ccy; amount: number }
+  );
+
+export const TXN_KINDS = ['buy', 'sell', 'deposit', 'withdraw', 'convert', 'dividend', 'interest', 'fee'] as const;
 
 export function parseDay(s: string): Day {
   const t = Date.parse(`${s}T00:00:00Z`);
@@ -86,4 +107,38 @@ export function monthPos(day: Day) {
   const d = utc(day);
   const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   return d.getUTCFullYear() * 12 + d.getUTCMonth() + (d.getUTCDate() - 1) / days;
+}
+
+const num = (v: unknown, what: string) => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    throw new Error(`Not a number: ${what}`);
+  }
+  return v;
+};
+
+export function parseTxn(raw: unknown): Txn {
+  const r = raw as Record<string, unknown>;
+  if (typeof r?.id !== 'string' || typeof r.broker !== 'string' || !(TXN_KINDS as readonly unknown[]).includes(r.kind)) {
+    throw new Error(`Not an entry: ${JSON.stringify(raw)}`);
+  }
+  const base = { id: r.id, day: parseDay(String(r.day)), broker: r.broker, ccy: parseCcy(String(r.ccy)) };
+  const kind = r.kind as Txn['kind'];
+  switch (kind) {
+    case 'buy':
+    case 'sell':
+      if (r.funding !== 'cash' && r.funding !== 'external') {
+        throw new Error(`Entry ${r.id}: funding must be cash or external`);
+      }
+      return { ...base, kind, asset: parseAssetId(String(r.asset)), qty: num(r.qty, 'qty'), price: num(r.price, 'price'), fee: num(r.fee, 'fee'), funding: r.funding };
+    case 'deposit':
+    case 'withdraw':
+      return { ...base, kind, amount: num(r.amount, 'amount') };
+    case 'convert':
+      return { ...base, kind, from: parseCcy(String(r.from)), sold: num(r.sold, 'sold'), bought: num(r.bought, 'bought') };
+    case 'dividend':
+    case 'interest':
+      return { ...base, kind, asset: parseAssetId(String(r.asset)), gross: num(r.gross, 'gross'), tax: num(r.tax, 'tax') };
+    case 'fee':
+      return { ...base, kind, asset: r.asset == null ? null : parseAssetId(String(r.asset)), amount: num(r.amount, 'amount') };
+  }
 }
