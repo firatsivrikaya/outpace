@@ -103,8 +103,8 @@ const startOf = (days: Day[]) => addDays(days.reduce((min, d) => (d < min ? d : 
 
 export const alpaca: Feed = {
   id: 'alpaca',
-  names: { en: 'Alpaca (S&P 500, Nasdaq 100)', tr: 'Alpaca (S&P 500, Nasdaq 100)' },
-  ttl: 60 * 60_000,
+  names: { en: 'Alpaca (US stocks)', tr: 'Alpaca (ABD hisseleri)' },
+  ttl: 5 * 60_000,
   // A Monday close covers a long weekend; the newest bar can trail today by up to four days.
   lag: 4,
   wants({ store, need }) {
