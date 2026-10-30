@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, parseTxn, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
+import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, cashOf, parseCcy, parseDay, parseTxn, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
 import { alpaca, catalog, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
@@ -9,8 +9,8 @@ import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
-import { accrual, depositAsset } from './ledger.ts';
-import type { AssetView, ClassId, EntryView, HoldingView, View } from '../shared/view.ts';
+import { accrual, depositAsset, expand } from './ledger.ts';
+import type { AssetView, ClassId, EntryView, HoldingView, Order, View } from '../shared/view.ts';
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
@@ -168,6 +168,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     value: latest.value,
     costBasis: inEach(display, (c) => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[c], 0)),
     holdings,
+    order: orderOf(ledger),
     unpriced: latest.unpriced,
     periods,
     sources: FEEDS.map((f) => {
@@ -223,6 +224,39 @@ export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, 
     }
     market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
   }
+  ledger.record(t);
+  return t;
+}
+
+export const orderOf = (ledger: Ledger) => ledger.pref<Order>('order', { classes: [], holdings: [] });
+
+export function setOrder(ledger: Ledger, body: unknown) {
+  const { classes, holdings } = body as Partial<Order>;
+  const ids = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+  if (!ids(classes) || !ids(holdings)) {
+    throw new Error('Not an order');
+  }
+  ledger.setPref('order', { classes, holdings });
+}
+
+// "I have this much": the difference from the ledger's balance becomes money in or out on that day.
+export function setBalance(ledger: Ledger, body: Record<string, unknown>, id: string) {
+  const ccy = parseCcy(String(body.ccy));
+  const day = parseDay(String(body.day));
+  const target = Number(body.amount);
+  if (!Number.isFinite(target) || target < 0) {
+    throw new Error('A balance is zero or more');
+  }
+  const cash = cashOf(ccy);
+  const balance = ledger
+    .transactions()
+    .flatMap(expand)
+    .reduce((sum, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === cash ? sum + p.qty : sum), 0);
+  const difference = target - balance;
+  if (Math.abs(difference) < 0.005) {
+    return null;
+  }
+  const t = parseTxn({ id, day, broker: 'manual', kind: difference > 0 ? 'deposit' : 'withdraw', ccy, amount: Math.abs(difference) });
   ledger.record(t);
   return t;
 }

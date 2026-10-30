@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { orderOf, setBalance, setOrder } from './app.ts';
 import { openLedger } from './db.ts';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { accrual, depositAsset, expand } from './ledger.ts';
@@ -226,5 +227,46 @@ describe('dollar cash that keeps being spent', () => {
   it('over a window is what the dollar did: 55 / 50 - 1 from April to May', () => {
     expect(report('m').home.ret).toBeCloseTo(0.1, 12);
     expect(report('m').usd.ret).toBeCloseTo(0, 12);
+  });
+});
+
+describe('setting a cash balance', () => {
+  const start = () => {
+    const ledger = openLedger(':memory:');
+    ledger.record({ id: 'a', day: d('2025-01-01'), broker: 'midas', kind: 'deposit', ccy: 'USD', amount: 300 });
+    return ledger;
+  };
+  const set = (ledger: ReturnType<typeof openLedger>, amount: number, day = '2025-06-01') => setBalance(ledger, { ccy: 'USD', amount, day }, 'b');
+
+  it('records the rise as money in: $300 set to $1,000 is $700 in', () => {
+    expect(set(start(), 1000)).toMatchObject({ kind: 'deposit', amount: 700, ccy: 'USD', day: '2025-06-01' });
+  });
+
+  it('records a fall as money out: $300 set to $100 is $200 out', () => {
+    expect(set(start(), 100)).toMatchObject({ kind: 'withdraw', amount: 200 });
+  });
+
+  it('adds nothing when the balance is already right', () => {
+    const ledger = start();
+    expect(set(ledger, 300)).toBeNull();
+    expect(ledger.transactions()).toHaveLength(1);
+  });
+
+  it('goes by the balance on that day, not today', () => {
+    expect(set(start(), 50, '2024-06-01')).toMatchObject({ kind: 'deposit', amount: 50 });
+  });
+
+  it('refuses a negative balance', () => {
+    expect(() => set(start(), -1)).toThrow();
+  });
+});
+
+describe('the overview order', () => {
+  it('is kept in the ledger and refuses anything else', () => {
+    const ledger = openLedger(':memory:');
+    expect(orderOf(ledger)).toEqual({ classes: [], holdings: [] });
+    setOrder(ledger, { classes: ['us', 'gold'], holdings: ['x'] });
+    expect(orderOf(ledger)).toEqual({ classes: ['us', 'gold'], holdings: ['x'] });
+    expect(() => setOrder(ledger, { classes: 'us' })).toThrow();
   });
 });

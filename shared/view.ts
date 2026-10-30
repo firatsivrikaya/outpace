@@ -120,6 +120,12 @@ export interface EntryView {
   matures?: string;
 }
 
+// How the user arranged the overview: asset classes, and holdings within them.
+export interface Order {
+  classes: string[];
+  holdings: string[];
+}
+
 export interface View {
   today: string;
   sample: boolean;
@@ -132,6 +138,7 @@ export interface View {
   // What everything held cost, with cash at its value.
   costBasis: Money;
   holdings: HoldingView[];
+  order: Order;
   // Held but with no price yet, so missing from every total.
   unpriced: string[];
   periods: Record<Period, PeriodView>;

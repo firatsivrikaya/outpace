@@ -65,6 +65,7 @@ export function Transactions({ lang, s, f, today, onChange }: Props) {
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
+      <BalanceForm s={s} today={today} onSet={changed} />
       <EntryForm lang={lang} s={s} today={today} onAdded={changed} />
       <Card>
         <CardHeader>
@@ -144,6 +145,60 @@ function describe(e: EntryView, f: Format, s: Strings) {
     default:
       return symbolOf(e.asset);
   }
+}
+
+function BalanceForm({ s, today, onSet }: { s: Strings; today: string; onSet: () => void }) {
+  const [ccy, setCcy] = useState('TRY');
+  const [amount, setAmount] = useState('');
+  const [day, setDay] = useState(today);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await api.setBalance({ ccy, day, amount: Number(amount.replace(',', '.')) });
+      setAmount('');
+      onSet();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setSaving(false);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{s.tx.balance.title}</CardTitle>
+        <CardDescription>{s.tx.balance.note}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Labelled label={s.tx.fields.ccy}>
+            <NativeSelect value={ccy} onChange={(e) => setCcy(e.target.value)}>
+              {CCYS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </NativeSelect>
+          </Labelled>
+          <Labelled label={s.tx.balance.amount}>
+            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          </Labelled>
+          <Labelled label={s.detail.tradeCols.day}>
+            <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
+          </Labelled>
+          <div className="flex items-end">
+            <Button type="submit" variant="outline" disabled={saving}>
+              {s.tx.balance.save}
+            </Button>
+          </div>
+          {error && <p className="col-span-2 text-sm text-loss md:col-span-4">{error}</p>}
+        </form>
+      </CardContent>
+    </Card>
+  );
 }
 
 function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today: string; onAdded: () => void }) {

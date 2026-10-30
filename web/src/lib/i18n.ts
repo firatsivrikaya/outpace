@@ -12,6 +12,7 @@ const tr = {
   noPrice: (list: string) => `Henüz fiyatı olmayan varlıklar toplamlara dahil değil: ${list}.`,
   tx: {
     title: 'İşlemler',
+    balance: { title: 'Nakit bakiyesini ayarla', note: 'Elinizdeki tutarı yazın. Fark, o tarihte giren veya çıkan para olarak kaydedilir.', amount: 'Elinizdeki tutar', save: 'Bakiyeyi ayarla' },
     add: 'İşlem ekle',
     all: 'Tüm işlemler',
     count: (n: number) => `${n} işlem`,
@@ -59,6 +60,7 @@ const tr = {
   holdings: 'Varlıklar',
   cols: { asset: 'Varlık', qty: 'Miktar', price: 'Fiyat', bid: 'Alış', ask: 'Satış', value: 'Değer', usd: 'USD', real: 'Reel' },
   show: 'Göster',
+  reorder: { start: 'Sırala', done: 'Bitti', up: (name: string) => `${name} yukarı`, down: (name: string) => `${name} aşağı` },
   classes: {
     gold: 'Altın',
     fx: 'Döviz ve nakit',
@@ -119,6 +121,7 @@ const en: typeof tr = {
   noPrice: (list: string) => `No price yet, so not in the totals: ${list}.`,
   tx: {
     title: 'Transactions',
+    balance: { title: 'Set cash balance', note: 'Type what you hold. The difference is recorded as money in or out on that date.', amount: 'You hold', save: 'Set balance' },
     add: 'Add a transaction',
     all: 'All transactions',
     count: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`,
@@ -165,6 +168,7 @@ const en: typeof tr = {
   holdings: 'Holdings',
   cols: { asset: 'Asset', qty: 'Qty', price: 'Price', bid: 'Bid', ask: 'Ask', value: 'Value', usd: 'USD', real: 'Real' },
   show: 'Show',
+  reorder: { start: 'Reorder', done: 'Done', up: (name: string) => `Move ${name} up`, down: (name: string) => `Move ${name} down` },
   classes: {
     gold: 'Gold',
     fx: 'FX and cash',

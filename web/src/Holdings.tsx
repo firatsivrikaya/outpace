@@ -1,13 +1,16 @@
-import { ChevronRight } from 'lucide-react';
-import { Fragment } from 'react';
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import type { Ccy, ClassId, HoldingView, Period, SourceView, View } from '../../shared/view.ts';
+import type { Ccy, ClassId, HoldingView, Order, Period, SourceView, View } from '../../shared/view.ts';
 import { Freshness, Signed } from './bits.tsx';
+import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
+import { moved, ordered } from './lib/order.ts';
 
 export type Show = 'home' | 'usd' | 'real';
 const RETURNS: Show[] = ['home', 'usd', 'real'];
@@ -32,19 +35,56 @@ const retClass = (k: Show, show: Show) => cn('text-right', k !== show && 'hidden
 
 export const minutesSince = (iso: string | null, now: number) => (iso === null ? null : (now - Date.parse(iso)) / 60_000);
 
+function MoveButtons({ up, down, label, s }: { up?: () => void; down?: () => void; label: string; s: Strings }) {
+  return (
+    <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <Button variant="ghost" size="icon" className="size-7" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>
+        <ArrowUp className="size-4" />
+      </Button>
+      <Button variant="ghost" size="icon" className="size-7" disabled={!down} onClick={down} aria-label={s.reorder.down(label)}>
+        <ArrowDown className="size-4" />
+      </Button>
+    </span>
+  );
+}
+
 export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen }: Props) {
+  const [order, setOrder] = useState<Order>(view.order);
+  const [reordering, setReordering] = useState(false);
+  useEffect(() => setOrder(view.order), [view.order]);
+
+  const classes = ordered(
+    CLASSES.filter((c) => view.holdings.some((h) => h.cls === c)),
+    order.classes,
+    (c) => c,
+  );
+  const inClass = (c: ClassId) => ordered(view.holdings.filter((h) => h.cls === c), order.holdings, (h) => h.id);
+  const save = (next: Order) => {
+    setOrder(next);
+    if (!view.sample) {
+      void api.setOrder(next);
+    }
+  };
+  const moveClass = (c: ClassId, by: -1 | 1) => save({ ...order, classes: moved(classes, c, by) });
+  // Saving every class's list together keeps the stored order complete whichever row moved.
+  const moveHolding = (c: ClassId, id: string, by: -1 | 1) =>
+    save({ ...order, holdings: classes.flatMap((x) => (x === c ? moved(inClass(x).map((h) => h.id), id, by) : inClass(x).map((h) => h.id))) });
+
   return (
     <Card className="gap-4">
       <CardHeader>
         <CardTitle>{s.holdings}</CardTitle>
-        <CardAction className="md:hidden">
-          <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show}>
+        <CardAction className="flex items-center gap-2">
+          <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show} className="md:hidden">
             {RETURNS.map((k) => (
               <ToggleGroupItem key={k} value={k} className="px-3">
                 {k === 'home' ? s.ccyCol(view.home) : s.cols[k]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          <Button variant={reordering ? 'secondary' : 'outline'} size="sm" aria-pressed={reordering} onClick={() => setReordering(!reordering)}>
+            {reordering ? s.reorder.done : s.reorder.start}
+          </Button>
         </CardAction>
       </CardHeader>
       <CardContent className="px-0">
@@ -63,11 +103,8 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
             </TableRow>
           </TableHeader>
           <TableBody>
-            {CLASSES.map((c) => {
-              const list = view.holdings.filter((h) => h.cls === c);
-              if (list.length === 0) {
-                return null;
-              }
+            {classes.map((c, ci) => {
+              const list = inClass(c);
               const share = list.reduce((a, h) => a + h.value[view.home], 0) / view.value[view.home];
               return (
                 <Fragment key={c}>
@@ -78,13 +115,31 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                           {s.classes[c]}
                           <span className="ml-2 font-normal text-muted-foreground">{s.share(f.pct(share, false))}</span>
                         </span>
-                        <span className="text-xs font-medium">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="text-xs font-medium">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
+                          {reordering && (
+                            <MoveButtons
+                              s={s}
+                              label={s.classes[c]}
+                              up={ci > 0 ? () => moveClass(c, -1) : undefined}
+                              down={ci < classes.length - 1 ? () => moveClass(c, 1) : undefined}
+                            />
+                          )}
+                        </span>
                       </div>
                     </TableCell>
                   </TableRow>
-                  {list.map((h) => (
+                  {list.map((h, hi) => (
                     <Row
                       key={h.id}
+                      reorder={
+                        reordering
+                          ? {
+                              up: hi > 0 ? () => moveHolding(c, h.id, -1) : undefined,
+                              down: hi < list.length - 1 ? () => moveHolding(c, h.id, 1) : undefined,
+                            }
+                          : undefined
+                      }
                       h={h}
                       src={view.sources.find((x) => x.id === h.source)}
                       returns={view.periods[period].holdings[h.id]}
@@ -115,9 +170,10 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   returns: View['periods'][Period]['returns'];
   home: Ccy;
   isOpen: boolean;
+  reorder?: { up?: () => void; down?: () => void };
 };
 
-function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onOpen }: RowProps) {
+function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen }: RowProps) {
   const cash = h.unit === 'cash' && h.cls !== 'deposit';
   // Foreign cash shows its pair rate; lira cash and deposits have no price to show.
   const [bid, ask] = h.pair
@@ -150,7 +206,11 @@ function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onO
       >
         <TableCell className="pl-6 whitespace-normal">
           <div className="flex items-start gap-2">
-            <ChevronRight className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')} />
+            {reorder ? (
+              <MoveButtons s={s} label={title} up={reorder.up} down={reorder.down} />
+            ) : (
+              <ChevronRight className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')} />
+            )}
             <div className="min-w-0">
               <div className="font-medium">{title}</div>
               {h.names[lang] && h.names[lang] !== title && <div className="text-xs text-muted-foreground">{h.names[lang]}</div>}

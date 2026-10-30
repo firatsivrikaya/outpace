@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS sources (
 `;
 
 const LEDGER_SCHEMA = `
+CREATE TABLE IF NOT EXISTS prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS entries (
   id TEXT PRIMARY KEY, body TEXT NOT NULL, supersedes TEXT UNIQUE REFERENCES entries(id), recorded_at INTEGER NOT NULL
 );
@@ -176,6 +177,15 @@ export function openLedger(path: string) {
         return;
       }
       db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
+    },
+
+    pref<T>(key: string, fallback: T): T {
+      const r = db.prepare('SELECT value FROM prefs WHERE key = ?').get(key) as Row | undefined;
+      return r ? (JSON.parse(String(r.value)) as T) : fallback;
+    },
+
+    setPref(key: string, value: unknown) {
+      db.prepare('INSERT OR REPLACE INTO prefs VALUES (?, ?)').run(key, JSON.stringify(value));
     },
 
     // Removing is a marker entry, not a deletion, so the ledger keeps its history.
