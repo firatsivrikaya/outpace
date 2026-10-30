@@ -1,45 +1,51 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { View } from '../../../shared/view.ts';
 import { sampleView } from './sample.ts';
 
 const EVERY = 60_000;
+const RETRY = 5_000;
 const forceSample = new URLSearchParams(location.search).has('sample');
 
-// The server's view, refetched every minute with its ETag so an unchanged view costs a 304. With no server, or
-// with ?sample in the address, the screen shows the made-up portfolio instead.
+// The server's view, refetched every minute with its ETag so an unchanged view costs a 304. The made-up portfolio
+// only shows with ?sample in the address: when the server is down the screen says so.
 export function useView() {
   const [view, setView] = useState<View | null>(forceSample ? sampleView() : null);
+  const [down, setDown] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const etag = useRef('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const load = useCallback(async () => {
+    clearTimeout(timer.current);
+    let wait = EVERY;
+    try {
+      const res = await fetch('/api/v1/view', { headers: etag.current ? { 'If-None-Match': etag.current } : {} });
+      if (res.ok) {
+        etag.current = res.headers.get('ETag') ?? '';
+        setView((await res.json()) as View);
+      } else if (res.status === 503) {
+        // Prices for a new ledger are still arriving.
+        wait = RETRY;
+      } else if (res.status !== 304) {
+        throw new Error(`View answered ${res.status}`);
+      }
+      setDown(false);
+    } catch {
+      setDown(true);
+      wait = RETRY;
+    }
+    setNow(Date.now());
+    timer.current = setTimeout(load, wait);
+  }, []);
 
   useEffect(() => {
     if (forceSample) {
       const id = setInterval(() => setNow(Date.now()), EVERY);
       return () => clearInterval(id);
     }
-    let etag = '';
-    let timer: ReturnType<typeof setTimeout>;
-    const load = async () => {
-      let wait = EVERY;
-      try {
-        const res = await fetch('/api/v1/view', { headers: etag ? { 'If-None-Match': etag } : {} });
-        if (res.ok) {
-          etag = res.headers.get('ETag') ?? '';
-          setView((await res.json()) as View);
-        } else if (res.status === 503) {
-          // Right after a restart the first prices are still loading.
-          wait = 5_000;
-        } else if (res.status !== 304) {
-          throw new Error(`View answered ${res.status}`);
-        }
-      } catch {
-        setView((v) => (v && !v.sample ? v : sampleView()));
-      }
-      setNow(Date.now());
-      timer = setTimeout(load, wait);
-    };
     void load();
-    return () => clearTimeout(timer);
-  }, []);
+    return () => clearTimeout(timer.current);
+  }, [load]);
 
-  return { view, now };
+  return { view, down, now, reload: forceSample ? () => {} : load };
 }

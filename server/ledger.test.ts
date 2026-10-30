@@ -161,3 +161,16 @@ describe('the entry store', () => {
     expect(() => store.record(deposit(300, 'c'), 'a')).toThrow();
   });
 });
+
+describe('removing an entry', () => {
+  const deposit: Txn = { id: 'a', day: d('2025-01-01'), broker: 'midas', kind: 'deposit', ccy: 'TRY', amount: 100 };
+
+  it('hides it while keeping the record, and recording it again brings it back', () => {
+    const store = openLedger(':memory:');
+    store.record(deposit);
+    store.remove('a');
+    expect(store.transactions()).toEqual([]);
+    store.record(deposit);
+    expect(store.transactions()).toEqual([deposit]);
+  });
+});

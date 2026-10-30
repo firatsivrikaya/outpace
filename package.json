@@ -5,12 +5,11 @@
   "description": "A portfolio tracker that shows whether your money beat inflation and the market, with Turkish markets built in",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node server/dev.ts",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",
-    "start": "node server/index.ts",
-    "seed": "node server/seed.ts"
+    "start": "vite build && node server/index.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

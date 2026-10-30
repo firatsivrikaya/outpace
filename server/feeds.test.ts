@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { needOf, tick } from './app.ts';
+import { needOf, searchAssets, tick } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
-import type { AssetId, Day, Txn } from './domain.ts';
-import { parseBars, parseDividends, parseSplits } from './feeds/alpaca.ts';
+import type { Asset, AssetId, Day, Txn } from './domain.ts';
+import { parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { gramSeries, parseKlines, parseTruncgil } from './feeds/gold.ts';
@@ -185,5 +185,27 @@ describe('the scheduler', () => {
     await tick(market, [ledger], fetchFn, Date.parse('2026-10-29T12:00:00Z'));
     expect(market.points('TEFAS:TTE')).toHaveLength(3);
     expect(market.source('tcmb').error).toContain('503');
+  });
+});
+
+describe('asset search', () => {
+  it('folds Turkish letters both ways and ranks an exact ticker first', () => {
+    const market = openMarket(':memory:');
+    const fund = (symbol: string, tr: string): Asset => ({ id: `TEFAS:${symbol}` as AssetId, market: 'TEFAS', symbol, quote: 'TRY', unit: 'share', names: { en: tr, tr }, priceSeries: `TEFAS:${symbol}` });
+    market.putAssets([fund('TTE', 'İş Portföy Teknoloji'), fund('AFT', 'Türk Hava Yolları Fonu'), fund('TT', 'Başka')]);
+    expect(searchAssets(market, 'yollari').map((a) => a.symbol)).toEqual(['AFT']);
+    expect(searchAssets(market, 'is port').map((a) => a.symbol)).toEqual(['TTE']);
+    expect(searchAssets(market, 'tt').map((a) => a.symbol)).toEqual(['TT', 'TTE']);
+    expect(searchAssets(market, 'gram')[0].id).toBe('GOLD:GAUTRY');
+  });
+});
+
+describe('the US stock list', () => {
+  it('keeps listed stocks, names their exchange in our ids, and drops the rest', () => {
+    const list = parseCatalog([
+      { symbol: 'SPY', name: 'SPY fund', exchange: 'ARCA', class: 'us_equity' },
+      { symbol: 'ZZZ', name: 'Off market', exchange: 'OTC', class: 'us_equity' },
+    ]);
+    expect(list.map((a) => a.id)).toEqual(['NYSEARCA:SPY']);
   });
 });

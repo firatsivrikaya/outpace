@@ -1,0 +1,319 @@
+import { Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import type { AssetView, EntryView } from '../../../shared/view.ts';
+import { api } from '../lib/api.ts';
+import type { Format } from '../lib/format.ts';
+import type { Lang, Strings } from '../lib/i18n.ts';
+
+type Kind = EntryView['kind'];
+type Field = 'asset' | 'qty' | 'price' | 'fee' | 'funding' | 'amount' | 'from' | 'sold' | 'bought' | 'gross' | 'tax';
+
+// What each kind of entry asks for, in form order.
+const FIELDS: Record<Kind, Field[]> = {
+  buy: ['asset', 'qty', 'price', 'fee', 'funding'],
+  sell: ['asset', 'qty', 'price', 'fee', 'funding'],
+  deposit: ['amount'],
+  withdraw: ['amount'],
+  convert: ['from', 'sold', 'bought'],
+  dividend: ['asset', 'gross', 'tax'],
+  interest: ['asset', 'gross', 'tax'],
+  fee: ['amount'],
+};
+const KINDS = Object.keys(FIELDS) as Kind[];
+const NUMBERS: Field[] = ['qty', 'price', 'fee', 'amount', 'sold', 'bought', 'gross', 'tax'];
+const CCYS = ['TRY', 'USD', 'EUR'];
+
+interface Props {
+  lang: Lang;
+  s: Strings;
+  f: Format;
+  today: string;
+  onChange: () => void;
+}
+
+export function Transactions({ lang, s, f, today, onChange }: Props) {
+  const [entries, setEntries] = useState<EntryView[] | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => {
+    api
+      .entries()
+      .then((list) => {
+        setEntries(list);
+        setError('');
+      })
+      .catch(() => setError(s.down));
+  }, [s.down]);
+  useEffect(load, [load]);
+
+  const changed = () => {
+    load();
+    onChange();
+  };
+  const remove = async (e: EntryView) => {
+    if (window.confirm(s.tx.confirmRemove)) {
+      await api.removeEntry(e.id);
+      changed();
+    }
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
+      <EntryForm lang={lang} s={s} today={today} onAdded={changed} />
+      <Card>
+        <CardHeader>
+          <CardTitle>{s.tx.all}</CardTitle>
+          <CardDescription>{entries ? s.tx.count(entries.length) : ''}</CardDescription>
+        </CardHeader>
+        <CardContent className="px-0">
+          {error && <p className="px-6 text-sm text-loss">{error}</p>}
+          {entries?.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.empty}</p>}
+          {entries && entries.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-6">{s.detail.tradeCols.day}</TableHead>
+                  <TableHead>{s.detail.tradeCols.kind}</TableHead>
+                  <TableHead>{s.tx.what}</TableHead>
+                  <TableHead className="text-right">{s.detail.tradeCols.amount}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{s.tx.broker}</TableHead>
+                  <TableHead className="pr-6">
+                    <span className="sr-only">{s.tx.remove}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell className="pl-6 whitespace-nowrap">{f.date(e.day)}</TableCell>
+                    <TableCell>{s.tx.kinds[e.kind]}</TableCell>
+                    <TableCell className="whitespace-normal text-muted-foreground">{describe(e, f, s)}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
+                    <TableCell className="pr-6 text-right">
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => void remove(e)}>
+                        <Trash2 className="size-4 text-muted-foreground" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+const symbolOf = (id: string | null | undefined) => id?.split(':')[1] ?? '';
+
+function amountOf(e: EntryView) {
+  switch (e.kind) {
+    case 'buy':
+    case 'sell':
+      return (e.qty ?? 0) * (e.price ?? 0);
+    case 'convert':
+      return e.bought ?? 0;
+    case 'dividend':
+    case 'interest':
+      return (e.gross ?? 0) - (e.tax ?? 0);
+    default:
+      return e.amount ?? 0;
+  }
+}
+
+function describe(e: EntryView, f: Format, s: Strings) {
+  switch (e.kind) {
+    case 'buy':
+    case 'sell':
+      return `${symbolOf(e.asset)} · ${f.num(e.qty ?? 0, (e.qty ?? 0) % 1 ? 2 : 0)} × ${f.price(e.price ?? 0, e.ccy)}`;
+    case 'convert':
+      return `${f.money(e.sold ?? 0, e.from ?? e.ccy, 2)} → ${e.ccy}`;
+    case 'dividend':
+    case 'interest':
+      return `${symbolOf(e.asset)}${e.tax ? ` · ${s.tx.fields.tax} ${f.money(e.tax, e.ccy, 2)}` : ''}`;
+    default:
+      return symbolOf(e.asset);
+  }
+}
+
+function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today: string; onAdded: () => void }) {
+  const [kind, setKind] = useState<Kind>('buy');
+  const [day, setDay] = useState(today);
+  const [ccy, setCcy] = useState('TRY');
+  const [values, setValues] = useState<Partial<Record<Field, string>>>({ funding: 'cash', from: 'USD', fee: '0', tax: '0' });
+  const [asset, setAsset] = useState<AssetView | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  const fields = FIELDS[kind];
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    const body: Record<string, unknown> = { kind, day, ccy };
+    for (const k of fields) {
+      if (k === 'asset') {
+        body.asset = asset?.id;
+      } else {
+        // Numbers typed the Turkish way, with a comma, count too.
+        body[k] = NUMBERS.includes(k) ? Number((values[k] ?? '').replace(',', '.')) : values[k];
+      }
+    }
+    if (kind === 'fee') {
+      body.asset = null;
+    }
+    try {
+      await api.addEntry(body);
+      setValues((x) => ({ funding: x.funding, from: x.from, fee: '0', tax: '0' }));
+      setAsset(null);
+      onAdded();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setSaving(false);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{s.tx.add}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Labelled label={s.detail.tradeCols.kind}>
+            <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {s.tx.kinds[k]}
+                </option>
+              ))}
+            </NativeSelect>
+          </Labelled>
+          <Labelled label={s.detail.tradeCols.day}>
+            <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
+          </Labelled>
+          <Labelled label={s.tx.fields.ccy}>
+            <NativeSelect value={ccy} onChange={(e) => setCcy(e.target.value)}>
+              {CCYS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </NativeSelect>
+          </Labelled>
+          {fields.map((k) =>
+            k === 'asset' ? (
+              <Labelled key={k} label={s.tx.fields.asset} className="col-span-2">
+                <AssetPicker
+                  lang={lang}
+                  s={s}
+                  value={asset}
+                  onPick={(a) => {
+                    setAsset(a);
+                    if (a) {
+                      setCcy(a.quote);
+                    }
+                  }}
+                />
+              </Labelled>
+            ) : k === 'funding' ? (
+              <Labelled key={k} label={s.tx.fields.funding} className="col-span-2">
+                <NativeSelect value={values.funding} onChange={(e) => set('funding', e.target.value)}>
+                  <option value="cash">{s.tx.funding.cash}</option>
+                  <option value="external">{s.tx.funding.external}</option>
+                </NativeSelect>
+              </Labelled>
+            ) : k === 'from' ? (
+              <Labelled key={k} label={s.tx.fields.from}>
+                <NativeSelect value={values.from} onChange={(e) => set('from', e.target.value)}>
+                  {CCYS.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </NativeSelect>
+              </Labelled>
+            ) : (
+              <Labelled key={k} label={s.tx.fields[k]}>
+                <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
+              </Labelled>
+            ),
+          )}
+          <div className="col-span-2 flex items-center gap-3 md:col-span-4">
+            <Button type="submit" disabled={saving || (fields.includes('asset') && !asset)}>
+              {s.tx.save}
+            </Button>
+            {error && <p className="text-sm text-loss">{error}</p>}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Labelled({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <label className={`block space-y-1 text-xs text-muted-foreground ${className ?? ''}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+// Pick-from-search: entries always carry a real id. A three-letter code can name a TEFAS fund not listed yet.
+function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value: AssetView | null; onPick: (a: AssetView | null) => void }) {
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<AssetView[]>([]);
+
+  useEffect(() => {
+    if (q.trim() === '') {
+      setFound([]);
+      return;
+    }
+    const id = setTimeout(() => void api.assets(q).then(setFound).catch(() => setFound([])), 150);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  const code = q.trim().toUpperCase();
+  const fund: AssetView | null =
+    /^[A-Z0-9]{3}$/.test(code) && !found.some((a) => a.symbol === code)
+      ? { id: `TEFAS:${code}`, market: 'TEFAS', symbol: code, quote: 'TRY', names: { en: 'TEFAS fund', tr: 'TEFAS fonu' } }
+      : null;
+  const options = [...found.slice(0, 8), ...(fund ? [fund] : [])];
+
+  return (
+    <div className="relative">
+      <Input
+        value={value ? `${value.symbol} · ${value.names[lang]}` : q}
+        onChange={(e) => {
+          onPick(null);
+          setQ(value ? '' : e.target.value);
+        }}
+        placeholder={s.assets.placeholder}
+      />
+      {!value && options.length > 0 && (
+        <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover text-sm text-popover-foreground shadow-md">
+          {options.map((a) => (
+            <li key={a.id}>
+              <button
+                type="button"
+                className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left hover:bg-accent"
+                onClick={() => {
+                  onPick(a);
+                  setQ('');
+                }}
+              >
+                <span className="font-medium">{a.symbol}</span>
+                <span className="truncate text-xs text-muted-foreground">{a.names[lang]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -314,6 +314,7 @@ export function sampleView(now = Date.now()): View {
     value,
     costBasis: both((to) => holdings.reduce((a, h) => a + (h.costBasis ?? h.value)[to], 0)),
     holdings,
+    unpriced: [],
     periods,
     sources: SOURCES.map((s) => ({
       id: s.id,

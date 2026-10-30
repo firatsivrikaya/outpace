@@ -51,6 +51,16 @@ function open(path: string, schema: string) {
   return db;
 }
 
+const toAsset = (r: Row): Asset => ({
+  id: parseAssetId(String(r.id)),
+  market: String(r.market),
+  symbol: String(r.symbol),
+  quote: parseCcy(String(r.quote)),
+  unit: oneOf(r.unit, ['share', 'g', 'cash']),
+  names: { en: String(r.name_en), tr: String(r.name_tr) },
+  priceSeries: String(r.price_series),
+});
+
 export type MarketDb = ReturnType<typeof openMarket>;
 export type Ledger = ReturnType<typeof openLedger>;
 
@@ -63,15 +73,21 @@ export function openMarket(path: string) {
     db,
 
     assets(): Asset[] {
-      return (db.prepare('SELECT * FROM assets ORDER BY id').all() as Row[]).map((r) => ({
-        id: parseAssetId(String(r.id)),
-        market: String(r.market),
-        symbol: String(r.symbol),
-        quote: parseCcy(String(r.quote)),
-        unit: oneOf(r.unit, ['share', 'g', 'cash']),
-        names: { en: String(r.name_en), tr: String(r.name_tr) },
-        priceSeries: String(r.price_series),
-      }));
+      return (db.prepare('SELECT * FROM assets ORDER BY id').all() as Row[]).map(toAsset);
+    },
+
+    asset(id: string): Asset | null {
+      const r = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Row | undefined;
+      return r ? toAsset(r) : null;
+    },
+
+    putAssets(list: Asset[]) {
+      const put = db.prepare('INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      db.exec('BEGIN');
+      for (const a of list) {
+        put.run(a.id, a.market, a.symbol, a.quote, a.unit, a.names.en, a.names.tr, a.priceSeries);
+      }
+      db.exec('COMMIT');
     },
 
     putAsset(a: Asset) {
@@ -138,7 +154,7 @@ export function openLedger(path: string) {
     transactions(): Txn[] {
       const rows = db
         .prepare(
-          `SELECT body FROM entries e WHERE NOT EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id)
+          `SELECT body FROM entries e WHERE body != 'null' AND NOT EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id)
            ORDER BY json_extract(body, '$.day'), id`,
         )
         .all() as Row[];
@@ -155,9 +171,19 @@ export function openLedger(path: string) {
         if (prev.body !== body) {
           throw new Error(`Entry ${t.id} already exists with other details; supersede it instead`);
         }
+        // Importing a file again after undoing it brings its entries back.
+        db.prepare("DELETE FROM entries WHERE supersedes = ? AND body = 'null'").run(t.id);
         return;
       }
       db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
+    },
+
+    // Removing is a marker entry, not a deletion, so the ledger keeps its history.
+    remove(id: string, at = Date.now()) {
+      if (!db.prepare('SELECT 1 FROM entries WHERE id = ?').get(id)) {
+        throw new Error(`No entry ${id}`);
+      }
+      db.prepare("INSERT OR IGNORE INTO entries VALUES (?, 'null', ?, ?)").run(`removed:${id}`, id, at);
     },
   };
 }

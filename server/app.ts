@@ -1,13 +1,14 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { CASH_ASSETS, PERIODS, US_MARKETS, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
-import { alpaca, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
+import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, parseTxn, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
+import { alpaca, catalog, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, GRAM_LIVE_SERIES, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
-import type { ClassId, HoldingView, View } from '../shared/view.ts';
+import type { AssetView, ClassId, EntryView, HoldingView, ImportPreview, View } from '../shared/view.ts';
+import { parseMidas } from './import/midas.ts';
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
@@ -44,7 +45,7 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
 // One scheduler pass: each feed fetches if its ttl ran out or the ledgers need points it lacks.
 export async function tick(market: MarketDb, ledgers: Ledger[], fetchFn: typeof fetch = fetch, now = Date.now()) {
   const need = needOf(ledgers.map((l) => l.transactions()), todayIn(now));
-  await Promise.all(FEEDS.map((f) => refresh(f, { store: market, fetch: fetchFn, need }, now)));
+  await Promise.all([...FEEDS, catalog].map((f) => refresh(f, { store: market, fetch: fetchFn, need }, now)));
 }
 
 const CLASS_OF: Record<string, ClassId> = {
@@ -63,9 +64,11 @@ const CLASS_OF: Record<string, ClassId> = {
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
 export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
   const { home, display } = profile;
-  const assets = [...CASH_ASSETS, ...store.assets()];
   const txns = ledger.transactions();
   const today = todayIn(now);
+  // Only what the ledger touches: the catalog holds thousands of stocks nobody here owns.
+  const touched = new Set(txns.flatMap((t) => ('asset' in t && t.asset ? [t.asset] : [])));
+  const assets = [...BUILT_IN_ASSETS, ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? [])))];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));
   const market = {
@@ -133,6 +136,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     value: latest.value,
     costBasis: inEach(display, (c) => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[c], 0)),
     holdings,
+    unpriced: latest.unpriced,
     periods,
     sources: FEEDS.map((f) => {
       const { id, names, state, asOf, fetchedAt, error } = stateOf(f, store.source(f.id), now, today);
@@ -140,3 +144,80 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     }),
   };
 }
+
+// Lowercases by Turkish rules and drops accents, so "yollari" finds "Yolları" and "is" finds "İş".
+export const fold = (s: string) =>
+  s
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'ı')
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+
+export function searchAssets(store: MarketDb, q: string, limit = 50): AssetView[] {
+  const needle = fold(q.trim());
+  const rank = (a: Asset) => {
+    const symbol = fold(a.symbol);
+    if (symbol === needle) {
+      return 0;
+    }
+    if (symbol.startsWith(needle)) {
+      return 1;
+    }
+    return symbol.includes(needle) || fold(a.names.en).includes(needle) || fold(a.names.tr).includes(needle) ? 2 : 3;
+  };
+  const all = [...BUILT_IN_ASSETS, ...store.assets()];
+  const known = new Set<string>();
+  return all
+    .filter((a) => !known.has(a.id) && known.add(a.id))
+    .map((a) => ({ a, r: rank(a) }))
+    .filter(({ r }) => r < 3)
+    .sort((x, y) => x.r - y.r || x.a.symbol.localeCompare(y.a.symbol))
+    .slice(0, limit)
+    .map(({ a }) => ({ id: a.id, market: a.market, symbol: a.symbol, quote: a.quote, names: a.names }));
+}
+
+export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse() as EntryView[];
+
+// A manual entry. The server gives it its id, and a TEFAS code it hasn't seen joins the catalog: the fund feed
+// finds out whether the code is real.
+export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
+  const t = parseTxn({ ...body, id, broker: 'manual' });
+  if ('asset' in t && t.asset && !BUILT_IN_ASSETS.some((a) => a.id === t.asset) && !market.asset(t.asset)) {
+    const [m, symbol] = t.asset.split(':');
+    if (m !== 'TEFAS') {
+      throw new Error(`Unknown asset ${t.asset}`);
+    }
+    market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
+  }
+  ledger.record(t);
+  return t;
+}
+
+const resolverOf = (market: MarketDb) => {
+  const usable = new Map(market.assets().filter((a) => US_MARKETS.includes(a.market)).map((a) => [a.symbol, a.id]));
+  return (symbol: string) => usable.get(symbol) ?? null;
+};
+
+export function previewMidas(market: MarketDb, text: string): ImportPreview {
+  const { txns, skipped, unrecognised, unknown } = parseMidas(text, resolverOf(market));
+  const kinds: Record<string, number> = {};
+  for (const t of txns) {
+    kinds[t.kind] = (kinds[t.kind] ?? 0) + 1;
+  }
+  return { entries: txns.length, kinds, skipped, unrecognised, unknown };
+}
+
+// Writes nothing unless every row can be placed. Rerunning a file changes nothing.
+export function commitMidas(market: MarketDb, ledger: Ledger, text: string) {
+  const { txns, unknown, unrecognised } = parseMidas(text, resolverOf(market));
+  if (unknown.length > 0 || unrecognised > 0) {
+    throw new Error('Some rows cannot be placed yet');
+  }
+  txns.forEach((t) => ledger.record(t));
+  return txns.length;
+}
+
+export const undoMidas = (ledger: Ledger) => ledger.transactions().filter((t) => t.broker === 'midas').forEach((t) => ledger.remove(t.id));
+

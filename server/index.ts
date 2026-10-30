@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
-import { createServer, type ServerResponse } from 'node:http';
-import { join } from 'node:path';
-import { tick, view } from './app.ts';
+import { randomUUID, createHash } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import { addEntry, commitMidas, entriesOf, previewMidas, searchAssets, tick, undoMidas, view } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE } from './domain.ts';
 
@@ -12,21 +13,38 @@ try {
 
 const PORT = Number(process.env.PORT ?? 8790);
 const DATA = process.env.OUTPACE_DATA ?? 'data';
+const WEB = resolve('dist');
 const EVERY = 60_000;
+const BODY_LIMIT = 10 * 1024 * 1024;
 const market = openMarket(join(DATA, 'market.db'));
 // Single user for now; a user's ledger is its own file.
 const ledger = openLedger(join(DATA, 'users', 'default.db'));
 
-// The next pass starts a minute after the last one ends, so a slow source never overlaps itself.
+// A pass starts a minute after the last one ends, or at once after a write, and never overlaps itself.
 let warm = false;
+let running = false;
+let again = false;
+let timer: ReturnType<typeof setTimeout>;
 async function schedule() {
+  if (running) {
+    again = true;
+    return;
+  }
+  running = true;
+  clearTimeout(timer);
   try {
     await tick(market, [ledger]);
   } catch (e) {
     console.error('Scheduler pass failed', e);
   }
   warm = true;
-  setTimeout(schedule, EVERY);
+  running = false;
+  if (again) {
+    again = false;
+    void schedule();
+  } else {
+    timer = setTimeout(schedule, EVERY);
+  }
 }
 void schedule();
 
@@ -35,13 +53,49 @@ const send = (res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 };
 
-createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  try {
-    if (req.method === 'GET' && url.pathname === '/api/v1/assets') {
-      return send(res, 200, market.assets());
+async function bodyOf(req: IncomingMessage) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > BODY_LIMIT) {
+      throw new Error('That is too large');
     }
-    if (req.method === 'GET' && url.pathname === '/api/v1/view') {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json',
+  '.png': 'image/png',
+};
+
+// The built web app. Any path that isn't a file is a page of the app.
+function serveWeb(path: string, res: ServerResponse) {
+  const wanted = resolve(WEB, `.${decodeURIComponent(path)}`);
+  const file = wanted.startsWith(WEB + sep) && existsSync(wanted) && statSync(wanted).isFile() ? wanted : join(WEB, 'index.html');
+  if (!existsSync(file)) {
+    res.writeHead(503, { 'Content-Type': 'text/plain' });
+    return res.end('The web app is not built. Run npm start.');
+  }
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  createReadStream(file).pipe(res);
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const route = `${req.method} ${url.pathname}`;
+  try {
+    if (route === 'GET /api/v1/assets') {
+      return send(res, 200, searchAssets(market, url.searchParams.get('q') ?? ''));
+    }
+    if (route === 'GET /api/v1/view') {
       if (!warm) {
         return send(res, 503, { error: 'Prices are still loading' }, { 'Retry-After': '5' });
       }
@@ -54,9 +108,38 @@ createServer((req, res) => {
       }
       return send(res, 200, body, { ETag: etag });
     }
-    send(res, 404, { error: 'Not found' });
+    if (route === 'GET /api/v1/entries') {
+      return send(res, 200, entriesOf(ledger));
+    }
+    if (route === 'POST /api/v1/entries') {
+      const t = addEntry(market, ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
+      void schedule();
+      return send(res, 201, t);
+    }
+    if (req.method === 'DELETE' && url.pathname.startsWith('/api/v1/entries/')) {
+      ledger.remove(decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));
+      return send(res, 200, {});
+    }
+    if (route === 'POST /api/v1/import/midas/preview') {
+      return send(res, 200, previewMidas(market, await bodyOf(req)));
+    }
+    if (route === 'POST /api/v1/import/midas') {
+      const entries = commitMidas(market, ledger, await bodyOf(req));
+      void schedule();
+      return send(res, 200, { entries });
+    }
+    if (route === 'DELETE /api/v1/import/midas') {
+      undoMidas(ledger);
+      return send(res, 200, {});
+    }
+    if (url.pathname.startsWith('/api/')) {
+      return send(res, 404, { error: 'Not found' });
+    }
+    serveWeb(url.pathname, res);
   } catch (e) {
-    send(res, 500, { error: e instanceof Error ? e.message : 'View failed' });
+    const message = e instanceof Error ? e.message : 'Request failed';
+    // Rates for old entries arrive a moment after they are written; the client retries a 503.
+    send(res, message.startsWith('No price on or before') ? 503 : 400, { error: message });
   }
-// There is no login yet, so a real portfolio stays on this machine.
-}).listen(PORT, '127.0.0.1', () => console.log(`Outpace API on http://localhost:${PORT}`));
+  // There is no login yet, so a real portfolio stays on this machine.
+}).listen(PORT, '127.0.0.1', () => console.log(`Outpace on http://localhost:${PORT}`));

@@ -1,4 +1,4 @@
-import { addDays, parseDay, type Day } from '../domain.ts';
+import { addDays, parseAssetId, parseDay, type Asset, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
 import { fetchOk, type Feed } from './feed.ts';
 
@@ -64,17 +64,31 @@ export function parseSplits(body: unknown): Record<string, Point[]> {
 
 const symbolsOf = (stocks: string[]) => [...new Set([...BENCH_SYMBOLS, ...stocks])];
 
-// Keys are Alpaca's paper-trading ones, which answer on this host for reference data.
-export async function exchangeOf(fetchFn: typeof fetch, symbol: string): Promise<{ exchange: string; name: string } | null> {
-  const res = await fetchFn(`https://paper-api.alpaca.markets/v2/assets/${encodeURIComponent(symbol)}`, { headers: keys(), signal: AbortSignal.timeout(20_000) });
-  if (res.status === 404) {
-    return null;
-  }
-  if (!res.ok) {
-    throw new Error(`Alpaca answered ${res.status} for an asset lookup`);
-  }
-  return (await res.json()) as { exchange: string; name: string };
+const MARKETS: Record<string, string> = { NASDAQ: 'NASDAQ', NYSE: 'NYSE', ARCA: 'NYSEARCA', AMEX: 'AMEX', BATS: 'BATS' };
+
+export function parseCatalog(body: unknown): Asset[] {
+  return (body as { symbol: string; name: string; exchange: string; class: string }[]).flatMap((r) => {
+    const market = MARKETS[r.exchange];
+    if (!market || r.class !== 'us_equity' || !/^[A-Z0-9.]+$/.test(r.symbol)) {
+      return [];
+    }
+    return [{ id: parseAssetId(`${market}:${r.symbol}`), market, symbol: r.symbol, quote: 'USD', unit: 'share' as const, names: { en: r.name, tr: r.name }, priceSeries: closesOf(r.symbol) }];
+  });
 }
+
+// The whole US stock list, downloaded in one piece so that finding a ticker's market tells Alpaca nothing about
+// what anyone holds. Keys are Alpaca's paper-trading ones, which answer on this host for reference data.
+export const catalog: Feed = {
+  id: 'catalog',
+  names: { en: 'US stock list', tr: 'ABD hisse listesi' },
+  ttl: 24 * 60 * 60_000,
+  lag: 7,
+  async pull({ store, fetch }) {
+    const res = await fetchOk(fetch, 'https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity', { headers: keys() });
+    store.putAssets(parseCatalog(await res.json()));
+    return null;
+  },
+};
 
 function keys() {
   const id = process.env.ALPACA_KEY_ID;

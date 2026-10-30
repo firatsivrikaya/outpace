@@ -39,6 +39,20 @@ export const CASH_ASSETS: Asset[] = (
   ] as const
 ).map(([ccy, en, tr]) => ({ id: cashOf(ccy), market: 'CASH', symbol: ccy, quote: ccy, unit: 'cash', names: { en, tr }, priceSeries: 'CASH' }));
 
+// Priced without a catalog entry, so they exist before any list is downloaded.
+export const BUILT_IN_ASSETS: Asset[] = [
+  ...CASH_ASSETS,
+  {
+    id: 'GOLD:GAUTRY' as AssetId,
+    market: 'GOLD',
+    symbol: 'GAUTRY',
+    quote: 'TRY',
+    unit: 'g',
+    names: { en: 'Gram gold · 24 karat', tr: 'Gram altın · 24 ayar' },
+    priceSeries: 'GOLD:GAUTRY',
+  },
+];
+
 // Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.
 export type Funding = 'cash' | 'external';
 

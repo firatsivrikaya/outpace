@@ -90,6 +90,43 @@ export interface PeriodView {
   holdings: Record<string, Returns>;
 }
 
+export interface AssetView {
+  id: string;
+  market: string;
+  symbol: string;
+  quote: Ccy;
+  names: Names;
+}
+
+// One ledger entry as the user recorded it. Which fields are present depends on `kind`.
+export interface EntryView {
+  id: string;
+  day: string;
+  broker: string;
+  kind: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'convert' | 'dividend' | 'interest' | 'fee';
+  ccy: Ccy;
+  asset?: string | null;
+  qty?: number;
+  price?: number;
+  fee?: number;
+  funding?: 'cash' | 'external';
+  amount?: number;
+  from?: Ccy;
+  sold?: number;
+  bought?: number;
+  gross?: number;
+  tax?: number;
+}
+
+export interface ImportPreview {
+  entries: number;
+  kinds: Record<string, number>;
+  skipped: number;
+  unrecognised: number;
+  // Tickers the asset list doesn't know; their rows would be left out.
+  unknown: string[];
+}
+
 export interface View {
   today: string;
   sample: boolean;
@@ -102,6 +139,8 @@ export interface View {
   // What everything held cost, with cash at its value.
   costBasis: Money;
   holdings: HoldingView[];
+  // Held but with no price yet, so missing from every total.
+  unpriced: string[];
   periods: Record<Period, PeriodView>;
   sources: SourceView[];
 }

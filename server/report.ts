@@ -55,6 +55,8 @@ export function buildReport(
   const convert = converter(market.fx, home);
   const postings = txns.flatMap(expand);
   const quote = (a: Asset, day: Day) => at(market.prices.get(a.id)!, day);
+  // A stock can be held before its first price arrives. It stays out of the totals, and the view says so.
+  const hasPrice = (a: Asset, day: Day) => (market.prices.get(a.id)?.points[0]?.day ?? '9999') <= day;
 
   const qtyOn = (id: AssetId, day: Day) =>
     postings.reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === id ? q + p.qty : q), 0);
@@ -65,7 +67,7 @@ export function buildReport(
         return sum;
       }
       const q = qtyOn(a.id, day);
-      return Math.abs(q) < DUST ? sum : sum + convert(q * quote(a, day).bid, a.quote, ccy, day);
+      return Math.abs(q) < DUST || !hasPrice(a, day) ? sum : sum + convert(q * quote(a, day).bid, a.quote, ccy, day);
     }, 0);
 
   // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
@@ -88,7 +90,7 @@ export function buildReport(
   const all: Scope = { kind: 'all' };
   // Negative cash stays on the list: it means a deposit is missing, and hiding it would inflate the returns.
   const holdings = assets
-    .filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST)
+    .filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && hasPrice(a, t1))
     .map((a) => {
       const qty = qtyOn(a.id, t1);
       const { bid, ask } = quote(a, t1);
@@ -125,6 +127,7 @@ export function buildReport(
       };
     }),
     holdings,
+    unpriced: assets.filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && !hasPrice(a, t1)).map((a) => a.symbol),
   };
 }
 
