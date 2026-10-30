@@ -1,18 +1,17 @@
-import { addDays, dayOfMs, msOfDay, parseDay, type Day } from '../domain.ts';
-import { at, series, splice, type Point, type Series } from '../series.ts';
+import { addDays, dayOfMs, msOfDay, type Day } from '../domain.ts';
+import { at, series, type Point, type Series } from '../series.ts';
 import { fetchOk, type Feed } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
-export const GRAM_LIVE_SERIES = 'GOLD:GAUTRY';
-// Each dealer-quoted product and its key in Truncgil's feed.
-export const DEALER_QUOTES: Record<string, string> = {
-  [GRAM_LIVE_SERIES]: 'GRA',
-  'GOLD:CEYREK': 'CEYREKALTIN',
-  'GOLD:YARIM': 'YARIMALTIN',
-  'GOLD:TAM': 'TAMALTIN',
-  'GOLD:CUMHURIYET': 'CUMHURIYETALTINI',
-  'GOLD:ATA': 'ATAALTIN',
-  'GOLD:BILEZIK22': 'YIA',
+// Pure gold in each product, per piece or per gram. Coins are 22 karat (22/24 fine) at their minted weight.
+const PURE_GRAMS: Record<string, number> = {
+  'GOLD:GAUTRY': 1,
+  'GOLD:CEYREK': 1.604,
+  'GOLD:YARIM': 3.208,
+  'GOLD:TAM': 6.416,
+  'GOLD:CUMHURIYET': 6.615,
+  'GOLD:ATA': 6.615,
+  'GOLD:BILEZIK22': 22 / 24,
 };
 const GRAMS_PER_OUNCE = 31.1035;
 // PAXG, one token per troy ounce, is the free daily XAU/USD history; Binance lists it from this day.
@@ -33,49 +32,15 @@ export function parseKlines(body: unknown): Point[] {
   });
 }
 
-// Truncgil quotes what a Grand Bazaar dealer does now: Buying is what they pay, Selling what they ask. Gram gold
-// must be there; a coin missing from one response just keeps its last quote.
-export function parseTruncgil(body: unknown): Record<string, Point> {
-  const b = body as Record<string, { Buying?: unknown; Selling?: unknown } | undefined> & { Update_Date?: unknown };
-  const day = parseDay(String(b.Update_Date).slice(0, 10));
-  const out: Record<string, Point> = {};
-  for (const [series, key] of Object.entries(DEALER_QUOTES)) {
-    const bid = Number(b[key]?.Buying);
-    const ask = Number(b[key]?.Selling);
-    if (bid > 0 && ask >= bid) {
-      out[series] = { day, bid, ask };
-    }
-  }
-  if (!out[GRAM_LIVE_SERIES]) {
-    throw new Error('Truncgil has no gram gold quote');
-  }
-  return out;
-}
-
-// A gold product in lira: the ounce in dollars at each day's USD/TRY bid, per gram, with live dealer quotes taking
-// its place from their first day. Splicing scales the estimate to the first quote, so a coin needs no weight or
-// karat of its own: its history moves with gram gold at the level dealers quote it.
-export function gramSeries(xau: Point[], usdtry: Series, live: Point[]): Series {
+// A gold product in lira: the ounce in dollars at each day's USD/TRY bid, per gram of the pure gold it holds. This
+// is its gold content, not a dealer's price, so it has no spread.
+export function goldSeries(id: string, xau: Point[], usdtry: Series): Series {
   const first = usdtry.points[0]?.day;
-  const estimate = xau
-    .filter((p) => first !== undefined && p.day >= first)
-    .map((p) => ({ day: p.day, bid: (p.bid * at(usdtry, p.day).bid) / GRAMS_PER_OUNCE }));
-  return series('step', splice(estimate, live));
-}
-
-// A coin's level comes only from dealers. Before its first quote it has no price: a gram price would undervalue it.
-export function dealerSeries(id: string, xau: Point[], usdtry: Series, live: Point[]): Series {
-  return id === GRAM_LIVE_SERIES || live.length > 0 ? gramSeries(xau, usdtry, live) : series('step', []);
-}
-
-// Truncgil has been seen cutting its JSON off mid-record at a fixed length, past the metals this reads. The complete
-// records before the cut are good.
-export function readTruncated(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return JSON.parse(`${text.slice(0, text.lastIndexOf('},"') + 1)}}`);
-  }
+  const pure = PURE_GRAMS[id];
+  return series(
+    'step',
+    xau.filter((p) => first !== undefined && p.day >= first).map((p) => ({ day: p.day, bid: (p.bid * at(usdtry, p.day).bid * pure) / GRAMS_PER_OUNCE })),
+  );
 }
 
 const startOf = (days: Day[]) => days.reduce((min, d) => (d < min ? d : min), days[0] ?? PAXG_SINCE);
@@ -107,19 +72,5 @@ export const binance: Feed = {
       }
       from = addDays(last!, 1);
     }
-  },
-};
-
-export const truncgil: Feed = {
-  id: 'truncgil',
-  names: { en: 'Gram gold (live)', tr: 'Gram altın (canlı)' },
-  ttl: 5 * 60_000,
-  lag: 0,
-  async pull({ store, fetch }) {
-    const quotes = parseTruncgil(readTruncated(await (await fetchOk(fetch, 'https://finans.truncgil.com/v4/today.json')).text()));
-    for (const [series, p] of Object.entries(quotes)) {
-      store.putPoints(series, [p]);
-    }
-    return quotes[GRAM_LIVE_SERIES].day;
   },
 };

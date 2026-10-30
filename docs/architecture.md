@@ -53,7 +53,6 @@ Every price is a dated series, and one function, `priceSpecOf(asset)`, says how 
 - `cross` multiplies series. Gram gold is the PAXG ounce price × USDTRY ÷ 31.1035.
 - `chain` turns monthly CPI changes into an index and estimates the open month.
 - `totalReturn` combines raw closes and distributions.
-- `splice` joins a real series to a proxy. It scales the proxy to the real series' first point, so the join does not show up as a fake return.
 - `accrual` values a term deposit from its terms.
 
 Every quote carries its day, the time it was observed, an `estimated` flag and its sources. A derived price inherits these from its inputs, so gram gold is as fresh as its stalest input with no extra bookkeeping.
@@ -98,14 +97,14 @@ Every asset is `MARKET:SYMBOL` (see `PRODUCT.md`). The catalog is refreshed from
 
 ## What changes in the current slice
 
-The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order. `npm start` builds the web app and runs one process on port 8790, on localhost only because there is no login yet. `npm run dev` runs the API and Vite together. All six steps are done: `server/ledger.ts` holds `expand()` and `inside()`, `data/market.db` and `data/users/default.db` are separate files, `tick()` in `server/app.ts` runs every minute, and `view()` only reads. The wire types are in `shared/view.ts`. The web app polls `/api/v1/view` every minute with its ETag and falls back to the sample portfolio when no server answers or the address has `?sample`. A currency is any ISO code: `DEFAULT_PROFILE` in `server/domain.ts` names the home currency and the display currencies, conversions pivot on home, and the client builds its currency toggle from the view. Profiles are not stored yet, and TCMB is still the only FX source, so a home other than lira has no rates to use. `server/feeds/bist.ts` stores BIST closes as traded and reads bonus issues from the jump between raw and adjusted prices. Holdings and cost basis grow through splits in `server/report.ts`, because entries keep the quantities traded and prices stay raw. Gold coins and bracelets use dealer quotes, with history scaled from gram gold by `splice()`. `server/feeds/alpaca.ts` stores raw closes and dividends, `totalReturn()` reinvests each dividend at its ex-date close, and `splice()` scales the estimated gram gold history to the first live quote. Server-sent events and the IndexedDB copy for offline use are still to come.
+The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order. `npm start` builds the web app and runs one process on port 8790, on localhost only because there is no login yet. `npm run dev` runs the API and Vite together. All six steps are done: `server/ledger.ts` holds `expand()` and `inside()`, `data/market.db` and `data/users/default.db` are separate files, `tick()` in `server/app.ts` runs every minute, and `view()` only reads. The wire types are in `shared/view.ts`. The web app polls `/api/v1/view` every minute with its ETag and falls back to the sample portfolio when no server answers or the address has `?sample`. A currency is any ISO code: `DEFAULT_PROFILE` in `server/domain.ts` names the home currency and the display currencies, conversions pivot on home, and the client builds its currency toggle from the view. Profiles are not stored yet, and TCMB is still the only FX source, so a home other than lira has no rates to use. `server/feeds/bist.ts` stores BIST closes as traded and reads bonus issues from the jump between raw and adjusted prices. Holdings and cost basis grow through splits in `server/report.ts`, because entries keep the quantities traded and prices stay raw. Gold products are valued at their pure gold content: the PAXG ounce × USD/TRY ÷ 31.1035 × grams of gold. `server/feeds/alpaca.ts` stores raw closes and dividends, `totalReturn()` reinvests each dividend at its ex-date close. Server-sent events and the IndexedDB copy for offline use are still to come.
 
 1. Replace `report.ts`'s "every buy is a flow" with the ledger and the boundary rule. Start with hand-computed tests for buy-from-cash, a USD→TRY conversion at a broker rate, a dividend with withholding, and USD interest.
 2. Measure each yardstick in its own currency.
 3. Split the database into `market.db` and `users/default.db`, and move fetching from request time to the scheduler.
 4. Replace `/api/report` with `/api/v1/view`, and connect the web app to it.
 5. Make `Ccy` an open ISO code, and make the conversion pivot the home currency instead of TRY.
-6. Add `splice` with level matching for gold and coins, and store SPY and QQQ as raw closes plus distributions.
+6. Store SPY and QQQ as raw closes plus distributions.
 
 ## Open questions
 

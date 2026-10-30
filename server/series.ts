@@ -62,21 +62,6 @@ export function at(s: Series, day: Day): Quote {
   return { bid: v, ask: v, estimated: !next };
 }
 
-// Joins an estimate to the real series it stands in for. The estimate is scaled so it meets the real series' first
-// point, so the switch from one to the other does not show up as a gain or loss.
-export function splice(proxy: Point[], real: Point[]): Point[] {
-  if (real.length === 0) {
-    return proxy;
-  }
-  const sorted = [...real].sort((a, b) => (a.day < b.day ? -1 : 1));
-  const start = sorted[0];
-  const before = proxy.filter((p) => p.day <= start.day).at(-1);
-  const k = before ? start.bid / before.bid : 1;
-  const realDays = new Set(sorted.map((p) => p.day));
-  const scaled = proxy.filter((p) => !realDays.has(p.day)).map((p) => ({ day: p.day, bid: p.bid * k }));
-  return [...scaled, ...sorted];
-}
-
 // What a holder who reinvests every dividend has, as an index: on each ex-date the dividend buys more at that
 // day's close. Closes and dividends are both per share and unadjusted; a split's ratio (new shares per old)
 // carries the index across the day the price is cut.

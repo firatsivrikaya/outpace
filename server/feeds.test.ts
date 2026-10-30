@@ -7,7 +7,7 @@ import { parseBist } from './feeds/bist.ts';
 import { parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
-import { dealerSeries, gramSeries, parseKlines, parseTruncgil, readTruncated } from './feeds/gold.ts';
+import { goldSeries, parseKlines } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
 import { at, series, totalReturn } from './series.ts';
@@ -43,10 +43,6 @@ describe('feed parsers on saved responses', () => {
     ]);
   });
 
-  it('Truncgil: gram gold Buying as the bid and Selling as the ask', () => {
-    expect(parseTruncgil(JSON.parse(fixture('truncgil-today.json')))['GOLD:GAUTRY']).toEqual({ day: '2026-10-29', bid: 6515.77, ask: 6516.58 });
-  });
-
   it('CPI: July 1.78%, August 1.84%, September 1.84%, chained onto 100 on 1 July', () => {
     expect(parseCpi(fixture('tcmb-cpi.html'))).toEqual([
       { day: '2026-07-01', bid: 100 },
@@ -59,24 +55,6 @@ describe('feed parsers on saved responses', () => {
   it('CPI: a table with a missing month is refused rather than chained wrong', () => {
     const gap = fixture('tcmb-cpi.html').replace('08-2026', '05-2026');
     expect(() => parseCpi(gap)).toThrow();
-  });
-});
-
-describe('gram gold', () => {
-  it('is the ounce × USD/TRY bid / 31.1035 before any live quote', () => {
-    const usdtry = series('step', [{ day: d('2025-10-28'), bid: 42, ask: 42.1 }]);
-    const gram = gramSeries([{ day: d('2025-10-28'), bid: 3968.36 }], usdtry, []);
-    expect(at(gram, d('2025-10-28')).bid).toBeCloseTo((3968.36 * 42) / 31.1035, 9);
-  });
-
-  it('scales the estimate to meet the first live quote, so the switch is not a return', () => {
-    // The estimate is ₺5,000 then ₺5,100; the first live quote on the second day is ₺5,355, 5% above it.
-    const usdtry = series('step', [{ day: d('2025-10-27'), bid: 1, ask: 1 }]);
-    const xau = [{ day: d('2025-10-27'), bid: 5000 * 31.1035 }, { day: d('2025-10-28'), bid: 5100 * 31.1035 }];
-    const gram = gramSeries(xau, usdtry, [{ day: d('2025-10-28'), bid: 5355, ask: 5360 }]);
-    expect(at(gram, d('2025-10-27')).bid).toBeCloseTo(5250, 9);
-    expect(at(gram, d('2025-10-28'))).toEqual({ bid: 5355, ask: 5360, estimated: false });
-    expect(at(gram, d('2025-10-28')).bid / at(gram, d('2025-10-27')).bid - 1).toBeCloseTo(5100 / 5000 - 1, 12);
   });
 });
 
@@ -104,46 +82,23 @@ describe('BIST', () => {
   });
 });
 
-describe('gold coins', () => {
-  const body = {
-    Update_Date: '2026-10-30 13:46:02',
-    GRA: { Buying: 6390, Selling: 6391 },
-    CEYREKALTIN: { Buying: 10169, Selling: 10404 },
-    YIA: { Buying: 5796, Selling: 5803 },
-    TAMALTIN: { Buying: 0, Selling: 0 },
-  };
+describe('gold products', () => {
+  const usdtry = series('step', [{ day: d('2025-10-28'), bid: 42, ask: 42.1 }]);
+  const xau = [{ day: d('2025-10-28'), bid: 3110.35 }];
+  const gram = (3110.35 * 42) / 31.1035;
 
-  it('reads each dealer quote and leaves out one with no price', () => {
-    const quotes = parseTruncgil(body);
-    expect(quotes['GOLD:CEYREK']).toEqual({ day: '2026-10-30', bid: 10169, ask: 10404 });
-    expect(quotes['GOLD:BILEZIK22']).toEqual({ day: '2026-10-30', bid: 5796, ask: 5803 });
-    expect(quotes['GOLD:TAM']).toBeUndefined();
+  it('gram gold is the ounce × USD/TRY bid / 31.1035', () => {
+    expect(at(goldSeries('GOLD:GAUTRY', xau, usdtry), d('2025-10-28')).bid).toBeCloseTo(gram, 9);
   });
 
-  it('reads the complete records of a response cut off mid-record', () => {
-    const cut = JSON.stringify({ ...body, PAL: { Buying: 1571, Selling: 1577 } }).slice(0, -12);
-    expect(() => JSON.parse(cut)).toThrow();
-    expect(parseTruncgil(readTruncated(cut))['GOLD:CEYREK']).toMatchObject({ bid: 10169 });
-    expect(() => readTruncated('<html>down</html>')).toThrow();
+  it('a coin or bracelet is worth the pure gold in it', () => {
+    expect(at(goldSeries('GOLD:CEYREK', xau, usdtry), d('2025-10-28')).bid).toBeCloseTo(gram * 1.604, 9);
+    expect(at(goldSeries('GOLD:BILEZIK22', xau, usdtry), d('2025-10-28')).bid).toBeCloseTo((gram * 22) / 24, 9);
   });
 
-  it('gives a coin no price before its first quote, while gram gold keeps its estimate', () => {
-    const usdtry = series('step', [{ day: d('2025-10-27'), bid: 40, ask: 40 }]);
-    const xau = [{ day: d('2025-10-27'), bid: 3000 }];
-    expect(dealerSeries('GOLD:CEYREK', xau, usdtry, []).points).toEqual([]);
-    expect(dealerSeries('GOLD:GAUTRY', xau, usdtry, []).points).toHaveLength(1);
-  });
-
-  it('refuses a response with no gram gold', () => {
-    expect(() => parseTruncgil({ Update_Date: '2026-10-30 13:46:02' })).toThrow();
-  });
-
-  it('a coin’s history moves with gram gold at the dealer’s level: ₺5,000 → ₺5,100 grams, first quote ₺8,500', () => {
-    const usdtry = series('step', [{ day: d('2025-10-27'), bid: 1, ask: 1 }]);
-    const xau = [{ day: d('2025-10-27'), bid: 5000 * 31.1035 }, { day: d('2025-10-28'), bid: 5100 * 31.1035 }];
-    const coin = gramSeries(xau, usdtry, [{ day: d('2025-10-28'), bid: 8500, ask: 8700 }]);
-    expect(at(coin, d('2025-10-27')).bid).toBeCloseTo((8500 * 5000) / 5100, 9);
-    expect(at(coin, d('2025-10-28'))).toEqual({ bid: 8500, ask: 8700, estimated: false });
+  it('has one price, so no spread', () => {
+    const q = at(goldSeries('GOLD:TAM', xau, usdtry), d('2025-10-28'));
+    expect(q.ask).toBe(q.bid);
   });
 });
 

@@ -4,7 +4,7 @@ import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { alpaca, catalog, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
-import { binance, dealerSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
+import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
@@ -12,7 +12,7 @@ import type { AssetView, ClassId, EntryView, HoldingView, View } from '../shared
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
-export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi, alpaca, bist];
+export const FEEDS: Feed[] = [tefas, tcmb, binance, cpi, alpaca, bist];
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
@@ -22,8 +22,8 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
   ...Object.fromEntries(US_MARKETS.map((m) => [m, { source: alpaca.id, build: (store: MarketDb, _fx: FxSeries, id: string) => series('step', store.points(id)) }])),
   TEFAS: { source: tefas.id, build: (store, _fx, id) => series('step', store.points(id)) },
   GOLD: {
-    source: truncgil.id,
-    build: (store, fx, id) => dealerSeries(id, store.points(XAU_SERIES), fx.USD, store.points(id)),
+    source: binance.id,
+    build: (store, fx, id) => goldSeries(id, store.points(XAU_SERIES), fx.USD),
   },
 };
 
