@@ -4,7 +4,7 @@ import { needOf, searchAssets, tick } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { parseBist } from './feeds/bist.ts';
-import { parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
+import { feedsAt, latestPrice, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { goldSeries, parseKlines } from './feeds/gold.ts';
@@ -116,6 +116,24 @@ describe('benchmarks', () => {
     expect(parseSplits(actions)).toEqual({ ABC: [{ day: '2026-01-02', bid: 10 }] });
     const tr = totalReturn([{ day: d('2026-01-01'), bid: 1000 }, { day: d('2026-01-02'), bid: 101 }], [], [{ day: d('2026-01-02'), bid: 10 }]);
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
+  });
+
+  it('reads the feeds tickr reads for the time of day', () => {
+    expect(feedsAt(10 * 60, true)).toEqual(['iex']);
+    expect(feedsAt(17 * 60, true)).toEqual(['iex', 'delayed_sip']);
+    expect(feedsAt(5 * 60, true)).toEqual(['iex', 'delayed_sip']);
+    expect(feedsAt(21 * 60, true)).toEqual(['delayed_sip', 'overnight']);
+    expect(feedsAt(10 * 60, false)).toEqual(['delayed_sip', 'overnight']);
+  });
+
+  it('prices a stock at its newest trade across feeds, then at the day’s close', () => {
+    const iex = { latestTrade: { p: 134.72, t: '2026-10-30T20:00:00Z' } };
+    const late = { latestTrade: { p: 135.6, t: '2026-10-30T21:10:00Z' } };
+    expect(latestPrice([iex, late])).toBe(135.6);
+    expect(latestPrice([late, iex])).toBe(135.6);
+    expect(latestPrice([undefined, iex])).toBe(134.72);
+    expect(latestPrice([{ dailyBar: { c: 100 } }])).toBe(100);
+    expect(latestPrice([undefined])).toBeNull();
   });
 
   it('total return reinvests a dividend at the ex-date close: 100 → 98 with a 3 paid is +1%', () => {

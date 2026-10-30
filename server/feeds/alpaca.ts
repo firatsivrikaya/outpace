@@ -152,3 +152,65 @@ export const alpaca: Feed = {
     return store.points(closesOf('SPY')).at(-1)?.day ?? null;
   },
 };
+
+export const liveOf = (symbol: string) => `ALPACA:${symbol}:live`;
+
+const REGULAR = [9.5 * 60, 16 * 60];
+// Tickr's window: pre-market opens at 4 am and the last after-hours prints land 15 minutes past 8 pm.
+const EXTENDED = [4 * 60, 20 * 60 + 15];
+
+type Snapshot = { latestTrade?: { p: number; t: string }; dailyBar?: { c: number } };
+
+function newYorkClock(now: number) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now));
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return { date: `${part('year')}-${part('month')}-${part('day')}`, minute: Number(part('hour')) * 60 + Number(part('minute')) };
+}
+
+// Which snapshot feeds to read, the same way tickr does on the free plan. While the market is open IEX is real time,
+// but outside regular hours few stocks trade there, so the full market 15 minutes late fills in. With the market
+// shut IEX's last trade can differ from the close everyone shows, so the full market leads, and overnight trades on
+// Blue Ocean come after it.
+export function feedsAt(minute: number, tradingDay: boolean): string[] {
+  if (tradingDay && minute >= EXTENDED[0] && minute < EXTENDED[1]) {
+    return minute >= REGULAR[0] && minute < REGULAR[1] ? ['iex'] : ['iex', 'delayed_sip'];
+  }
+  return ['delayed_sip', 'overnight'];
+}
+
+// The first feed's trade unless a later feed has a newer one, falling back to the day's close.
+export function latestPrice(snapshots: (Snapshot | undefined)[]) {
+  const trades = snapshots.flatMap((s) => (s?.latestTrade ? [s.latestTrade] : []));
+  const newest = trades.reduce<{ p: number; t: string } | null>((best, t) => (best === null || Date.parse(t.t) > Date.parse(best.t) ? t : best), null);
+  return newest?.p ?? snapshots[0]?.dailyBar?.c ?? null;
+}
+
+// The latest trade for each stock, which is the price a broker shows. Daily closes stay in their own series.
+export const quotes: Feed = {
+  id: 'quotes',
+  names: { en: 'US stock quotes', tr: 'ABD hisse fiyatları' },
+  ttl: 60_000,
+  lag: 4,
+  async pull({ store, fetch, need }) {
+    if (need.stocks.length === 0) {
+      return null;
+    }
+    const headers = keys();
+    const now = Date.now();
+    const { date, minute } = newYorkClock(now);
+    const calendar = (await (await fetchOk(fetch, `https://paper-api.alpaca.markets/v2/calendar?start=${date}&end=${date}`, { headers })).json()) as unknown[];
+    const symbols = need.stocks.join(',');
+    const read = async (feed: string) => {
+      const res = await fetchOk(fetch, `${DATA}/v2/stocks/snapshots?symbols=${symbols}&feed=${feed}`, { headers });
+      return (await res.json()) as Record<string, Snapshot>;
+    };
+    const feeds = await Promise.all(feedsAt(minute, calendar.length > 0).map(read));
+    for (const symbol of need.stocks) {
+      const bid = latestPrice(feeds.map((f) => f[symbol]));
+      if (bid !== null && bid > 0) {
+        store.putPoints(liveOf(symbol), [{ day: need.today, bid }]);
+      }
+    }
+    return need.today;
+  },
+};

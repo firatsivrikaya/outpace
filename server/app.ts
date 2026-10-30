@@ -2,7 +2,7 @@ import type { Ledger, MarketDb } from './db.ts';
 import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, parseTxn, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
-import { alpaca, catalog, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
+import { alpaca, catalog, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
@@ -23,7 +23,20 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
   DEPOSIT: { source: null, build: () => FLAT },
   BIST: { source: bist.id, build: (store, _fx, id) => series('step', store.points(id)) },
   CRYPTO: { source: crypto.id, build: (store, _fx, id) => series('step', store.points(id)) },
-  ...Object.fromEntries(US_MARKETS.map((m) => [m, { source: alpaca.id, build: (store: MarketDb, _fx: FxSeries, id: string) => series('step', store.points(id)) }])),
+  ...Object.fromEntries(
+    US_MARKETS.map((m) => [
+      m,
+      {
+        source: alpaca.id,
+        // Closes up to yesterday, then the latest trade.
+        build: (store: MarketDb, _fx: FxSeries, id: string) => {
+          const live = store.points(id.replace(/:close$/, ':live')).at(-1);
+          const closes = store.points(id);
+          return series('step', live ? [...closes.filter((p) => p.day < live.day), live] : closes);
+        },
+      },
+    ]),
+  ),
   TEFAS: { source: tefas.id, build: (store, _fx, id) => series('step', store.points(id)) },
   GOLD: {
     source: binance.id,
@@ -52,7 +65,7 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
 // One scheduler pass: each feed fetches if its ttl ran out or the ledgers need points it lacks.
 export async function tick(market: MarketDb, ledgers: Ledger[], fetchFn: typeof fetch = fetch, now = Date.now()) {
   const need = needOf(ledgers.map((l) => l.transactions()), todayIn(now));
-  await Promise.all([...FEEDS, catalog].map((f) => refresh(f, { store: market, fetch: fetchFn, need }, now)));
+  await Promise.all([...FEEDS, catalog, quotes].map((f) => refresh(f, { store: market, fetch: fetchFn, need }, now)));
 }
 
 const CLASS_OF: Record<string, ClassId> = {
