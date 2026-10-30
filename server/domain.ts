@@ -20,7 +20,7 @@ export interface Asset {
   market: string;
   symbol: string;
   quote: Ccy;
-  unit: 'share' | 'g' | 'piece' | 'cash';
+  unit: 'share' | 'g' | 'piece' | 'coin' | 'cash';
   names: { en: string; tr: string };
   priceSeries: string;
 }
@@ -53,6 +53,18 @@ export const BUILT_IN_ASSETS: Asset[] = [
       ['BILEZIK22', 'g', 'Gold bracelet · 22 karat', 'Bilezik · 22 ayar'],
     ] as const
   ).map(([symbol, unit, en, tr]): Asset => ({ id: `GOLD:${symbol}` as AssetId, market: 'GOLD', symbol, quote: 'TRY', unit, names: { en, tr }, priceSeries: `GOLD:${symbol}` })),
+  ...(
+    [
+      ['BTC', 'Bitcoin'],
+      ['ETH', 'Ethereum'],
+      ['BNB', 'BNB'],
+      ['SOL', 'Solana'],
+      ['XRP', 'XRP'],
+      ['ADA', 'Cardano'],
+      ['AVAX', 'Avalanche'],
+      ['DOGE', 'Dogecoin'],
+    ] as const
+  ).map(([symbol, name]): Asset => ({ id: `CRYPTO:${symbol}` as AssetId, market: 'CRYPTO', symbol, quote: 'USD', unit: 'coin', names: { en: name, tr: name }, priceSeries: `CRYPTO:${symbol}` })),
 ];
 
 // Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.

@@ -131,7 +131,7 @@ function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onO
   const value = h.value[ccy];
   const age = minutesSince(src?.fetchedAt ?? null, now);
   const ageLabel = !src ? '' : src.state === 'live' || !src.asOf ? (age === null ? '' : s.ago(age)) : s.priceOf(f.shortDate(src.asOf));
-  const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : f.num(h.qty, h.qty % 1 ? 2 : 0));
+  const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
   return (
     <>
@@ -208,7 +208,7 @@ function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onO
                       <tr key={t.id} className="border-b last:border-0">
                         <td className="py-1.5">{f.date(t.day)}</td>
                         <td className={cn('py-1.5', t.kind === 'sell' && 'text-muted-foreground')}>{s.detail.kinds[t.kind]}</td>
-                        <td className="py-1.5 text-right">{f.num(t.qty, t.qty % 1 ? 2 : 0)}</td>
+                        <td className="py-1.5 text-right">{f.qty(t.qty)}</td>
                         <td className="hidden py-1.5 text-right sm:table-cell">{f.price(t.price, t.ccy)}</td>
                         <td className="py-1.5 text-right">{f.money(t.amount[ccy], ccy)}</td>
                       </tr>

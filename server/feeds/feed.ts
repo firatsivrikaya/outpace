@@ -10,6 +10,7 @@ export interface Need {
   funds: string[];
   stocks: string[];
   bist: string[];
+  crypto: string[];
 }
 
 export interface Pull {

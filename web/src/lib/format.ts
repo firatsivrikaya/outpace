@@ -31,6 +31,8 @@ export function formatter(lang: Lang) {
             signDisplay: signed ? 'exceptZero' : 'never',
           }).format(r),
         );
+  // A held quantity: as many digits as it has, up to what a small crypto holding needs.
+  const qty = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(v);
   const gain = (v: number, ccy: Ccy) => (v > 0 ? '+' : '') + money(v, ccy);
   const date = (iso: string) =>
     new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso));
@@ -40,7 +42,7 @@ export function formatter(lang: Lang) {
     new Intl.NumberFormat(locale, { style: 'currency', currency: ccy, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')
       ?.value ?? ccy;
 
-  return { num, money, price, pct, gain, date, shortDate, symbol };
+  return { num, money, price, pct, qty, gain, date, shortDate, symbol };
 }
 
 export type Format = ReturnType<typeof formatter>;

@@ -132,7 +132,7 @@ function describe(e: EntryView, f: Format, s: Strings) {
   switch (e.kind) {
     case 'buy':
     case 'sell':
-      return `${symbolOf(e.asset)} · ${f.num(e.qty ?? 0, (e.qty ?? 0) % 1 ? 2 : 0)} × ${f.price(e.price ?? 0, e.ccy)}`;
+      return `${symbolOf(e.asset)} · ${f.qty(e.qty ?? 0)} × ${f.price(e.price ?? 0, e.ccy)}`;
     case 'convert':
       return `${f.money(e.sold ?? 0, e.from ?? e.ccy, 2)} → ${e.ccy}`;
     case 'dividend':

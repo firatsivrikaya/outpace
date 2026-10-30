@@ -28,7 +28,7 @@ const tr = {
   assets: {
     title: 'Varlıklar',
     search: 'Varlık ara',
-    note: 'ABD hisseleri, altın, nakit ve eklediğiniz TEFAS fonları ile BIST hisseleri. Kripto ve mevduat henüz yok.',
+    note: 'ABD hisseleri, altın, kripto, nakit ve eklediğiniz TEFAS fonları ile BIST hisseleri. Mevduat İşlemler sayfasından eklenir.',
     placeholder: 'Sembol ya da ad',
     none: 'Sonuç yok.',
     ticker: 'Sembol',
@@ -135,7 +135,7 @@ const en: typeof tr = {
   assets: {
     title: 'Assets',
     search: 'Search assets',
-    note: 'US stocks, gold, cash, and the TEFAS funds and BIST stocks you add. Crypto and deposits are not here yet.',
+    note: 'US stocks, gold, crypto, cash, and the TEFAS funds and BIST stocks you add. Term deposits are added on the Transactions page.',
     placeholder: 'Ticker or name',
     none: 'Nothing found.',
     ticker: 'Ticker',

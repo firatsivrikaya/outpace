@@ -129,7 +129,7 @@ describe('benchmarks', () => {
 });
 
 describe('refresh', () => {
-  const need: Need = { today: d('2026-10-29'), days: [d('2026-10-29')], funds: ['TTE'], stocks: [], bist: [] };
+  const need: Need = { today: d('2026-10-29'), days: [d('2026-10-29')], funds: ['TTE'], stocks: [], bist: [], crypto: [] };
   const ok = (async () => new Response(fixture('tefas-tte.json'))) as unknown as typeof fetch;
   const down = (async () => new Response('', { status: 503 })) as unknown as typeof fetch;
 
@@ -175,7 +175,7 @@ describe('refresh', () => {
       }
       return new Response('', { status: 404 });
     }) as unknown as typeof fetch;
-    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [], stocks: [], bist: [] };
+    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [], stocks: [], bist: [], crypto: [] };
     await refresh(tcmb, { store, fetch: fetchFn, need: weekend }, 0);
     expect(asked.map((u) => u.split('/').at(-1))).toEqual(['today.xml', '26102025.xml', '25102025.xml', '24102025.xml']);
     expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2025-10-24', '2026-10-27']);
@@ -197,6 +197,7 @@ describe('the scheduler', () => {
     expect(need.funds).toEqual(['TTE']);
     expect(needOf([[{ ...buy, asset: 'NYSEARCA:SPY' as AssetId }]], d('2026-10-29')).stocks).toEqual(['SPY']);
     expect(needOf([[{ ...buy, asset: 'BIST:THYAO' as AssetId }]], d('2026-10-29')).bist).toEqual(['THYAO']);
+    expect(needOf([[{ ...buy, asset: 'CRYPTO:BTC' as AssetId }]], d('2026-10-29')).crypto).toEqual(['BTC']);
     expect(need.days).toEqual(expect.arrayContaining(['2025-02-10', '2025-02-09', '2025-12-31', '2026-09-29', '2026-10-28', '2026-10-29']));
   });
 

@@ -56,7 +56,7 @@ const toAsset = (r: Row): Asset => ({
   market: String(r.market),
   symbol: String(r.symbol),
   quote: parseCcy(String(r.quote)),
-  unit: oneOf(r.unit, ['share', 'g', 'piece', 'cash']),
+  unit: oneOf(r.unit, ['share', 'g', 'piece', 'coin', 'cash']),
   names: { en: String(r.name_en), tr: String(r.name_tr) },
   priceSeries: String(r.price_series),
 });
