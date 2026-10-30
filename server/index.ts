@@ -130,4 +130,10 @@ createServer(async (req, res) => {
     send(res, message.startsWith('No price on or before') ? 503 : 400, { error: message });
   }
   // There is no login yet, so a real portfolio stays on this machine.
-}).listen(PORT, '127.0.0.1', () => console.log(`Outpace on http://localhost:${PORT}`));
+})
+  // Without this a second copy would lose the port but keep its scheduler running against the same databases.
+  .on('error', (e) => {
+    console.error(`Outpace could not start: ${e.message}`);
+    process.exit(1);
+  })
+  .listen(PORT, '127.0.0.1', () => console.log(`Outpace on http://localhost:${PORT}`));

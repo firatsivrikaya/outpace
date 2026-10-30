@@ -118,7 +118,6 @@ export const alpaca: Feed = {
     const start = startOf([...need.days, need.today]);
     const symbols = symbolsOf(need.stocks).join(',');
 
-    let newest = null as Day | null;
     let page: string | null | undefined;
     do {
       const token = page ? `&page_token=${page}` : '';
@@ -126,8 +125,6 @@ export const alpaca: Feed = {
       const body = (await (await fetchOk(fetch, url, { headers })).json()) as Bars;
       for (const [symbol, points] of Object.entries(parseBars(body))) {
         store.putPoints(closesOf(symbol), points);
-        const last = points.at(-1)?.day ?? null;
-        newest = last && (newest === null || last < newest) ? last : newest;
       }
       page = body.next_page_token;
     } while (page);
@@ -151,6 +148,7 @@ export const alpaca: Feed = {
       page = body.next_page_token;
     } while (page);
 
-    return newest;
+    // SPY trades every session, and a delisted stock's last bar says nothing about the source.
+    return store.points(closesOf('SPY')).at(-1)?.day ?? null;
   },
 };
