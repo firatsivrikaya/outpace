@@ -10,13 +10,14 @@ const grossOf = (t: TermDeposit) => (t.amount * t.rate * daysOf(t)) / 365;
 export function depositAsset(t: TermDeposit): Asset {
   const days = daysOf(t);
   const rate = Number((t.rate * 100).toFixed(2));
+  const date = (locale: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(t.matures));
   return {
     id: `DEPOSIT:${t.id.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 24)}` as AssetId,
     market: 'DEPOSIT',
     symbol: `${days}D`,
     quote: t.ccy,
     unit: 'cash',
-    names: { en: `${days}-day deposit · ${rate}% a year · matures ${t.matures}`, tr: `${days} gün vadeli · yıllık %${rate} · vade ${t.matures}` },
+    names: { en: `${days}-day deposit · ${rate}% a year · matures ${date('en-GB')}`, tr: `${days} gün vadeli · yıllık %${rate} · vade ${date('tr-TR')}` },
     priceSeries: 'DEPOSIT',
   };
 }

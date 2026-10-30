@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
+import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { converter } from './money.ts';
 import { buildReport, positions, type Benchmark, type Market } from './report.ts';
-import { series, type Point } from './series.ts';
+import { FLAT, series, type Point } from './series.ts';
 
 const d = (s: string) => s as Day;
 const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
@@ -116,9 +116,9 @@ describe('two buys and a partial sell', () => {
     expect(p.trades.map((t) => [t.kind, t.qty, t.amount.TRY])).toEqual([['buy', 1000, 1000], ['buy', 500, 600], ['sell', 600, 900]]);
   });
 
-  it('ytd starts before the first buy, so v0 is 0 and it equals all', () => {
+  it('ytd chains what was invested: fee, then ₺1 → ₺1.20, ₺1.20 → ₺1.50 with the sale, ₺1.50 → ₺2', () => {
     expect(report('ytd').t0).toBe('2024-12-31');
-    expect(report('ytd').returns.real.ret).toBeCloseTo(1800 / 1059.9 - 1, 12);
+    expect(report('ytd').returns.home.ret).toBeCloseTo((1000 / 1005) * ((1800 - 600) / 1000) * ((1350 + 897) / 1800) * (1800 / 1350) - 1, 9);
   });
 
   it('m: v0 = 900 × ₺1.80 on 1 Sep, no flows; TRY 1800/1620 - 1, real against CPI 132/(120 × 1.1^(2/3))', () => {
@@ -233,6 +233,26 @@ describe('lots', () => {
   it('gets a day right when its sell sorts before its buy', () => {
     const p = of([buy('2025-01-02', 10, 100), sell('2025-02-03', 10, 200), buy('2025-02-03', 5, 190)]);
     expect(p.avgCost.amount).toBeCloseTo(190, 9);
+  });
+});
+
+describe('a large deposit on the last day', () => {
+  // ₺1,000 of a fund falls 10% today, the day ₺1,000,000 of cash is entered.
+  const fund = asset('TEFAS:TTE', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2025-01-01', 1], ['2025-06-01', 0.9]]))], [CASH_ASSETS[0].id, FLAT]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 100]])),
+  };
+  const txns: Txn[] = [txn('TEFAS:TTE', '2025-01-01', 'buy', 1000, 1), { id: 'dep', day: d('2025-06-01'), broker: 'manual', kind: 'deposit', ccy: 'TRY', amount: 1_000_000 }];
+  const r = buildReport([CASH_ASSETS[0], fund], txns, market, [], 'd', d('2025-06-01'), TR);
+
+  it('leaves today’s percentage to what was invested: -10%, not -0.01%', () => {
+    expect(r.returns.home.ret).toBeCloseTo(-0.1, 12);
+  });
+
+  it('keeps the gain in money: -₺100', () => {
+    expect(r.returns.home.gain).toBeCloseTo(-100, 9);
   });
 });
 

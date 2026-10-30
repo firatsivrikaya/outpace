@@ -24,7 +24,7 @@ The user's profile derives the list, so a user outside Turkey changes settings, 
 
 Each yardstick is measured once, in its own currency. The TRY/USD display switch changes money amounts and never a percentage. An earlier claim that a benchmark verdict is the same measured in lira or dollars only holds when bid equals ask: at bank sides the two differ by up to the spread. Fixing the currency per yardstick removes the ambiguity.
 
-The portfolio's headline is the shadow ratio, a public-market-equivalent measure: did my money, moved when I moved it, beat X? A single holding since purchase shows what brokers and tickr show: the open lots against what they cost, oldest lots sold first, fees apart. Over a shorter window it shows a time-weighted return, chained between the days money moved. The shadow ratio cannot do this job: it divides by the money still in, so a position traded in and out divides by almost nothing, and real QQQM trades showed +619.7%.
+The portfolio's headline is the shadow ratio, a public-market-equivalent measure: did my money, moved when I moved it, beat X? Over a shorter window its percentage is time-weighted, with new money joining at the end of its day, so a large deposit doesn't water down what was already invested. The gain in money is the same either way. A single holding since purchase shows what brokers and tickr show: the open lots against what they cost, oldest lots sold first, fees apart. Over a shorter window it shows a time-weighted return, chained between the days money moved. The shadow ratio cannot do this job: it divides by the money still in, so a position traded in and out divides by almost nothing, and real QQQM trades showed +619.7%.
 
 ## Flows are whatever crosses the scope's boundary
 

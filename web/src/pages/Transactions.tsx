@@ -76,15 +76,15 @@ export function Transactions({ lang, s, f, today, onChange }: Props) {
           {error && <p className="px-6 text-sm text-loss">{error}</p>}
           {entries?.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.empty}</p>}
           {entries && entries.length > 0 && (
-            <Table>
+            <Table className="tabular-nums">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-6">{s.detail.tradeCols.day}</TableHead>
-                  <TableHead>{s.detail.tradeCols.kind}</TableHead>
-                  <TableHead>{s.tx.what}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{s.detail.tradeCols.kind}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{s.tx.what}</TableHead>
                   <TableHead className="text-right">{s.detail.tradeCols.amount}</TableHead>
                   <TableHead className="hidden sm:table-cell">{s.tx.broker}</TableHead>
-                  <TableHead className="pr-6">
+                  <TableHead className="pr-4 sm:pr-6">
                     <span className="sr-only">{s.tx.remove}</span>
                   </TableHead>
                 </TableRow>
@@ -92,12 +92,18 @@ export function Transactions({ lang, s, f, today, onChange }: Props) {
               <TableBody>
                 {entries.map((e) => (
                   <TableRow key={e.id}>
-                    <TableCell className="pl-6 whitespace-nowrap">{f.date(e.day)}</TableCell>
-                    <TableCell>{s.tx.kinds[e.kind]}</TableCell>
-                    <TableCell className="whitespace-normal text-muted-foreground">{describe(e, f, s)}</TableCell>
+                    <TableCell className="pl-6 whitespace-normal sm:whitespace-nowrap">
+                      {f.date(e.day)}
+                      <div className="text-xs text-muted-foreground sm:hidden">
+                        {s.tx.kinds[e.kind]}
+                        {describe(e, f, s) && ` · ${describe(e, f, s)}`}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{s.tx.kinds[e.kind]}</TableCell>
+                    <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">{describe(e, f, s)}</TableCell>
                     <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
-                    <TableCell className="pr-6 text-right">
+                    <TableCell className="pr-4 text-right sm:pr-6">
                       <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => void remove(e)}>
                         <Trash2 className="size-4 text-muted-foreground" />
                       </Button>
@@ -152,14 +158,17 @@ function BalanceForm({ s, today, onSet }: { s: Strings; today: string; onSet: ()
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const [error, setError] = useState('');
+  const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError('');
+    setDone('');
     try {
-      await api.setBalance({ ccy, day, amount: Number(amount.replace(',', '.')) });
+      const { entry } = await api.setBalance({ ccy, day, amount: Number(amount.replace(',', '.')) });
+      setDone(entry ? s.tx.balance.done : s.tx.balance.same);
       setAmount('');
       onSet();
     } catch (err) {
@@ -195,6 +204,11 @@ function BalanceForm({ s, today, onSet }: { s: Strings; today: string; onSet: ()
             </Button>
           </div>
           {error && <p className="col-span-2 text-sm text-loss md:col-span-4">{error}</p>}
+          {done && (
+            <p role="status" className="col-span-2 text-sm text-muted-foreground md:col-span-4">
+              {done}
+            </p>
+          )}
         </form>
       </CardContent>
     </Card>

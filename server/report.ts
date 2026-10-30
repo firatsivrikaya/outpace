@@ -90,9 +90,9 @@ export function buildReport(
     return { v1, worth, measured: { ret: worth > 0 ? v1 / worth - 1 : null, gain: v1 - worth } as Measured };
   };
 
-  // What a holding did while it was held, chained from one day money moved to the next. Dividing by the money still
+  // What was invested did this, chained from one day money moved to the next. Dividing by the money still
   // in fails for a position traded in and out: taking profits leaves almost nothing to divide by. Money in counts
-  // from the start of its day and money out at the end, so selling everything doesn't divide by nothing either.
+  // at the end of its day, like money out, so selling everything doesn't divide by nothing either.
   const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
     const moved = postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account));
     const days = new Set(moved.map((p) => p.day));
@@ -107,10 +107,13 @@ export function buildReport(
       const cameIn = Math.max(net, 0);
       const wentOut = Math.max(-net, 0);
       const start = valueOf(scope, before, ccy);
-      if (start + cameIn > 0) {
-        // Money arriving today has no earlier day for the yardstick to grow over.
-        const yardstick = start > 0 ? at(s, day).bid / at(s, before).bid : 1;
-        grown = (grown ?? 1) * ((valueOf(scope, day, ccy) + wentOut) / (start + cameIn) / yardstick);
+      const end = valueOf(scope, day, ccy) + wentOut;
+      if (start > 0) {
+        // New money joins at the end of the day, so a large deposit doesn't water down what was already invested.
+        grown = (grown ?? 1) * ((end - cameIn) / start / (at(s, day).bid / at(s, before).bid));
+      } else if (cameIn > 0) {
+        // The first money has no earlier day to compare with, so it starts from what it bought.
+        grown = (grown ?? 1) * (end / cameIn);
       }
     }
     return grown === null ? null : grown - 1;
@@ -144,7 +147,10 @@ export function buildReport(
   const returnsOf = (scope: Scope) => {
     const measure = (ccy: Ccy, s: Series) => {
       const { measured } = against(scope, ccy, s);
-      return scope.kind === 'asset' ? { ...measured, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) } : measured;
+      if (scope.kind === 'asset') {
+        return { ...measured, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) };
+      }
+      return period === 'all' ? measured : { ...measured, ret: timeWeighted(scope, ccy, s) };
     };
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated } };
   };

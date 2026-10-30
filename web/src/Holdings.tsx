@@ -31,17 +31,18 @@ interface Props {
 }
 
 // On a phone only the chosen return column shows; the others hide below the md breakpoint.
-const retClass = (k: Show, show: Show) => cn('text-right', k !== show && 'hidden md:table-cell');
+const retClass = (k: Show, show: Show, reordering = false) =>
+  cn('text-right', (k !== show || reordering) && 'hidden md:table-cell', k === show && 'pr-6 md:pr-2', k === 'real' && 'md:pr-6');
 
 export const minutesSince = (iso: string | null, now: number) => (iso === null ? null : (now - Date.parse(iso)) / 60_000);
 
 function MoveButtons({ up, down, label, s }: { up?: () => void; down?: () => void; label: string; s: Strings }) {
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <Button variant="ghost" size="icon" className="size-7" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>
+      <Button variant="ghost" size="icon" className="size-8 md:size-7" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>
         <ArrowUp className="size-4" />
       </Button>
-      <Button variant="ghost" size="icon" className="size-7" disabled={!down} onClick={down} aria-label={s.reorder.down(label)}>
+      <Button variant="ghost" size="icon" className="size-8 md:size-7" disabled={!down} onClick={down} aria-label={s.reorder.down(label)}>
         <ArrowDown className="size-4" />
       </Button>
     </span>
@@ -88,15 +89,15 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
         </CardAction>
       </CardHeader>
       <CardContent className="px-0">
-        <Table>
+        <Table className="tabular-nums">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-6">{s.cols.asset}</TableHead>
               <TableHead className="hidden text-right lg:table-cell">{s.cols.qty}</TableHead>
               <TableHead className="hidden text-right md:table-cell">{s.cols.price}</TableHead>
-              <TableHead className="text-right">{s.cols.value}</TableHead>
+              <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
               {RETURNS.map((k) => (
-                <TableHead key={k} className={cn(retClass(k, show), k === 'real' && 'pr-6')}>
+                <TableHead key={k} className={retClass(k, show, reordering)}>
                   {k === 'home' ? s.ccyCol(view.home) : s.cols[k]}
                 </TableHead>
               ))}
@@ -195,7 +196,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
         tabIndex={0}
         aria-expanded={isOpen}
         data-state={isOpen ? 'selected' : undefined}
-        className="cursor-pointer"
+        className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         onClick={() => onOpen(h.id)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -221,9 +222,9 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
         </TableCell>
         <TableCell className="hidden text-right lg:table-cell">{qty}</TableCell>
         <TableCell className="hidden text-right text-muted-foreground md:table-cell">{bid}</TableCell>
-        <TableCell className="text-right font-medium">{f.money(value, ccy)}</TableCell>
+        <TableCell className={cn('text-right font-medium', reorder && 'pr-6 md:pr-2')}>{f.money(value, ccy)}</TableCell>
         {RETURNS.map((k) => (
-          <TableCell key={k} className={cn(retClass(k, show), k === 'real' && 'pr-6')}>
+          <TableCell key={k} className={retClass(k, show, !!reorder)}>
             {cash && h.quote === home && k === 'home' ? '—' : <Signed value={r[k].ret ?? 0} text={f.pct(r[k].ret)} />}
           </TableCell>
         ))}

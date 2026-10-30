@@ -303,14 +303,14 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         </Alert>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
-            <Card className="self-start lg:col-start-3 lg:row-start-1">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
+            <Card className="min-w-0 self-start lg:col-start-3 lg:row-start-1">
               <CardHeader>
                 <CardTitle>{s.bench}</CardTitle>
                 <CardDescription>{s.benchNote}</CardDescription>
               </CardHeader>
-              <CardContent>
-                <Table>
+              <CardContent className="px-4 sm:px-6">
+                <Table className="tabular-nums">
                   <TableHeader>
                     <TableRow>
                       <TableHead>{s.benchCols.name}</TableHead>
@@ -343,7 +343,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
           <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
             <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} />
           </div>
-            <Card className="self-start lg:col-start-3 lg:row-start-2">
+            <Card className="min-w-0 self-start lg:col-start-3 lg:row-start-2">
               <CardHeader>
                 <CardTitle>{s.sources}</CardTitle>
               </CardHeader>
