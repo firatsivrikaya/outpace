@@ -107,11 +107,11 @@ describe('two buys and a partial sell', () => {
     expect(report('all').returns.real.ret).toBeCloseTo(1800 / 1059.9 - 1, 12);
   });
 
-  it('cost basis: buys cost 1,005 + 600 = 1,605 for 1,500; selling 600 keeps 900/1,500 of it, ₺963, ₺1.07 each', () => {
+  it('cost basis: the sale takes 600 of the oldest lot, leaving 400 at ₺1 and 500 at ₺1.20: ₺1,000, ₺1.11 each', () => {
     const p = positions([fund], txns, converter(market.fx, 'TRY'), ['TRY', 'USD']).get(fund.id)!;
-    expect(p.costBasis.TRY).toBeCloseTo(963, 9);
-    expect(p.costBasis.USD).toBeCloseTo(963 / 40, 9);
-    expect(p.avgCost).toEqual({ amount: expect.closeTo(1.07, 12), ccy: 'TRY' });
+    expect(p.costBasis.TRY).toBeCloseTo(1000, 9);
+    expect(p.costBasis.USD).toBeCloseTo(1000 / 40, 9);
+    expect(p.avgCost).toEqual({ amount: expect.closeTo(1000 / 900, 12), ccy: 'TRY' });
     expect(p.firstBought).toBe('2025-01-01');
     expect(p.trades.map((t) => [t.kind, t.qty, t.amount.TRY])).toEqual([['buy', 1000, 1000], ['buy', 500, 600], ['sell', 600, 900]]);
   });
@@ -206,10 +206,33 @@ describe('a 10-for-1 split during a holding', () => {
     expect(r.holdings[0].qty).toBe(10);
   });
 
-  it('cost basis: selling 50 of the 100 keeps half of $10,000, $100 a share', () => {
+  it('counts a sale after the split in split shares: 50 of the 100 leaves $5,000, $100 a share', () => {
     const p = positions([stock], [buy, sell], converter(market.fx, 'TRY'), ['TRY', 'USD'], market.splits).get(stock.id)!;
     expect(p.costBasis.USD).toBeCloseTo(5000, 9);
     expect(p.avgCost.amount).toBeCloseTo(100, 9);
+  });
+});
+
+describe('lots', () => {
+  const stock: Asset = { ...asset('NASDAQ:ABC', 'share'), quote: 'USD' };
+  const fx = { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur };
+  const buy = (day: string, qty: number, price: number, fee = 0): Txn => ({ ...txn('NASDAQ:ABC', day, 'buy', qty, price, fee), ccy: 'USD' });
+  const sell = (day: string, qty: number, price: number): Txn => ({ ...txn('NASDAQ:ABC', day, 'sell', qty, price), ccy: 'USD' });
+  const of = (txns: Txn[]) => positions([stock], txns, converter(fx, 'TRY'), ['TRY', 'USD']).get(stock.id)!;
+
+  it('leaves the fee out of the average, as tickr and brokers do: 6 at $296.46 plus $1.50 is still $296.46', () => {
+    expect(of([buy('2026-10-15', 6, 296.46, 1.5)]).avgCost.amount).toBeCloseTo(296.46, 9);
+  });
+
+  it('forgets a position once it is sold out', () => {
+    const p = of([buy('2025-01-02', 10, 100), sell('2025-02-03', 10, 200), buy('2025-03-03', 2, 150)]);
+    expect(p.avgCost.amount).toBeCloseTo(150, 9);
+    expect(p.firstBought).toBe('2025-03-03');
+  });
+
+  it('gets a day right when its sell sorts before its buy', () => {
+    const p = of([buy('2025-01-02', 10, 100), sell('2025-02-03', 10, 200), buy('2025-02-03', 5, 190)]);
+    expect(p.avgCost.amount).toBeCloseTo(190, 9);
   });
 });
 
@@ -228,9 +251,14 @@ describe('a position traded in and out', () => {
   ];
   const held = buildReport([stock], txns, market, [], 'all', d('2025-06-02'), TR).holdings[0].returns;
 
-  it('is +100%: what it did while held, however little money is left in', () => {
-    expect(held.usd.ret).toBeCloseTo(1, 12);
-    expect(held.home.ret).toBeCloseTo(1, 12);
+  it('since purchase is the open lot against its cost: $100 / $100, so 0%, as a broker shows it', () => {
+    expect(held.usd.ret).toBeCloseTo(0, 12);
+    expect(held.home.ret).toBeCloseTo(0, 12);
+  });
+
+  it('over a window it is what the holding did: +100% through the sale', () => {
+    const y = buildReport([stock], txns, market, [], 'y', d('2025-06-02'), TR).holdings[0].returns;
+    expect(y.usd.ret).toBeCloseTo(1, 12);
   });
 
   it('keeps the gain in money: $100 held + $2,000 out - $1,100 in = $1,000', () => {
@@ -238,8 +266,8 @@ describe('a position traded in and out', () => {
   });
 
   it('charges inflation only for the days it was held', () => {
-    // Held for 32 days and then 91 days of the 365 between index points: 2 / 1.1^(123/365) - 1, near enough.
-    expect(held.real.ret).toBeGreaterThan(0.93);
-    expect(held.real.ret).toBeLessThan(0.97);
+    const y = buildReport([stock], txns, market, [], 'y', d('2025-06-02'), TR).holdings[0].returns;
+    expect(y.real.ret).toBeGreaterThan(0.93);
+    expect(y.real.ret).toBeLessThan(0.97);
   });
 });

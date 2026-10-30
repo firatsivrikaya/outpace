@@ -114,10 +114,20 @@ export function buildReport(
     return grown === null ? null : grown - 1;
   };
 
+  const held = period === 'all' ? positions(assets, txns, convert, [...new Set([home, 'USD', ...display])], market.splits) : new Map<AssetId, Position>();
+
+  // Since purchase, a holding is what brokers show: the open lots against what they cost. In other periods, and for
+  // cash, which has no lots, it is what the holding did over the window.
+  const sinceBought = (id: AssetId, ccy: Ccy, s: Series) => {
+    const lots = held.get(id)?.lots ?? [];
+    const cost = lots.reduce((sum, lot) => sum + lot.qty * lot.shown[ccy] * (at(s, t1).bid / at(s, lot.day).bid), 0);
+    return cost > 0 ? valueOf({ kind: 'asset', id }, t1, ccy) / cost - 1 : null;
+  };
+
   const returnsOf = (scope: Scope) => {
     const measure = (ccy: Ccy, s: Series) => {
       const { measured } = against(scope, ccy, s);
-      return scope.kind === 'asset' ? { ...measured, ret: timeWeighted(scope, ccy, s) } : measured;
+      return scope.kind === 'asset' ? { ...measured, ret: sinceBought(scope.id, ccy, s) ?? timeWeighted(scope, ccy, s) } : measured;
     };
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated } };
   };
@@ -168,43 +178,64 @@ export function buildReport(
 
 const FOREVER = '9999-12-31' as Day;
 
+// Shares still held from one buy. Costs are per share, without fees, as brokers show them.
+interface Lot {
+  qty: number;
+  day: Day;
+  cost: number;
+  shown: Money;
+}
+
 export interface Position {
   trades: TradeView[];
+  lots: Lot[];
   costBasis: Money;
   avgCost: { amount: number; ccy: Ccy };
   firstBought: Day;
 }
 
-// Each asset's buys and sells, and what the quantity still held cost: a buy adds its price and fee at that day's
-// rates, a sell removes its share of the cost so far. `txns` are in day order.
+// Below this, what a sale leaves is float dust from fractional shares.
+const LOT_DUST = 1e-9;
+const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy') - Number(a.kind === 'buy') : 0);
+
+// Each asset's buys and sells, and the lots still open: first in, first out, as US brokers count them. Entries only
+// have a day, and lots leave oldest first, so a day's buys going before its sells gives the same lots.
 export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map()) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
-  const open = new Map<AssetId, { trades: TradeView[]; qty: number; cost: number; shown: Money; first: Day }>();
-  for (const t of txns) {
+  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[] }>();
+  const grow = (id: AssetId, lots: Lot[], to: Day) => {
+    for (const lot of lots) {
+      const k = grownBy(splits.get(id), lot.day, to);
+      lot.qty *= k;
+      lot.cost /= k;
+      lot.shown = inEach(display, (c) => lot.shown[c] / k);
+    }
+  };
+  for (const t of [...txns].sort(buysFirst)) {
     if (t.kind === 'depositOpen') {
-      open.set(depositAsset(t).id, { trades: [], qty: 1, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)), first: t.day });
+      open.set(depositAsset(t).id, { trades: [], lots: [{ qty: 1, day: t.day, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)) }] });
       continue;
     }
     if (t.kind !== 'buy' && t.kind !== 'sell') {
       continue;
     }
     const quote = quoteOf.get(t.asset) ?? t.ccy;
-    const p = open.get(t.asset) ?? { trades: [], qty: 0, cost: 0, shown: inEach(display, () => 0), first: t.day };
-    p.qty *= grownBy(splits.get(t.asset), p.trades.at(-1)?.day as Day ?? t.day, t.day);
+    const p = open.get(t.asset) ?? { trades: [], lots: [] };
     const worth = t.qty * t.price;
     if (t.kind === 'buy') {
-      p.cost += convert(worth + t.fee, t.ccy, quote, t.day);
-      for (const c of display) {
-        p.shown[c] += convert(worth + t.fee, t.ccy, c, t.day);
-      }
-      p.qty += t.qty;
+      p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, quote, t.day), shown: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)) });
     } else {
-      const kept = p.qty > t.qty ? 1 - t.qty / p.qty : 0;
-      p.cost *= kept;
-      for (const c of display) {
-        p.shown[c] *= kept;
+      let left = t.qty;
+      while (left > LOT_DUST && p.lots.length > 0) {
+        const lot = p.lots[0];
+        const k = grownBy(splits.get(t.asset), lot.day, t.day);
+        const take = Math.min(left, lot.qty * k);
+        lot.qty -= take / k;
+        left -= take;
+        if (lot.qty <= LOT_DUST) {
+          p.lots.shift();
+        }
       }
-      p.qty -= t.qty;
     }
     p.trades.push({
       id: t.id,
@@ -219,12 +250,16 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   }
   return new Map(
     [...open].map(([id, p]): [AssetId, Position] => {
-      const qty = p.qty * grownBy(splits.get(id), (p.trades.at(-1)?.day as Day | undefined) ?? p.first, FOREVER);
+      const firstBought = p.lots[0]?.day ?? (p.trades[0]?.day as Day);
+      const bought = p.lots.map((lot) => ({ ...lot }));
+      grow(id, bought, FOREVER);
+      const qty = bought.reduce((sum, lot) => sum + lot.qty, 0);
       const position: Position = {
         trades: p.trades,
-        costBasis: p.shown,
-        avgCost: { amount: qty > 0 ? p.cost / qty : 0, ccy: quoteOf.get(id) ?? p.trades[0]?.ccy ?? '' },
-        firstBought: p.first,
+        lots: bought,
+        costBasis: inEach(display, (c) => bought.reduce((sum, lot) => sum + lot.qty * lot.shown[c], 0)),
+        avgCost: { amount: qty > 0 ? bought.reduce((sum, lot) => sum + lot.qty * lot.cost, 0) / qty : 0, ccy: quoteOf.get(id) ?? p.trades[0]?.ccy ?? '' },
+        firstBought,
       };
       return [id, position];
     }),
