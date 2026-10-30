@@ -182,3 +182,33 @@ describe('a user whose home currency is the dollar', () => {
     expect(r.value).toEqual({ USD: 1200, EUR: expect.closeTo(1200 / 1.12, 9) });
   });
 });
+
+describe('a 10-for-1 split during a holding', () => {
+  // 10 shares at $1,000 on 2 January. On 3 March the raw price drops to $101, so 100 shares are worth $10,100.
+  const stock: Asset = { ...asset('NASDAQ:ABC', 'share'), quote: 'USD' };
+  const market: Market = {
+    prices: new Map([[stock.id, series('step', pts([['2025-01-02', 1000], ['2025-03-03', 101]]))]]),
+    splits: new Map([[stock.id, [{ day: d('2025-03-03'), bid: 10 }]]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 100]])),
+  };
+  const buy: Txn = { ...txn('NASDAQ:ABC', '2025-01-02', 'buy', 10, 1000), ccy: 'USD' };
+  const sell: Txn = { ...txn('NASDAQ:ABC', '2025-04-01', 'sell', 50, 101), ccy: 'USD' };
+
+  it('is a 1% gain, not a 90% loss', () => {
+    const r = buildReport([stock], [buy], market, [], 'all', d('2025-06-01'), TR);
+    expect(r.holdings[0].qty).toBeCloseTo(100, 12);
+    expect(r.returns.usd.ret).toBeCloseTo(0.01, 12);
+  });
+
+  it('counts a day before the split at the old share count', () => {
+    const r = buildReport([stock], [buy], market, [], 'm', d('2025-03-02'), TR);
+    expect(r.holdings[0].qty).toBe(10);
+  });
+
+  it('cost basis: selling 50 of the 100 keeps half of $10,000, $100 a share', () => {
+    const p = positions([stock], [buy, sell], converter(market.fx, 'TRY'), ['TRY', 'USD'], market.splits).get(stock.id)!;
+    expect(p.costBasis.USD).toBeCloseTo(5000, 9);
+    expect(p.avgCost.amount).toBeCloseTo(100, 9);
+  });
+});

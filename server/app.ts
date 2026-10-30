@@ -71,8 +71,10 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const assets = [...BUILT_IN_ASSETS, ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? [])))];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));
+  const splits = new Map(assets.map((a) => [a.id, US_MARKETS.includes(a.market) ? store.points(splitsOf(a.symbol)) : []]));
   const market = {
     prices: new Map(assets.map((a) => [a.id, pricing(a).build(store, fx, a.priceSeries)])),
+    splits,
     fx,
     cpi: cpiSeries,
   };
@@ -88,7 +90,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
-  const held = positions(assets, txns, convert, display);
+  const held = positions(assets, txns, convert, display, splits);
   const byId = new Map(assets.map((a) => [a.id, a]));
   const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
   const rate = (ccy: string) => {

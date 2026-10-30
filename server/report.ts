@@ -3,7 +3,7 @@ import { expand, inside, type Scope } from './ledger.ts';
 import type { Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { shadow, type Flow } from './outpace.ts';
-import { at, FLAT, type Series } from './series.ts';
+import { at, FLAT, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
   id: string;
@@ -12,8 +12,15 @@ export interface Benchmark {
   series: Series;
 }
 
+// New shares per old on each ex-date. Entries keep the quantities traded and prices stay raw, so the holding
+// grows here on the day the price drops.
+export type Splits = Map<AssetId, Point[]>;
+const grownBy = (splits: Point[] | undefined, from: Day, to: Day) =>
+  (splits ?? []).reduce((k, s) => (s.day > from && s.day <= to ? k * s.bid : k), 1);
+
 export interface Market {
   prices: Map<AssetId, Series>;
+  splits?: Splits;
   fx: FxSeries;
   cpi: Series;
 }
@@ -59,7 +66,7 @@ export function buildReport(
   const hasPrice = (a: Asset, day: Day) => (market.prices.get(a.id)?.points[0]?.day ?? '9999') <= day;
 
   const qtyOn = (id: AssetId, day: Day) =>
-    postings.reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === id ? q + p.qty : q), 0);
+    postings.reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === id ? q + p.qty * grownBy(market.splits?.get(id), p.day, day) : q), 0);
 
   const valueOf = (scope: Scope, day: Day, ccy: Ccy) =>
     assets.reduce((sum, a) => {
@@ -131,6 +138,8 @@ export function buildReport(
   };
 }
 
+const FOREVER = '9999-12-31' as Day;
+
 export interface Position {
   trades: TradeView[];
   costBasis: Money;
@@ -140,7 +149,7 @@ export interface Position {
 
 // Each asset's buys and sells, and what the quantity still held cost: a buy adds its price and fee at that day's
 // rates, a sell removes its share of the cost so far. `txns` are in day order.
-export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[]) {
+export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map()) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
   const open = new Map<AssetId, { trades: TradeView[]; qty: number; cost: number; shown: Money; first: Day }>();
   for (const t of txns) {
@@ -149,6 +158,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
     }
     const quote = quoteOf.get(t.asset) ?? t.ccy;
     const p = open.get(t.asset) ?? { trades: [], qty: 0, cost: 0, shown: inEach(display, () => 0), first: t.day };
+    p.qty *= grownBy(splits.get(t.asset), p.trades.at(-1)?.day as Day ?? t.day, t.day);
     const worth = t.qty * t.price;
     if (t.kind === 'buy') {
       p.cost += convert(worth + t.fee, t.ccy, quote, t.day);
@@ -176,14 +186,15 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
     open.set(t.asset, p);
   }
   return new Map(
-    [...open].map(([id, p]): [AssetId, Position] => [
-      id,
-      {
+    [...open].map(([id, p]): [AssetId, Position] => {
+      const qty = p.qty * grownBy(splits.get(id), p.trades.at(-1)!.day as Day, FOREVER);
+      const position: Position = {
         trades: p.trades,
         costBasis: p.shown,
-        avgCost: { amount: p.qty > 0 ? p.cost / p.qty : 0, ccy: quoteOf.get(id) ?? p.trades[0].ccy },
+        avgCost: { amount: qty > 0 ? p.cost / qty : 0, ccy: quoteOf.get(id) ?? p.trades[0].ccy },
         firstBought: p.first,
-      },
-    ]),
+      };
+      return [id, position];
+    }),
   );
 }
