@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openLedger } from './db.ts';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
-import { expand } from './ledger.ts';
+import { accrual, depositAsset, expand } from './ledger.ts';
 import { buildReport, type Market } from './report.ts';
 import { FLAT, series, type Point } from './series.ts';
 
@@ -172,5 +172,36 @@ describe('removing an entry', () => {
     expect(store.transactions()).toEqual([]);
     store.record(deposit);
     expect(store.transactions()).toEqual([deposit]);
+  });
+});
+
+describe('a term deposit', () => {
+  // ₺100,000 from cash at 36.5% a year for 100 days: ₺10,000 gross, ₺1,500 withheld at 15%, ₺108,500 paid out.
+  const open: Txn = { id: 'manual:abc-1', day: d('2025-01-01'), broker: 'manual', kind: 'depositOpen', ccy: 'TRY', amount: 100_000, rate: 0.365, tax: 0.15, matures: d('2025-04-11'), funding: 'external' };
+  const asset = depositAsset(open as Extract<Txn, { kind: 'depositOpen' }>);
+  const market = marketOf([40, 40], []);
+  market.prices.set(asset.id, series('step', accrual(open as Extract<Txn, { kind: 'depositOpen' }>)));
+  const at = (day: string) => buildReport([...CASH_ASSETS, asset], [open], market, [], 'all', d(day), TR);
+
+  it('balances, with the payout on the maturity day', () => {
+    const legs = expand(open);
+    expect(legs.reduce((s, p) => s + p.amount, 0)).toBeCloseTo(0, 9);
+    expect(legs.find((p) => p.account.kind === 'income')?.day).toBe('2025-04-11');
+  });
+
+  it('halfway it is worth the principal plus half the net interest: ₺104,250', () => {
+    const r = at('2025-02-20');
+    expect(r.value.TRY).toBeCloseTo(104_250, 6);
+    expect(r.returns.home.ret).toBeCloseTo(0.0425, 9);
+  });
+
+  it('on maturity it turns into ₺108,500 of cash by itself, and the return carries on: +8.5%', () => {
+    const r = at('2025-05-01');
+    expect(r.holdings.map((h) => [h.assetId, h.qty])).toEqual([['CASH:TRY', 108_500]]);
+    expect(r.returns.home.ret).toBeCloseTo(0.085, 9);
+  });
+
+  it('refuses a maturity on or before its start', () => {
+    expect(() => expand({ ...open, matures: open.day } as Txn)).toThrow();
   });
 });

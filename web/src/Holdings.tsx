@@ -131,7 +131,7 @@ function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onO
   const value = h.value[ccy];
   const age = minutesSince(src?.fetchedAt ?? null, now);
   const ageLabel = !src ? '' : src.state === 'live' || !src.asOf ? (age === null ? '' : s.ago(age)) : s.priceOf(f.shortDate(src.asOf));
-  const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : f.qty(h.qty));
+  const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : cash ? f.num(h.qty, 2) : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
   return (
     <>

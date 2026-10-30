@@ -1,5 +1,5 @@
 import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
-import { expand, inside, type Scope } from './ledger.ts';
+import { depositAsset, expand, inside, type Scope } from './ledger.ts';
 import type { Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { shadow, type Flow } from './outpace.ts';
@@ -153,6 +153,10 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
   const open = new Map<AssetId, { trades: TradeView[]; qty: number; cost: number; shown: Money; first: Day }>();
   for (const t of txns) {
+    if (t.kind === 'depositOpen') {
+      open.set(depositAsset(t).id, { trades: [], qty: 1, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)), first: t.day });
+      continue;
+    }
     if (t.kind !== 'buy' && t.kind !== 'sell') {
       continue;
     }
@@ -187,11 +191,11 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   }
   return new Map(
     [...open].map(([id, p]): [AssetId, Position] => {
-      const qty = p.qty * grownBy(splits.get(id), p.trades.at(-1)!.day as Day, FOREVER);
+      const qty = p.qty * grownBy(splits.get(id), (p.trades.at(-1)?.day as Day | undefined) ?? p.first, FOREVER);
       const position: Position = {
         trades: p.trades,
         costBasis: p.shown,
-        avgCost: { amount: qty > 0 ? p.cost / qty : 0, ccy: quoteOf.get(id) ?? p.trades[0].ccy },
+        avgCost: { amount: qty > 0 ? p.cost / qty : 0, ccy: quoteOf.get(id) ?? p.trades[0]?.ccy ?? '' },
         firstBought: p.first,
       };
       return [id, position];

@@ -349,7 +349,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
               </CardHeader>
               <CardContent>
                 <ul className="divide-y text-sm">
-                  {view.sources.map((src) => (
+                  {view.sources.filter((src) => src.asOf !== null || src.error).map((src) => (
                     <li key={src.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                       <span>{src.names[lang]}</span>
                       <Freshness state={src.state} label={`${s.state[src.state]} · ${src.fetchedAt ? s.ago(minutesSince(src.fetchedAt, now)!) : '—'}`} />

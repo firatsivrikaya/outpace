@@ -1,4 +1,32 @@
-import { cashOf, type AssetId, type Ccy, type Day, type Txn } from './domain.ts';
+import { addDays, cashOf, msOfDay, type Asset, type AssetId, type Ccy, type Day, type Txn } from './domain.ts';
+import type { Point } from './series.ts';
+
+export type TermDeposit = Extract<Txn, { kind: 'depositOpen' }>;
+
+const daysOf = (t: TermDeposit) => (msOfDay(t.matures) - msOfDay(t.day)) / 86_400_000;
+const grossOf = (t: TermDeposit) => (t.amount * t.rate * daysOf(t)) / 365;
+
+// Each deposit is its own asset, known only to this ledger.
+export function depositAsset(t: TermDeposit): Asset {
+  const days = daysOf(t);
+  const rate = Number((t.rate * 100).toFixed(2));
+  return {
+    id: `DEPOSIT:${t.id.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 24)}` as AssetId,
+    market: 'DEPOSIT',
+    symbol: `${days}D`,
+    quote: t.ccy,
+    unit: 'cash',
+    names: { en: `${days}-day deposit · ${rate}% a year · matures ${t.matures}`, tr: `${days} gün vadeli · yıllık %${rate} · vade ${t.matures}` },
+    priceSeries: 'DEPOSIT',
+  };
+}
+
+// What the deposit is worth each day: interest after tax builds evenly up to maturity.
+export function accrual(t: TermDeposit): Point[] {
+  const days = daysOf(t);
+  const net = grossOf(t) * (1 - t.tax);
+  return Array.from({ length: days + 1 }, (_, i) => ({ day: addDays(t.day, i), bid: t.amount + (net * i) / days }));
+}
 
 export type Account =
   | { kind: 'holding'; broker: string; of: AssetId }
@@ -40,7 +68,8 @@ export function expand(t: Txn): Posting[] {
   const counter = (funding: 'cash' | 'external', ccy: Ccy, amount: number) =>
     funding === 'cash' ? holding(cashOf(ccy), amount, amount) : other({ kind: 'external' }, amount);
 
-  let legs: Omit<Posting, 'day' | 'ccy'>[];
+  // A leg can fall due later than the entry: a term deposit pays itself out on maturity.
+  let legs: (Omit<Posting, 'day' | 'ccy'> & { day?: Day })[];
   switch (t.kind) {
     case 'buy':
     case 'sell': {
@@ -79,11 +108,27 @@ export function expand(t: Txn): Posting[] {
       need(t.amount > 0, t, 'amount must be positive');
       legs = [other({ kind: 'expense', of: t.asset }, t.amount), holding(cashOf(t.ccy), -t.amount, -t.amount)];
       break;
+    case 'depositOpen': {
+      need(t.amount > 0 && t.rate >= 0 && t.tax >= 0 && t.tax < 1 && t.matures > t.day, t, 'a deposit needs an amount, a rate, tax below 100% and a maturity after its start');
+      const of = depositAsset(t).id;
+      const gross = grossOf(t);
+      const tax = gross * t.tax;
+      const payout = t.amount + gross - tax;
+      legs = [
+        holding(of, 1, t.amount),
+        counter(t.funding, t.ccy, -t.amount),
+        { ...holding(of, -1, -t.amount), day: t.matures },
+        { ...other({ kind: 'income', of }, -gross), day: t.matures },
+        { ...other({ kind: 'expense', of }, tax), day: t.matures },
+        { ...holding(cashOf(t.ccy), payout, payout), day: t.matures },
+      ];
+      break;
+    }
   }
 
   const kept = legs.filter((p) => p.amount !== 0 || p.qty !== 0);
   const sum = kept.reduce((s, p) => s + p.amount, 0);
   const scale = kept.reduce((s, p) => s + Math.abs(p.amount), 1);
   need(kept.every((p) => Number.isFinite(p.amount) && Number.isFinite(p.qty)) && Math.abs(sum) <= 1e-9 * scale, t, `postings sum to ${sum}, not 0`);
-  return kept.map((p) => ({ ...p, day: t.day, ccy: t.ccy }));
+  return kept.map((p) => ({ day: t.day, ...p, ccy: t.ccy }));
 }

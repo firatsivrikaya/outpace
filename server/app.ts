@@ -9,6 +9,7 @@ import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
+import { accrual, depositAsset } from './ledger.ts';
 import type { AssetView, ClassId, EntryView, HoldingView, View } from '../shared/view.ts';
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
@@ -19,6 +20,7 @@ export const FEEDS: Feed[] = [tefas, tcmb, binance, cpi, alpaca, bist, crypto];
 // asset's price series, then by its market.
 const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string): Series }> = {
   CASH: { source: null, build: () => FLAT },
+  DEPOSIT: { source: null, build: () => FLAT },
   BIST: { source: bist.id, build: (store, _fx, id) => series('step', store.points(id)) },
   CRYPTO: { source: crypto.id, build: (store, _fx, id) => series('step', store.points(id)) },
   ...Object.fromEntries(US_MARKETS.map((m) => [m, { source: alpaca.id, build: (store: MarketDb, _fx: FxSeries, id: string) => series('step', store.points(id)) }])),
@@ -58,6 +60,7 @@ const CLASS_OF: Record<string, ClassId> = {
   BIST: 'bist',
   GOLD: 'gold',
   CASH: 'fx',
+  DEPOSIT: 'deposit',
   CRYPTO: 'crypto',
   NASDAQ: 'us',
   NYSE: 'us',
@@ -73,7 +76,12 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const today = todayIn(now);
   // Only what the ledger touches: the catalog holds thousands of stocks nobody here owns.
   const touched = new Set(txns.flatMap((t) => ('asset' in t && t.asset ? [t.asset] : [])));
-  const assets = [...BUILT_IN_ASSETS, ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? [])))];
+  const deposits = txns.filter((t) => t.kind === 'depositOpen');
+  const assets = [
+    ...BUILT_IN_ASSETS,
+    ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? []))),
+    ...deposits.map(depositAsset),
+  ];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));
   const splits = new Map(assets.map((a) => [a.id, US_MARKETS.includes(a.market) ? store.points(splitsOf(a.symbol)) : a.market === 'BIST' ? store.points(bistSplitsOf(a.symbol)) : []]));
@@ -83,6 +91,9 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     fx,
     cpi: cpiSeries,
   };
+  for (const t of deposits) {
+    market.prices.set(depositAsset(t).id, series('step', accrual(t)));
+  }
   // Each benchmark is measured in its own currency. An index whose prices have not arrived yet is left out.
   const index = (id: string, en: string, tr: string, symbol: string): Benchmark[] => {
     const closes = store.points(closesOf(symbol));
@@ -116,7 +127,8 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
         id: a.id,
         // Cash keeps the pair ticker people know it by.
         ticker: foreignCash(a) ? `${a.quote}${home}` : a.symbol,
-        names: a.names,
+        ...(a.market === 'DEPOSIT' ? { label: { en: a.names.en.split(' · ')[0], tr: a.names.tr.split(' · ')[0] } } : {}),
+        names: a.market === 'DEPOSIT' ? { en: a.names.en.split(' · ').slice(1).join(' · '), tr: a.names.tr.split(' · ').slice(1).join(' · ') } : a.names,
         cls: CLASS_OF[a.market] ?? 'fx',
         unit: a.unit,
         quote: a.quote,
@@ -126,7 +138,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
         ...(foreignCash(a) ? { pair: rate(a.quote) } : {}),
         value: h.value,
         costBasis: p?.costBasis ?? null,
-        avgCost: p?.avgCost ?? null,
+        avgCost: a.market === 'DEPOSIT' ? null : (p?.avgCost ?? null),
         firstBought: p?.firstBought ?? null,
         // Foreign cash moves with the TCMB rate that prices it.
         source: a.market === 'CASH' ? (foreignCash(a) ? tcmb.id : null) : pricing(a).source,

@@ -103,7 +103,7 @@ export interface EntryView {
   id: string;
   day: string;
   broker: string;
-  kind: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'convert' | 'dividend' | 'interest' | 'fee';
+  kind: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'convert' | 'dividend' | 'interest' | 'fee' | 'depositOpen';
   ccy: Ccy;
   asset?: string | null;
   qty?: number;
@@ -116,6 +116,8 @@ export interface EntryView {
   bought?: number;
   gross?: number;
   tax?: number;
+  rate?: number;
+  matures?: string;
 }
 
 export interface View {

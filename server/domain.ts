@@ -84,9 +84,11 @@ export type Txn = Entry &
     | { kind: 'convert'; from: Ccy; sold: number; ccy: Ccy; bought: number }
     | { kind: 'dividend' | 'interest'; asset: AssetId; ccy: Ccy; gross: number; tax: number }
     | { kind: 'fee'; asset: AssetId | null; ccy: Ccy; amount: number }
+    // A term deposit: `rate` and `tax` are fractions, the rate a year on simple interest.
+    | { kind: 'depositOpen'; ccy: Ccy; amount: number; rate: number; tax: number; matures: Day; funding: Funding }
   );
 
-export const TXN_KINDS = ['buy', 'sell', 'deposit', 'withdraw', 'convert', 'dividend', 'interest', 'fee'] as const;
+export const TXN_KINDS = ['buy', 'sell', 'deposit', 'withdraw', 'convert', 'dividend', 'interest', 'fee', 'depositOpen'] as const;
 
 export function parseDay(s: string): Day {
   const t = Date.parse(`${s}T00:00:00Z`);
@@ -180,5 +182,10 @@ export function parseTxn(raw: unknown): Txn {
       return { ...base, kind, asset: parseAssetId(String(r.asset)), gross: num(r.gross, 'gross'), tax: num(r.tax, 'tax') };
     case 'fee':
       return { ...base, kind, asset: r.asset == null ? null : parseAssetId(String(r.asset)), amount: num(r.amount, 'amount') };
+    case 'depositOpen':
+      if (r.funding !== 'cash' && r.funding !== 'external') {
+        throw new Error(`Entry ${r.id}: funding must be cash or external`);
+      }
+      return { ...base, kind, amount: num(r.amount, 'amount'), rate: num(r.rate, 'rate'), tax: num(r.tax, 'tax'), matures: parseDay(String(r.matures)), funding: r.funding };
   }
 }

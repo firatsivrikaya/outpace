@@ -10,7 +10,7 @@ import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
 
 type Kind = EntryView['kind'];
-type Field = 'asset' | 'qty' | 'price' | 'fee' | 'funding' | 'amount' | 'from' | 'sold' | 'bought' | 'gross' | 'tax';
+type Field = 'asset' | 'qty' | 'price' | 'fee' | 'funding' | 'amount' | 'from' | 'sold' | 'bought' | 'gross' | 'tax' | 'rate' | 'matures';
 
 // What each kind of entry asks for, in form order.
 const FIELDS: Record<Kind, Field[]> = {
@@ -22,9 +22,10 @@ const FIELDS: Record<Kind, Field[]> = {
   dividend: ['asset', 'gross', 'tax'],
   interest: ['asset', 'gross', 'tax'],
   fee: ['amount'],
+  depositOpen: ['amount', 'rate', 'tax', 'matures', 'funding'],
 };
 const KINDS = Object.keys(FIELDS) as Kind[];
-const NUMBERS: Field[] = ['qty', 'price', 'fee', 'amount', 'sold', 'bought', 'gross', 'tax'];
+const NUMBERS: Field[] = ['qty', 'price', 'fee', 'amount', 'sold', 'bought', 'gross', 'tax', 'rate'];
 const CCYS = ['TRY', 'USD', 'EUR'];
 
 interface Props {
@@ -138,6 +139,8 @@ function describe(e: EntryView, f: Format, s: Strings) {
     case 'dividend':
     case 'interest':
       return `${symbolOf(e.asset)}${e.tax ? ` · ${s.tx.fields.tax} ${f.money(e.tax, e.ccy, 2)}` : ''}`;
+    case 'depositOpen':
+      return `${f.pct(e.rate ?? 0, false)} · ${s.tx.fields.matures} ${f.date(e.matures ?? e.day)}`;
     default:
       return symbolOf(e.asset);
   }
@@ -166,6 +169,11 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
         // Numbers typed the Turkish way, with a comma, count too.
         body[k] = NUMBERS.includes(k) ? Number((values[k] ?? '').replace(',', '.')) : values[k];
       }
+    }
+    // A deposit's rate and tax are typed as percentages.
+    if (kind === 'depositOpen') {
+      body.rate = Number(body.rate) / 100;
+      body.tax = Number(body.tax) / 100;
     }
     if (kind === 'fee') {
       body.asset = null;
@@ -228,6 +236,10 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
                   <option value="cash">{s.tx.funding.cash}</option>
                   <option value="external">{s.tx.funding.external}</option>
                 </NativeSelect>
+              </Labelled>
+            ) : k === 'matures' ? (
+              <Labelled key={k} label={s.tx.fields.matures}>
+                <Input type="date" min={day} value={values.matures ?? ''} onChange={(e) => set('matures', e.target.value)} required />
               </Labelled>
             ) : k === 'from' ? (
               <Labelled key={k} label={s.tx.fields.from}>
