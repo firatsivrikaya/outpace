@@ -153,7 +153,7 @@ function Row({ h, src, returns: r, home, isOpen, now, lang, ccy, s, f, show, onO
             <ChevronRight className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')} />
             <div className="min-w-0">
               <div className="font-medium">{title}</div>
-              {h.names[lang] && <div className="text-xs text-muted-foreground">{h.names[lang]}</div>}
+              {h.names[lang] && h.names[lang] !== title && <div className="text-xs text-muted-foreground">{h.names[lang]}</div>}
               {qty && <div className="text-xs text-muted-foreground lg:hidden">{qty}</div>}
               {src && <Freshness state={src.state} label={ageLabel} className="mt-0.5" />}
             </div>

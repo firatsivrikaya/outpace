@@ -264,7 +264,8 @@ function Labelled({ label, className, children }: { label: string; className?: s
   );
 }
 
-// Pick-from-search: entries always carry a real id. A three-letter code can name a TEFAS fund not listed yet.
+// Pick-from-search: entries always carry a real id. Neither TEFAS nor BIST has a list here, so a code that could be
+// either is offered as both.
 function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value: AssetView | null; onPick: (a: AssetView | null) => void }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<AssetView[]>([]);
@@ -279,11 +280,9 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
   }, [q]);
 
   const code = q.trim().toUpperCase();
-  const fund: AssetView | null =
-    /^[A-Z0-9]{3}$/.test(code) && !found.some((a) => a.symbol === code)
-      ? { id: `TEFAS:${code}`, market: 'TEFAS', symbol: code, quote: 'TRY', names: { en: 'TEFAS fund', tr: 'TEFAS fonu' } }
-      : null;
-  const options = [...found.slice(0, 8), ...(fund ? [fund] : [])];
+  const typed = (market: string, en: string, tr: string, shape: RegExp): AssetView[] =>
+    shape.test(code) && !found.some((a) => a.id === `${market}:${code}`) ? [{ id: `${market}:${code}`, market, symbol: code, quote: 'TRY', names: { en, tr } }] : [];
+  const options = [...found.slice(0, 8), ...typed('TEFAS', 'TEFAS fund', 'TEFAS fonu', /^[A-Z0-9]{3}$/), ...typed('BIST', 'BIST stock', 'BIST hissesi', /^[A-Z0-9]{3,6}$/)];
 
   return (
     <div className="relative">
@@ -309,6 +308,7 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
               >
                 <span className="font-medium">{a.symbol}</span>
                 <span className="truncate text-xs text-muted-foreground">{a.names[lang]}</span>
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">{a.market}</span>
               </button>
             </li>
           ))}

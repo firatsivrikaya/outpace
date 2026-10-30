@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { needOf, searchAssets, tick } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
+import { parseBist } from './feeds/bist.ts';
 import { parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
-import { gramSeries, parseKlines, parseTruncgil } from './feeds/gold.ts';
+import { dealerSeries, gramSeries, parseKlines, parseTruncgil, readTruncated } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
 import { at, series, totalReturn } from './series.ts';
@@ -79,6 +80,30 @@ describe('gram gold', () => {
   });
 });
 
+describe('BIST', () => {
+  const row = (day: string, raw: number, adjusted: number) => ({ HGDG_TARIH: day, HG_KAPANIS: raw, HGDG_KAPANIS: adjusted });
+
+  it('keeps the close as traded, not the adjusted one', () => {
+    const { closes, splits } = parseBist({ value: [row('03-06-2024', 312, 304.7879), row('04-06-2024', 315, 307.8)] });
+    expect(closes).toEqual([{ day: '2024-06-03', bid: 312 }, { day: '2024-06-04', bid: 315 }]);
+    expect(splits).toEqual([]);
+  });
+
+  it('reads a 100% bonus issue from the jump between raw and adjusted: 200/100 then 100/100 is 2 for 1', () => {
+    const { splits } = parseBist({ value: [row('03-06-2024', 200, 100), row('04-06-2024', 100, 100)] });
+    expect(splits).toEqual([{ day: '2024-06-04', bid: 2 }]);
+  });
+
+  it('does not take an ordinary dividend for a split', () => {
+    expect(parseBist({ value: [row('03-06-2024', 100, 97), row('04-06-2024', 100, 100)] }).splits).toEqual([]);
+  });
+
+  it('refuses a missing list or a bad price', () => {
+    expect(() => parseBist({ value: null })).toThrow();
+    expect(() => parseBist({ value: [row('03-06-2024', 0, 0)] })).toThrow();
+  });
+});
+
 describe('gold coins', () => {
   const body = {
     Update_Date: '2026-10-30 13:46:02',
@@ -93,6 +118,20 @@ describe('gold coins', () => {
     expect(quotes['GOLD:CEYREK']).toEqual({ day: '2026-10-30', bid: 10169, ask: 10404 });
     expect(quotes['GOLD:BILEZIK22']).toEqual({ day: '2026-10-30', bid: 5796, ask: 5803 });
     expect(quotes['GOLD:TAM']).toBeUndefined();
+  });
+
+  it('reads the complete records of a response cut off mid-record', () => {
+    const cut = JSON.stringify({ ...body, PAL: { Buying: 1571, Selling: 1577 } }).slice(0, -12);
+    expect(() => JSON.parse(cut)).toThrow();
+    expect(parseTruncgil(readTruncated(cut))['GOLD:CEYREK']).toMatchObject({ bid: 10169 });
+    expect(() => readTruncated('<html>down</html>')).toThrow();
+  });
+
+  it('gives a coin no price before its first quote, while gram gold keeps its estimate', () => {
+    const usdtry = series('step', [{ day: d('2025-10-27'), bid: 40, ask: 40 }]);
+    const xau = [{ day: d('2025-10-27'), bid: 3000 }];
+    expect(dealerSeries('GOLD:CEYREK', xau, usdtry, []).points).toEqual([]);
+    expect(dealerSeries('GOLD:GAUTRY', xau, usdtry, []).points).toHaveLength(1);
   });
 
   it('refuses a response with no gram gold', () => {
@@ -135,7 +174,7 @@ describe('benchmarks', () => {
 });
 
 describe('refresh', () => {
-  const need: Need = { today: d('2026-10-29'), days: [d('2026-10-29')], funds: ['TTE'], stocks: [] };
+  const need: Need = { today: d('2026-10-29'), days: [d('2026-10-29')], funds: ['TTE'], stocks: [], bist: [] };
   const ok = (async () => new Response(fixture('tefas-tte.json'))) as unknown as typeof fetch;
   const down = (async () => new Response('', { status: 503 })) as unknown as typeof fetch;
 
@@ -181,7 +220,7 @@ describe('refresh', () => {
       }
       return new Response('', { status: 404 });
     }) as unknown as typeof fetch;
-    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [], stocks: [] };
+    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [], stocks: [], bist: [] };
     await refresh(tcmb, { store, fetch: fetchFn, need: weekend }, 0);
     expect(asked.map((u) => u.split('/').at(-1))).toEqual(['today.xml', '26102025.xml', '25102025.xml', '24102025.xml']);
     expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2025-10-24', '2026-10-27']);
@@ -202,6 +241,7 @@ describe('the scheduler', () => {
     const need = needOf([[buy]], d('2026-10-29'));
     expect(need.funds).toEqual(['TTE']);
     expect(needOf([[{ ...buy, asset: 'NYSEARCA:SPY' as AssetId }]], d('2026-10-29')).stocks).toEqual(['SPY']);
+    expect(needOf([[{ ...buy, asset: 'BIST:THYAO' as AssetId }]], d('2026-10-29')).bist).toEqual(['THYAO']);
     expect(need.days).toEqual(expect.arrayContaining(['2025-02-10', '2025-02-09', '2025-12-31', '2026-09-29', '2026-10-28', '2026-10-29']));
   });
 

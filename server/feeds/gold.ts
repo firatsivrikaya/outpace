@@ -63,6 +63,21 @@ export function gramSeries(xau: Point[], usdtry: Series, live: Point[]): Series 
   return series('step', splice(estimate, live));
 }
 
+// A coin's level comes only from dealers. Before its first quote it has no price: a gram price would undervalue it.
+export function dealerSeries(id: string, xau: Point[], usdtry: Series, live: Point[]): Series {
+  return id === GRAM_LIVE_SERIES || live.length > 0 ? gramSeries(xau, usdtry, live) : series('step', []);
+}
+
+// Truncgil has been seen cutting its JSON off mid-record at a fixed length, past the metals this reads. The complete
+// records before the cut are good.
+export function readTruncated(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return JSON.parse(`${text.slice(0, text.lastIndexOf('},"') + 1)}}`);
+  }
+}
+
 const startOf = (days: Day[]) => days.reduce((min, d) => (d < min ? d : min), days[0] ?? PAXG_SINCE);
 
 export const binance: Feed = {
@@ -101,7 +116,7 @@ export const truncgil: Feed = {
   ttl: 5 * 60_000,
   lag: 0,
   async pull({ store, fetch }) {
-    const quotes = parseTruncgil(await (await fetchOk(fetch, 'https://finans.truncgil.com/v4/today.json')).json());
+    const quotes = parseTruncgil(readTruncated(await (await fetchOk(fetch, 'https://finans.truncgil.com/v4/today.json')).text()));
     for (const [series, p] of Object.entries(quotes)) {
       store.putPoints(series, [p]);
     }

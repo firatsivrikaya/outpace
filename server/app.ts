@@ -1,9 +1,10 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, parseTxn, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
+import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { alpaca, catalog, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
-import { binance, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
+import { binance, dealerSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
@@ -12,17 +13,18 @@ import { parseMidas } from './import/midas.ts';
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
-export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi, alpaca];
+export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi, alpaca, bist];
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
 const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string): Series }> = {
   CASH: { source: null, build: () => FLAT },
+  BIST: { source: bist.id, build: (store, _fx, id) => series('step', store.points(id)) },
   ...Object.fromEntries(US_MARKETS.map((m) => [m, { source: alpaca.id, build: (store: MarketDb, _fx: FxSeries, id: string) => series('step', store.points(id)) }])),
   TEFAS: { source: tefas.id, build: (store, _fx, id) => series('step', store.points(id)) },
   GOLD: {
     source: truncgil.id,
-    build: (store, fx, id) => gramSeries(store.points(XAU_SERIES), fx.USD, store.points(id)),
+    build: (store, fx, id) => dealerSeries(id, store.points(XAU_SERIES), fx.USD, store.points(id)),
   },
 };
 
@@ -39,6 +41,7 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
     days: [...txns.map((t) => t.day), ...PERIODS.map((p) => windowOf(p, today, txns).t0), today],
     funds: [...new Set(funds)],
     stocks: [...new Set(stocks)],
+    bist: [...new Set(held.filter(([market]) => market === 'BIST').map(([, symbol]) => symbol))],
   };
 }
 
@@ -71,7 +74,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const assets = [...BUILT_IN_ASSETS, ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? [])))];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));
-  const splits = new Map(assets.map((a) => [a.id, US_MARKETS.includes(a.market) ? store.points(splitsOf(a.symbol)) : []]));
+  const splits = new Map(assets.map((a) => [a.id, US_MARKETS.includes(a.market) ? store.points(splitsOf(a.symbol)) : a.market === 'BIST' ? store.points(bistSplitsOf(a.symbol)) : []]));
   const market = {
     prices: new Map(assets.map((a) => [a.id, pricing(a).build(store, fx, a.priceSeries)])),
     splits,
@@ -182,13 +185,13 @@ export function searchAssets(store: MarketDb, q: string, limit = 50): AssetView[
 
 export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse() as EntryView[];
 
-// A manual entry. The server gives it its id, and a TEFAS code it hasn't seen joins the catalog: the fund feed
-// finds out whether the code is real.
+// A manual entry. The server gives it its id, and a TEFAS or BIST code it hasn't seen joins the catalog: there is
+// no list of either to check against, so the price feed finds out whether the code is real.
 export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
   const t = parseTxn({ ...body, id, broker: 'manual' });
   if ('asset' in t && t.asset && !BUILT_IN_ASSETS.some((a) => a.id === t.asset) && !market.asset(t.asset)) {
     const [m, symbol] = t.asset.split(':');
-    if (m !== 'TEFAS') {
+    if (m !== 'TEFAS' && m !== 'BIST') {
       throw new Error(`Unknown asset ${t.asset}`);
     }
     market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
