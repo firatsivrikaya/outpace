@@ -95,8 +95,8 @@ describe('a dividend with tax withheld', () => {
     expect(r.returns.usd.ret).toBeCloseTo(0.0085, 12);
   });
 
-  it('is money handed back by QQQM: $1,000 / ($1,000 - $8.50) - 1', () => {
-    expect(holdingOf(r, 'NASDAQ:QQQM').returns.usd.ret).toBeCloseTo(1000 / 991.5 - 1, 12);
+  it('is part of what QQQM paid its holder: ($1,000 + $8.50) / $1,000 - 1', () => {
+    expect(holdingOf(r, 'NASDAQ:QQQM').returns.usd.ret).toBeCloseTo(0.0085, 12);
   });
 
   it('is new money for the dollar cash it lands in, so that cash made 0%', () => {

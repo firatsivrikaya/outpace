@@ -24,7 +24,7 @@ The user's profile derives the list, so a user outside Turkey changes settings, 
 
 Each yardstick is measured once, in its own currency. The TRY/USD display switch changes money amounts and never a percentage. An earlier claim that a benchmark verdict is the same measured in lira or dollars only holds when bid equals ask: at bank sides the two differ by up to the spread. Fixing the currency per yardstick removes the ambiguity.
 
-This also settles time-weighted against money-weighted. The headline is the shadow ratio, a public-market-equivalent measure: did my money, moved when I moved it, beat X? A time-weighted return answers a fund manager's question that Outpace does not ask. One can be added later as one more function over the same ledger.
+The portfolio's headline is the shadow ratio, a public-market-equivalent measure: did my money, moved when I moved it, beat X? A single holding uses a time-weighted return instead, chained between the days money moved. The shadow ratio divides by the money still in, so a position traded in and out divides by almost nothing: real QQQM trades showed +619.7%. The gain in money still comes from the shadow, so a holding's percentage and its gain answer different questions.
 
 ## Flows are whatever crosses the scope's boundary
 

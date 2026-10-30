@@ -88,11 +88,39 @@ export function buildReport(
     return { v1, worth, measured: { ret: worth > 0 ? v1 / worth - 1 : null, gain: v1 - worth } as Measured };
   };
 
-  const returnsOf = (scope: Scope) => ({
-    home: against(scope, home, FLAT).measured,
-    usd: against(scope, 'USD', FLAT).measured,
-    real: { ...against(scope, home, market.cpi).measured, estimated: at(market.cpi, t1).estimated },
-  });
+  // What a holding did while it was held, chained from one day money moved to the next. Dividing by the money still
+  // in fails for a position traded in and out: taking profits leaves almost nothing to divide by. Money in counts
+  // from the start of its day and money out at the end, so selling everything doesn't divide by nothing either.
+  const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
+    const moved = postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account));
+    const days = new Set(moved.map((p) => p.day));
+    const marks = [...new Set([t0, ...[...days].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
+    let grown: number | null = null;
+    for (const [i, day] of marks.entries()) {
+      if (i === 0) {
+        continue;
+      }
+      const before = marks[i - 1];
+      const net = moved.filter((p) => p.day === day).reduce((sum, p) => sum + convert(p.amount, p.ccy, ccy, day), 0);
+      const cameIn = Math.max(net, 0);
+      const wentOut = Math.max(-net, 0);
+      const start = valueOf(scope, before, ccy);
+      if (start + cameIn > 0) {
+        // Money arriving today has no earlier day for the yardstick to grow over.
+        const yardstick = start > 0 ? at(s, day).bid / at(s, before).bid : 1;
+        grown = (grown ?? 1) * ((valueOf(scope, day, ccy) + wentOut) / (start + cameIn) / yardstick);
+      }
+    }
+    return grown === null ? null : grown - 1;
+  };
+
+  const returnsOf = (scope: Scope) => {
+    const measure = (ccy: Ccy, s: Series) => {
+      const { measured } = against(scope, ccy, s);
+      return scope.kind === 'asset' ? { ...measured, ret: timeWeighted(scope, ccy, s) } : measured;
+    };
+    return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated } };
+  };
 
   const all: Scope = { kind: 'all' };
   // Negative cash stays on the list: it means a deposit is missing, and hiding it would inflate the returns.

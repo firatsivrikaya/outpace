@@ -212,3 +212,34 @@ describe('a 10-for-1 split during a holding', () => {
     expect(p.avgCost.amount).toBeCloseTo(100, 9);
   });
 });
+
+describe('a position traded in and out', () => {
+  // 10 at $100 doubles and is sold, taking out $2,000. Then 1 is bought back at $100 and stays at $100.
+  const stock: Asset = { ...asset('NASDAQ:ABC', 'share'), quote: 'USD' };
+  const market: Market = {
+    prices: new Map([[stock.id, series('step', pts([['2025-01-02', 100], ['2025-02-03', 200], ['2025-03-03', 100]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 110]])),
+  };
+  const txns: Txn[] = [
+    { ...txn('NASDAQ:ABC', '2025-01-02', 'buy', 10, 100), ccy: 'USD' },
+    { ...txn('NASDAQ:ABC', '2025-02-03', 'sell', 10, 200), ccy: 'USD' },
+    { ...txn('NASDAQ:ABC', '2025-03-03', 'buy', 1, 100), ccy: 'USD' },
+  ];
+  const held = buildReport([stock], txns, market, [], 'all', d('2025-06-02'), TR).holdings[0].returns;
+
+  it('is +100%: what it did while held, however little money is left in', () => {
+    expect(held.usd.ret).toBeCloseTo(1, 12);
+    expect(held.home.ret).toBeCloseTo(1, 12);
+  });
+
+  it('keeps the gain in money: $100 held + $2,000 out - $1,100 in = $1,000', () => {
+    expect(held.usd.gain).toBeCloseTo(1000, 9);
+  });
+
+  it('charges inflation only for the days it was held', () => {
+    // Held for 32 days and then 91 days of the 365 between index points: 2 / 1.1^(123/365) - 1, near enough.
+    expect(held.real.ret).toBeGreaterThan(0.93);
+    expect(held.real.ret).toBeLessThan(0.97);
+  });
+});
