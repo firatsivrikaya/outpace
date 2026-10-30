@@ -119,7 +119,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
-  const held = positions(assets, txns, convert, display, splits);
+  const held = positions(assets, txns, convert, display, splits, today);
   const byId = new Map(assets.map((a) => [a.id, a]));
   const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
   const rate = (ccy: string) => {
@@ -150,9 +150,9 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
         ask: money(h.ask),
         ...(foreignCash(a) ? { pair: rate(a.quote) } : {}),
         value: h.value,
-        costBasis: p?.costBasis ?? null,
-        avgCost: a.market === 'DEPOSIT' ? null : (p?.avgCost ?? null),
-        firstBought: p?.firstBought ?? null,
+        costBasis: a.market === 'CASH' ? null : (p?.costBasis ?? null),
+        avgCost: a.market === 'DEPOSIT' || a.market === 'CASH' ? null : (p?.avgCost ?? null),
+        firstBought: a.market === 'CASH' ? null : (p?.firstBought ?? null),
         // Foreign cash moves with the TCMB rate that prices it.
         source: a.market === 'CASH' ? (foreignCash(a) ? tcmb.id : null) : pricing(a).source,
         trades: p?.trades ?? [],

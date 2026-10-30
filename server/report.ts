@@ -46,6 +46,8 @@ export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1
 // Quantities below this are float dust left after selling or spending everything.
 const DUST = 1e-9;
 
+const FOREVER = '9999-12-31' as Day;
+
 // One amount per display currency.
 export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
 
@@ -114,7 +116,8 @@ export function buildReport(
     return grown === null ? null : grown - 1;
   };
 
-  const held = period === 'all' ? positions(assets, txns, convert, [...new Set([home, 'USD', ...display])], market.splits) : new Map<AssetId, Position>();
+  const held =
+    period === 'all' ? positions(assets, txns, convert, [...new Set([home, 'USD', ...display])], market.splits, t1) : new Map<AssetId, Position>();
 
   // Since purchase, a holding is what brokers show: the open lots against what they cost. In other periods, and for
   // cash, which has no lots, it is what the holding did over the window.
@@ -124,10 +127,24 @@ export function buildReport(
     return cost > 0 ? valueOf({ kind: 'asset', id }, t1, ccy) / cost - 1 : null;
   };
 
+  // Over a window, cash does what its currency did. Chaining it fails: a balance that keeps passing through zero
+  // has nothing to compound.
+  const currencyMove = (id: AssetId, ccy: Ccy, s: Series) => {
+    const quote = assets.find((a) => a.id === id)!.quote;
+    return (convert(1, quote, ccy, t1) * at(s, t0).bid) / (convert(1, quote, ccy, t0) * at(s, t1).bid) - 1;
+  };
+
+  const windowReturn = (id: AssetId, ccy: Ccy, s: Series) => {
+    if (period === 'all') {
+      return null;
+    }
+    return id.startsWith('CASH:') ? currencyMove(id, ccy, s) : timeWeighted({ kind: 'asset', id }, ccy, s);
+  };
+
   const returnsOf = (scope: Scope) => {
     const measure = (ccy: Ccy, s: Series) => {
       const { measured } = against(scope, ccy, s);
-      return scope.kind === 'asset' ? { ...measured, ret: sinceBought(scope.id, ccy, s) ?? timeWeighted(scope, ccy, s) } : measured;
+      return scope.kind === 'asset' ? { ...measured, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) } : measured;
     };
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated } };
   };
@@ -176,8 +193,6 @@ export function buildReport(
   };
 }
 
-const FOREVER = '9999-12-31' as Day;
-
 // Shares still held from one buy. Costs are per share, without fees, as brokers show them.
 interface Lot {
   qty: number;
@@ -200,7 +215,7 @@ const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy'
 
 // Each asset's buys and sells, and the lots still open: first in, first out, as US brokers count them. Entries only
 // have a day, and lots leave oldest first, so a day's buys going before its sells gives the same lots.
-export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map()) {
+export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map(), until: Day = FOREVER) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
   const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[] }>();
   const grow = (id: AssetId, lots: Lot[], to: Day) => {
@@ -247,6 +262,33 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
       amount: inEach(display, (c) => convert(worth, t.ccy, c, t.day)),
     });
     open.set(t.asset, p);
+  }
+  // Cash has no trades of its own but keeps lots the same way: whatever came in, at the rate it came in at. A day's
+  // arrivals go first, as with buys.
+  const cash = txns
+    .flatMap((t) => expand(t).map((p) => ({ ...p, earned: t.kind === 'interest' })))
+    .filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:') && p.day <= until && p.qty !== 0)
+    .sort((a, b) => (a.day === b.day ? Math.sign(b.qty) - Math.sign(a.qty) : a.day < b.day ? -1 : 1));
+  for (const p of cash) {
+    const id = (p.account as { of: AssetId }).of;
+    const held = open.get(id) ?? { trades: [], lots: [] };
+    if (p.qty > 0) {
+      // Interest cost nothing, so what it adds shows as a return.
+      const unit = p.earned ? 0 : p.amount / p.qty;
+      held.lots.push({ qty: p.qty, day: p.day, cost: unit, shown: inEach(display, (c) => convert(unit, p.ccy, c, p.day)) });
+    } else {
+      let left = -p.qty;
+      while (left > LOT_DUST && held.lots.length > 0) {
+        const lot = held.lots[0];
+        const take = Math.min(left, lot.qty);
+        lot.qty -= take;
+        left -= take;
+        if (lot.qty <= LOT_DUST) {
+          held.lots.shift();
+        }
+      }
+    }
+    open.set(id, held);
   }
   return new Map(
     [...open].map(([id, p]): [AssetId, Position] => {

@@ -205,3 +205,26 @@ describe('a term deposit', () => {
     expect(() => expand({ ...open, matures: open.day } as Txn)).toThrow();
   });
 });
+
+describe('dollar cash that keeps being spent', () => {
+  // $1,000 goes in at ₺40 and is spent to the cent, leaving -$0.01 for a while. $100 then arrives at ₺50, and the rate ends at ₺55.
+  const stock = asset('NASDAQ:ABC', 'USD', 'share');
+  const fx = { USD: series('step', pts([['2025-01-01', 40], ['2025-03-01', 50], ['2025-05-01', 55]])), EUR: series('step', pts([['2000-01-01', 50]])) };
+  const market: Market = { ...marketOf([40, 40], [[stock, pts([['2025-01-01', 100]])]]), fx };
+  const txns = [
+    entry('2025-01-01', { kind: 'deposit', ccy: 'USD', amount: 1000 }),
+    entry('2025-01-02', { kind: 'buy', asset: stock.id, qty: 10.0001, price: 100, ccy: 'USD', fee: 0, funding: 'cash' }),
+    entry('2025-03-01', { kind: 'deposit', ccy: 'USD', amount: 100 }),
+  ];
+  const report = (period: 'all' | 'm') => holdingOf(buildReport([...CASH_ASSETS, stock], txns, market, [], period, d('2025-05-15'), TR), 'CASH:USD').returns;
+
+  it('since purchase is the dollars still held against what they cost: 55 / 50 - 1 = +10%, not -100%', () => {
+    expect(report('all').home.ret).toBeCloseTo(0.1, 2);
+    expect(report('all').usd.ret).toBeCloseTo(0, 2);
+  });
+
+  it('over a window is what the dollar did: 55 / 50 - 1 from April to May', () => {
+    expect(report('m').home.ret).toBeCloseTo(0.1, 12);
+    expect(report('m').usd.ret).toBeCloseTo(0, 12);
+  });
+});
