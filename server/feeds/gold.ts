@@ -4,6 +4,16 @@ import { fetchOk, type Feed } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
 export const GRAM_LIVE_SERIES = 'GOLD:GAUTRY';
+// Each dealer-quoted product and its key in Truncgil's feed.
+export const DEALER_QUOTES: Record<string, string> = {
+  [GRAM_LIVE_SERIES]: 'GRA',
+  'GOLD:CEYREK': 'CEYREKALTIN',
+  'GOLD:YARIM': 'YARIMALTIN',
+  'GOLD:TAM': 'TAMALTIN',
+  'GOLD:CUMHURIYET': 'CUMHURIYETALTINI',
+  'GOLD:ATA': 'ATAALTIN',
+  'GOLD:BILEZIK22': 'YIA',
+};
 const GRAMS_PER_OUNCE = 31.1035;
 // PAXG, one token per troy ounce, is the free daily XAU/USD history; Binance lists it from this day.
 const PAXG_SINCE = '2020-08-28' as Day;
@@ -23,20 +33,28 @@ export function parseKlines(body: unknown): Point[] {
   });
 }
 
-// Truncgil's GRA is gram gold as a Grand Bazaar dealer quotes it now: Buying is what they pay, Selling what they ask.
-export function parseTruncgil(body: unknown): Point {
-  const b = body as { Update_Date?: unknown; GRA?: { Buying?: unknown; Selling?: unknown } };
+// Truncgil quotes what a Grand Bazaar dealer does now: Buying is what they pay, Selling what they ask. Gram gold
+// must be there; a coin missing from one response just keeps its last quote.
+export function parseTruncgil(body: unknown): Record<string, Point> {
+  const b = body as Record<string, { Buying?: unknown; Selling?: unknown } | undefined> & { Update_Date?: unknown };
   const day = parseDay(String(b.Update_Date).slice(0, 10));
-  const bid = Number(b.GRA?.Buying);
-  const ask = Number(b.GRA?.Selling);
-  if (!(bid > 0 && ask >= bid)) {
+  const out: Record<string, Point> = {};
+  for (const [series, key] of Object.entries(DEALER_QUOTES)) {
+    const bid = Number(b[key]?.Buying);
+    const ask = Number(b[key]?.Selling);
+    if (bid > 0 && ask >= bid) {
+      out[series] = { day, bid, ask };
+    }
+  }
+  if (!out[GRAM_LIVE_SERIES]) {
     throw new Error('Truncgil has no gram gold quote');
   }
-  return { day, bid, ask };
+  return out;
 }
 
-// Gram gold in lira: the ounce in dollars at each day's USD/TRY bid, per gram, with a live dealer quote taking
-// the place of the derived price on its day.
+// A gold product in lira: the ounce in dollars at each day's USD/TRY bid, per gram, with live dealer quotes taking
+// its place from their first day. Splicing scales the estimate to the first quote, so a coin needs no weight or
+// karat of its own: its history moves with gram gold at the level dealers quote it.
 export function gramSeries(xau: Point[], usdtry: Series, live: Point[]): Series {
   const first = usdtry.points[0]?.day;
   const estimate = xau
@@ -83,8 +101,10 @@ export const truncgil: Feed = {
   ttl: 5 * 60_000,
   lag: 0,
   async pull({ store, fetch }) {
-    const p = parseTruncgil(await (await fetchOk(fetch, 'https://finans.truncgil.com/v4/today.json')).json());
-    store.putPoints(GRAM_LIVE_SERIES, [p]);
-    return p.day;
+    const quotes = parseTruncgil(await (await fetchOk(fetch, 'https://finans.truncgil.com/v4/today.json')).json());
+    for (const [series, p] of Object.entries(quotes)) {
+      store.putPoints(series, [p]);
+    }
+    return quotes[GRAM_LIVE_SERIES].day;
   },
 };

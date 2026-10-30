@@ -3,7 +3,7 @@ import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, parseTxn, todayIn, type Asset, ty
 import { alpaca, catalog, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
-import { binance, GRAM_LIVE_SERIES, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
+import { binance, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
@@ -20,9 +20,9 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
   CASH: { source: null, build: () => FLAT },
   ...Object.fromEntries(US_MARKETS.map((m) => [m, { source: alpaca.id, build: (store: MarketDb, _fx: FxSeries, id: string) => series('step', store.points(id)) }])),
   TEFAS: { source: tefas.id, build: (store, _fx, id) => series('step', store.points(id)) },
-  'GOLD:GAUTRY': {
+  GOLD: {
     source: truncgil.id,
-    build: (store, fx) => gramSeries(store.points(XAU_SERIES), fx.USD, store.points(GRAM_LIVE_SERIES)),
+    build: (store, fx, id) => gramSeries(store.points(XAU_SERIES), fx.USD, store.points(id)),
   },
 };
 

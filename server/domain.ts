@@ -20,7 +20,7 @@ export interface Asset {
   market: string;
   symbol: string;
   quote: Ccy;
-  unit: 'share' | 'g' | 'cash';
+  unit: 'share' | 'g' | 'piece' | 'cash';
   names: { en: string; tr: string };
   priceSeries: string;
 }
@@ -42,15 +42,17 @@ export const CASH_ASSETS: Asset[] = (
 // Priced without a catalog entry, so they exist before any list is downloaded.
 export const BUILT_IN_ASSETS: Asset[] = [
   ...CASH_ASSETS,
-  {
-    id: 'GOLD:GAUTRY' as AssetId,
-    market: 'GOLD',
-    symbol: 'GAUTRY',
-    quote: 'TRY',
-    unit: 'g',
-    names: { en: 'Gram gold · 24 karat', tr: 'Gram altın · 24 ayar' },
-    priceSeries: 'GOLD:GAUTRY',
-  },
+  ...(
+    [
+      ['GAUTRY', 'g', 'Gram gold · 24 karat', 'Gram altın · 24 ayar'],
+      ['CEYREK', 'piece', 'Quarter gold coin · 1.75 g, 22 karat', 'Çeyrek altın · 1,75 g, 22 ayar'],
+      ['YARIM', 'piece', 'Half gold coin · 3.5 g, 22 karat', 'Yarım altın · 3,5 g, 22 ayar'],
+      ['TAM', 'piece', 'Full gold coin · 7 g, 22 karat', 'Tam altın · 7 g, 22 ayar'],
+      ['CUMHURIYET', 'piece', 'Republic gold coin · 22 karat', 'Cumhuriyet altını · 22 ayar'],
+      ['ATA', 'piece', 'Ata gold coin · 22 karat', 'Ata altın · 22 ayar'],
+      ['BILEZIK22', 'g', 'Gold bracelet · 22 karat', 'Bilezik · 22 ayar'],
+    ] as const
+  ).map(([symbol, unit, en, tr]): Asset => ({ id: `GOLD:${symbol}` as AssetId, market: 'GOLD', symbol, quote: 'TRY', unit, names: { en, tr }, priceSeries: `GOLD:${symbol}` })),
 ];
 
 // Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.

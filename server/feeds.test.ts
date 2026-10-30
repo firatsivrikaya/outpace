@@ -43,7 +43,7 @@ describe('feed parsers on saved responses', () => {
   });
 
   it('Truncgil: gram gold Buying as the bid and Selling as the ask', () => {
-    expect(parseTruncgil(JSON.parse(fixture('truncgil-today.json')))).toEqual({ day: '2026-10-29', bid: 6515.77, ask: 6516.58 });
+    expect(parseTruncgil(JSON.parse(fixture('truncgil-today.json')))['GOLD:GAUTRY']).toEqual({ day: '2026-10-29', bid: 6515.77, ask: 6516.58 });
   });
 
   it('CPI: July 1.78%, August 1.84%, September 1.84%, chained onto 100 on 1 July', () => {
@@ -76,6 +76,35 @@ describe('gram gold', () => {
     expect(at(gram, d('2025-10-27')).bid).toBeCloseTo(5250, 9);
     expect(at(gram, d('2025-10-28'))).toEqual({ bid: 5355, ask: 5360, estimated: false });
     expect(at(gram, d('2025-10-28')).bid / at(gram, d('2025-10-27')).bid - 1).toBeCloseTo(5100 / 5000 - 1, 12);
+  });
+});
+
+describe('gold coins', () => {
+  const body = {
+    Update_Date: '2026-10-30 13:46:02',
+    GRA: { Buying: 6390, Selling: 6391 },
+    CEYREKALTIN: { Buying: 10169, Selling: 10404 },
+    YIA: { Buying: 5796, Selling: 5803 },
+    TAMALTIN: { Buying: 0, Selling: 0 },
+  };
+
+  it('reads each dealer quote and leaves out one with no price', () => {
+    const quotes = parseTruncgil(body);
+    expect(quotes['GOLD:CEYREK']).toEqual({ day: '2026-10-30', bid: 10169, ask: 10404 });
+    expect(quotes['GOLD:BILEZIK22']).toEqual({ day: '2026-10-30', bid: 5796, ask: 5803 });
+    expect(quotes['GOLD:TAM']).toBeUndefined();
+  });
+
+  it('refuses a response with no gram gold', () => {
+    expect(() => parseTruncgil({ Update_Date: '2026-10-30 13:46:02' })).toThrow();
+  });
+
+  it('a coin’s history moves with gram gold at the dealer’s level: ₺5,000 → ₺5,100 grams, first quote ₺8,500', () => {
+    const usdtry = series('step', [{ day: d('2025-10-27'), bid: 1, ask: 1 }]);
+    const xau = [{ day: d('2025-10-27'), bid: 5000 * 31.1035 }, { day: d('2025-10-28'), bid: 5100 * 31.1035 }];
+    const coin = gramSeries(xau, usdtry, [{ day: d('2025-10-28'), bid: 8500, ask: 8700 }]);
+    expect(at(coin, d('2025-10-27')).bid).toBeCloseTo((8500 * 5000) / 5100, 9);
+    expect(at(coin, d('2025-10-28'))).toEqual({ bid: 8500, ask: 8700, estimated: false });
   });
 });
 
