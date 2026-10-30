@@ -25,6 +25,9 @@ export interface Asset {
   priceSeries: string;
 }
 
+// The exchanges Alpaca prices.
+export const US_MARKETS = ['NASDAQ', 'NYSE', 'NYSEARCA', 'AMEX', 'BATS'];
+
 export const cashOf = (ccy: Ccy) => `CASH:${ccy}` as AssetId;
 
 // Cash is held like any other asset, at a price of 1 in its own currency.

@@ -58,4 +58,5 @@ createServer((req, res) => {
   } catch (e) {
     send(res, 500, { error: e instanceof Error ? e.message : 'View failed' });
   }
-}).listen(PORT, () => console.log(`Outpace API on http://localhost:${PORT}`));
+// There is no login yet, so a real portfolio stays on this machine.
+}).listen(PORT, '127.0.0.1', () => console.log(`Outpace API on http://localhost:${PORT}`));

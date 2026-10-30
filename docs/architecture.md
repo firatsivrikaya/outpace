@@ -98,7 +98,7 @@ Every asset is `MARKET:SYMBOL` (see `PRODUCT.md`). The catalog is refreshed from
 
 ## Imports preview, then commit, and can be undone
 
-An import first shows a preview: new rows, duplicates, unknown symbols with candidates, and cash balances checked against the statement. Each row has a stable key, so importing the same file twice changes nothing. A failed balance check or negative cash shows as a problem on the view. That is how a missing deposit becomes visible instead of quietly inflating returns.
+The first importer is the command `server/import-midas.ts`, which previews by default and only contacts Alpaca with `--commit`. A preview page in the app is still to come. An import first shows a preview: new rows, duplicates, unknown symbols with candidates, and cash balances checked against the statement. Each row has a stable key, so importing the same file twice changes nothing. A failed balance check or negative cash shows as a problem on the view. That is how a missing deposit becomes visible instead of quietly inflating returns.
 
 ## What changes in the current slice
 

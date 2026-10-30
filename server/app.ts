@@ -1,6 +1,6 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { CASH_ASSETS, PERIODS, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
-import { alpaca, closesOf, dividendsOf } from './feeds/alpaca.ts';
+import { CASH_ASSETS, PERIODS, US_MARKETS, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
+import { alpaca, closesOf, dividendsOf, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, GRAM_LIVE_SERIES, gramSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
@@ -17,6 +17,7 @@ export const FEEDS: Feed[] = [tefas, tcmb, binance, truncgil, cpi, alpaca];
 // asset's price series, then by its market.
 const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string): Series }> = {
   CASH: { source: null, build: () => FLAT },
+  ...Object.fromEntries(US_MARKETS.map((m) => [m, { source: alpaca.id, build: (store: MarketDb, _fx: FxSeries, id: string) => series('step', store.points(id)) }])),
   TEFAS: { source: tefas.id, build: (store, _fx, id) => series('step', store.points(id)) },
   'GOLD:GAUTRY': {
     source: truncgil.id,
@@ -29,11 +30,14 @@ const pricing = (a: Asset) => PRICES[a.priceSeries] ?? PRICES[a.market];
 // What the ledgers will look up: every entry's day, the start of every period, and the TEFAS funds they touch.
 export function needOf(ledgers: Txn[][], today: Day): Need {
   const txns = ledgers.flat();
-  const funds = txns.flatMap((t) => ('asset' in t && t.asset?.startsWith('TEFAS:') ? [t.asset.slice('TEFAS:'.length)] : []));
+  const held = txns.flatMap((t) => ('asset' in t && t.asset ? [t.asset.split(':')] : []));
+  const funds = held.filter(([market]) => market === 'TEFAS').map(([, symbol]) => symbol);
+  const stocks = held.filter(([market]) => US_MARKETS.includes(market)).map(([, symbol]) => symbol);
   return {
     today,
     days: [...txns.map((t) => t.day), ...PERIODS.map((p) => windowOf(p, today, txns).t0), today],
     funds: [...new Set(funds)],
+    stocks: [...new Set(stocks)],
   };
 }
 
@@ -52,6 +56,8 @@ const CLASS_OF: Record<string, ClassId> = {
   NASDAQ: 'us',
   NYSE: 'us',
   NYSEARCA: 'us',
+  AMEX: 'us',
+  BATS: 'us',
 };
 
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
@@ -70,7 +76,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   // Each benchmark is measured in its own currency. An index whose prices have not arrived yet is left out.
   const index = (id: string, en: string, tr: string, symbol: string): Benchmark[] => {
     const closes = store.points(closesOf(symbol));
-    return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(closes, store.points(dividendsOf(symbol))) }];
+    return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(closes, store.points(dividendsOf(symbol)), store.points(splitsOf(symbol))) }];
   };
   const benchmarks: Benchmark[] = [
     { id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries },

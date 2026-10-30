@@ -78,14 +78,16 @@ export function splice(proxy: Point[], real: Point[]): Point[] {
 }
 
 // What a holder who reinvests every dividend has, as an index: on each ex-date the dividend buys more at that
-// day's close. Closes and dividends are both per share and unadjusted.
-export function totalReturn(closes: Point[], dividends: Point[]): Series {
+// day's close. Closes and dividends are both per share and unadjusted; a split's ratio (new shares per old)
+// carries the index across the day the price is cut.
+export function totalReturn(closes: Point[], dividends: Point[], splits: Point[] = []): Series {
   const paid = new Map(dividends.map((d) => [d.day, d.bid]));
+  const split = new Map(splits.map((s) => [s.day, s.bid]));
   const sorted = [...closes].sort((a, b) => (a.day < b.day ? -1 : 1));
   let level = 1;
   const points = sorted.map((p, i) => {
     if (i > 0) {
-      level *= (p.bid + (paid.get(p.day) ?? 0)) / sorted[i - 1].bid;
+      level *= ((p.bid + (paid.get(p.day) ?? 0)) * (split.get(p.day) ?? 1)) / sorted[i - 1].bid;
     }
     return { day: p.day, bid: level };
   });

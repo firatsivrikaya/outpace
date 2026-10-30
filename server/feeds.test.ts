@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { needOf, tick } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { AssetId, Day, Txn } from './domain.ts';
-import { parseBars, parseDividends } from './feeds/alpaca.ts';
+import { parseBars, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, parseCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { gramSeries, parseKlines, parseTruncgil } from './feeds/gold.ts';
@@ -88,6 +88,13 @@ describe('benchmarks', () => {
     expect(() => parseBars({ message: 'forbidden' })).toThrow();
   });
 
+  it('Alpaca: a 10-for-1 split is a ratio of 10 on its ex-date, and total return looks through it', () => {
+    const actions = { corporate_actions: { forward_splits: [{ symbol: 'ABC', ex_date: '2026-01-02', new_rate: 10, old_rate: 1 }] } };
+    expect(parseSplits(actions)).toEqual({ ABC: [{ day: '2026-01-02', bid: 10 }] });
+    const tr = totalReturn([{ day: d('2026-01-01'), bid: 1000 }, { day: d('2026-01-02'), bid: 101 }], [], [{ day: d('2026-01-02'), bid: 10 }]);
+    expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
+  });
+
   it('total return reinvests a dividend at the ex-date close: 100 → 98 with a 3 paid is +1%', () => {
     const tr = totalReturn(
       [{ day: d('2026-01-01'), bid: 100 }, { day: d('2026-01-02'), bid: 98 }, { day: d('2026-01-03'), bid: 99 }],
@@ -99,7 +106,7 @@ describe('benchmarks', () => {
 });
 
 describe('refresh', () => {
-  const need: Need = { today: d('2026-10-29'), days: [d('2026-10-29')], funds: ['TTE'] };
+  const need: Need = { today: d('2026-10-29'), days: [d('2026-10-29')], funds: ['TTE'], stocks: [] };
   const ok = (async () => new Response(fixture('tefas-tte.json'))) as unknown as typeof fetch;
   const down = (async () => new Response('', { status: 503 })) as unknown as typeof fetch;
 
@@ -145,7 +152,7 @@ describe('refresh', () => {
       }
       return new Response('', { status: 404 });
     }) as unknown as typeof fetch;
-    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [] };
+    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [], stocks: [] };
     await refresh(tcmb, { store, fetch: fetchFn, need: weekend }, 0);
     expect(asked.map((u) => u.split('/').at(-1))).toEqual(['today.xml', '26102025.xml', '25102025.xml', '24102025.xml']);
     expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2025-10-24', '2026-10-27']);
@@ -165,6 +172,7 @@ describe('the scheduler', () => {
   it('needs every entry day, every period start, today, and the funds the ledgers hold', () => {
     const need = needOf([[buy]], d('2026-10-29'));
     expect(need.funds).toEqual(['TTE']);
+    expect(needOf([[{ ...buy, asset: 'NYSEARCA:SPY' as AssetId }]], d('2026-10-29')).stocks).toEqual(['SPY']);
     expect(need.days).toEqual(expect.arrayContaining(['2025-02-10', '2025-02-09', '2025-12-31', '2026-09-29', '2026-10-28', '2026-10-29']));
   });
 

@@ -8,6 +8,7 @@ export interface Need {
   today: Day;
   days: Day[];
   funds: string[];
+  stocks: string[];
 }
 
 export interface Pull {
