@@ -21,7 +21,6 @@ import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
 import { useView } from './lib/useView.ts';
 import { Assets } from './pages/Assets.tsx';
-import { Import } from './pages/Import.tsx';
 import { Transactions } from './pages/Transactions.tsx';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -45,7 +44,7 @@ function useTheme(initial: Theme) {
   return [theme, setTheme] as const;
 }
 
-const PAGES = ['/', '/transactions', '/assets', '/import'];
+const PAGES = ['/', '/transactions', '/assets'];
 
 function usePage() {
   const [path, setPath] = useState(PAGES.includes(location.pathname) ? location.pathname : '/');
@@ -151,8 +150,6 @@ export function App() {
         <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} onChange={() => void reload()} />
       ) : page === '/assets' ? (
         <Assets lang={lang} s={s} />
-      ) : page === '/import' ? (
-        <Import s={s} onChange={() => void reload()} />
       ) : view ? (
         <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} />
       ) : (
@@ -189,10 +186,7 @@ function Empty({ s, go }: { s: (typeof STRINGS)['en']; go: (to: string) => void 
       <h1 className="text-2xl font-semibold tracking-tight">{s.empty.title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{s.empty.note}</p>
       <div className="mt-6 flex justify-center gap-3">
-        <Button onClick={() => go('/import')}>{s.empty.imp}</Button>
-        <Button variant="outline" onClick={() => go('/transactions')}>
-          {s.empty.add}
-        </Button>
+        <Button onClick={() => go('/transactions')}>{s.empty.add}</Button>
       </div>
     </main>
   );

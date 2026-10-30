@@ -8,8 +8,7 @@ import { binance, dealerSeries, truncgil, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
-import type { AssetView, ClassId, EntryView, HoldingView, ImportPreview, View } from '../shared/view.ts';
-import { parseMidas } from './import/midas.ts';
+import type { AssetView, ClassId, EntryView, HoldingView, View } from '../shared/view.ts';
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
@@ -199,30 +198,3 @@ export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, 
   ledger.record(t);
   return t;
 }
-
-const resolverOf = (market: MarketDb) => {
-  const usable = new Map(market.assets().filter((a) => US_MARKETS.includes(a.market)).map((a) => [a.symbol, a.id]));
-  return (symbol: string) => usable.get(symbol) ?? null;
-};
-
-export function previewMidas(market: MarketDb, text: string): ImportPreview {
-  const { txns, skipped, unrecognised, unknown } = parseMidas(text, resolverOf(market));
-  const kinds: Record<string, number> = {};
-  for (const t of txns) {
-    kinds[t.kind] = (kinds[t.kind] ?? 0) + 1;
-  }
-  return { entries: txns.length, kinds, skipped, unrecognised, unknown };
-}
-
-// Writes nothing unless every row can be placed. Rerunning a file changes nothing.
-export function commitMidas(market: MarketDb, ledger: Ledger, text: string) {
-  const { txns, unknown, unrecognised } = parseMidas(text, resolverOf(market));
-  if (unknown.length > 0 || unrecognised > 0) {
-    throw new Error('Some rows cannot be placed yet');
-  }
-  txns.forEach((t) => ledger.record(t));
-  return txns.length;
-}
-
-export const undoMidas = (ledger: Ledger) => ledger.transactions().filter((t) => t.broker === 'midas').forEach((t) => ledger.remove(t.id));
-

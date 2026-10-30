@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, commitMidas, entriesOf, previewMidas, searchAssets, tick, undoMidas, view } from './app.ts';
+import { addEntry, entriesOf, searchAssets, tick, view } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE } from './domain.ts';
 
@@ -118,18 +118,6 @@ createServer(async (req, res) => {
     }
     if (req.method === 'DELETE' && url.pathname.startsWith('/api/v1/entries/')) {
       ledger.remove(decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));
-      return send(res, 200, {});
-    }
-    if (route === 'POST /api/v1/import/midas/preview') {
-      return send(res, 200, previewMidas(market, await bodyOf(req)));
-    }
-    if (route === 'POST /api/v1/import/midas') {
-      const entries = commitMidas(market, ledger, await bodyOf(req));
-      void schedule();
-      return send(res, 200, { entries });
-    }
-    if (route === 'DELETE /api/v1/import/midas') {
-      undoMidas(ledger);
       return send(res, 200, {});
     }
     if (url.pathname.startsWith('/api/')) {

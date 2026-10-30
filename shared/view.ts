@@ -118,15 +118,6 @@ export interface EntryView {
   tax?: number;
 }
 
-export interface ImportPreview {
-  entries: number;
-  kinds: Record<string, number>;
-  skipped: number;
-  unrecognised: number;
-  // Tickers the asset list doesn't know; their rows would be left out.
-  unknown: string[];
-}
-
 export interface View {
   today: string;
   sample: boolean;

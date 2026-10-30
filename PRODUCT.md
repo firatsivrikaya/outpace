@@ -27,7 +27,7 @@ Every holding and the total are shown three ways from the same numbers: return i
 - Quick checks on the phone during the day, and longer reviews on desktop.
 - Prices come from flaky, unofficial Turkish sources (TEFAS, İş Yatırım, Kapalıçarşı quotes). When a source fails the app shows the last good value with its time, so the user always needs to see how fresh each price is.
 - TEFAS funds price once a day, BIST is delayed, CPI is monthly and published around the 3rd. Different holdings are fresh to different degrees at any moment.
-- History arrives by importing broker exports, starting with Midas.
+- History is entered as transactions: buys, sells, deposits, conversions, dividends and interest.
 
 ## Capabilities and Constraints
 

@@ -94,11 +94,7 @@ Web, the installed PWA, and later Tauri and Capacitor run the same React build. 
 
 ## Assets have one id, and search folds Turkish properly
 
-Every asset is `MARKET:SYMBOL` (see `PRODUCT.md`). The catalog is refreshed from the TEFAS fund list, BIST listings, Alpaca and BTCTurk, with the `GOLD:*` and `CASH:*` codes built in. Search matches tickers and English and Turkish names. It folds with Turkish rules: SQLite's diacritic removal does not map ı to i, so "yollari" would miss "Yolları" without it. Broker symbols map through an alias table in the ledger, so a Midas `AAPL` becomes `NASDAQ:AAPL` once.
-
-## Imports preview, then commit, and can be undone
-
-An import first shows a preview: new rows, duplicates, unknown symbols with candidates, and cash balances checked against the statement. Each row has a stable key, so importing the same file twice changes nothing. A failed balance check or negative cash shows as a problem on the view. That is how a missing deposit becomes visible instead of quietly inflating returns.
+Every asset is `MARKET:SYMBOL` (see `PRODUCT.md`). The catalog is refreshed from the TEFAS fund list, BIST listings, Alpaca and BTCTurk, with the `GOLD:*` and `CASH:*` codes built in. Search matches tickers and English and Turkish names. It folds with Turkish rules: SQLite's diacritic removal does not map ı to i, so "yollari" would miss "Yolları" without it. 
 
 ## What changes in the current slice
 
