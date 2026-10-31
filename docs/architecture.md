@@ -1,112 +1,222 @@
-# Outpace architecture
+# Architecture
 
-Outpace answers one question for every holding, every asset class and the whole portfolio: what is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, the S&P 500 and the Nasdaq 100. This page explains the shape that answers it and why. Two independent design candidates (pstack architect, October 2026) reached the same shape on their own, so most of it is consensus, not taste.
+Outpace as of October 2026: structure, runtime model, failure behaviour, trust boundary and the decisions behind them, then each part in detail. What the app does is in the [README](../README.md), what it can't do is in [limits](limits.md), and what's next is in the [roadmap](../ROADMAP.md).
 
-## Every return is a comparison with a shadow
+## System context
 
-A return is "how much more you have than a shadow portfolio". The shadow takes the same money, moved on the same days, and holds it in a series instead. `outpace()` in `server/outpace.ts` computes it:
+A self-hosted, single-user portfolio tracker for Turkish investors. It answers one question for every holding and for the whole portfolio: what is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, the S&P 500 and the Nasdaq 100.
+
+About 5k lines of TypeScript plus 105 tests, in three parts:
+
+- **Server** (`server/`): Node with its built-in SQLite. It holds the ledger, fetches prices on a schedule and computes every number.
+- **Web app** (`web/`): React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
+- **Wire types** (`shared/view.ts`): the one module both sides import.
+
+Outside sources: TEFAS, İş Yatırım, Binance, TCMB (rates and TÜFE) and Alpaca. Only Alpaca needs keys. The ledger never goes to any of them. Alpaca and Binance receive tickers, never quantities or amounts.
+
+## Runtime topology
+
+`npm start` runs `vite build`, then one Node process on `127.0.0.1:8790`. That process serves the API, serves the built app from `dist/`, and runs the price scheduler. There are no other services.
+
+`npm run dev` (`server/dev.ts`) runs the same server plus Vite on port 5317. Don't run both, because two schedulers would write to the same database.
+
+If the port is taken, the server exits instead of staying alive with a scheduler and no way in.
+
+## Core abstractions
+
+| Abstraction | Where | What it is |
+|---|---|---|
+| `Txn` | `server/domain.ts` | What a person or broker did: `buy`, `sell`, `deposit`, `withdraw`, `convert`, `dividend`, `interest`, `fee` or `depositOpen`. Parsed at the boundary by `parseTxn`. |
+| `Posting` | `server/ledger.ts` | One balanced leg of a transaction, on a `holding`, `income`, `expense` or `external` account. Only `expand()` makes them. |
+| `Scope` | `server/ledger.ts` | The whole portfolio or one asset. `inside()` says which accounts belong to it. |
+| `Series` | `server/series.ts` | Dated points read with `at()`. `step` carries the last point forward, and `cpi` interpolates. |
+| `Convert` | `server/money.ts` | Currency conversion at bank sides, always through the home currency. |
+| `Feed` | `server/feeds/feed.ts` | One outside source: how long a fetch stays good, how far it may lag, what it still needs, and how to pull. |
+| `Asset` | `server/domain.ts` | `MARKET:SYMBOL`, with a unit, a quote currency, names and a price series. |
+| `View` | `shared/view.ts` | Everything the screens show, every period at once, already computed. |
+
+### Every return is a comparison with a shadow
+
+The shadow takes the same money, moved on the same days, and holds it in a series instead. `shadow()` in `server/outpace.ts` computes it:
 
 ```
 ahead = v1 / (v0 · S(t1)/S(t0) + Σ fᵢ · S(t1)/S(tᵢ)) − 1
 ```
 
-A yardstick is a currency plus a series. Each yardstick fixes both:
+A yardstick is a currency plus a series:
 
 | Yardstick | Currency | Series |
 |---|---|---|
 | TRY return | home (TRY) | flat |
 | USD return | USD | flat |
-| Real return | home | home CPI (TÜFE) |
+| Real return | home | TÜFE |
 | S&P 500 | USD | SPY total return |
 | Nasdaq 100 | USD | QQQ total return |
 
-The user's profile derives the list, so a user outside Turkey changes settings, not code.
+Each yardstick is measured once, in its own currency. The TRY/USD switch changes money amounts, never a percentage. At bank sides a verdict in lira and one in dollars differ by up to the spread, so fixing the currency removes the ambiguity.
 
-Each yardstick is measured once, in its own currency. The TRY/USD display switch changes money amounts and never a percentage. An earlier claim that a benchmark verdict is the same measured in lira or dollars only holds when bid equals ask: at bank sides the two differ by up to the spread. Fixing the currency per yardstick removes the ambiguity.
+### Three ways to measure a return
 
-The portfolio's headline is the shadow ratio, a public-market-equivalent measure: did my money, moved when I moved it, beat X? Over a shorter window its percentage is time-weighted, with new money joining at the end of its day, so a large deposit doesn't water down what was already invested. The gain in money is the same either way. A single holding since purchase shows what brokers and tickr show: the open lots against what they cost, oldest lots sold first, fees apart. Over a shorter window it shows a time-weighted return, chained between the days money moved. The shadow ratio cannot do this job: it divides by the money still in, so a position traded in and out divides by almost nothing, and real QQQM trades showed +619.7%.
+`buildReport()` in `server/report.ts` picks one per scope and period. The shadow alone can't do every job.
 
-## Flows are whatever crosses the scope's boundary
+| Scope and period | Method | Why |
+|---|---|---|
+| Total, since purchase | Shadow ratio | Answers "did my money, moved when I moved it, beat X?" |
+| Total, shorter period | `timeWeighted` | A large deposit otherwise waters down what was already invested. |
+| Holding, since purchase | `sinceBought`: open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing: real trades gave +619.7%. |
+| Holding, shorter period | `timeWeighted` | The same reason. |
+| Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. |
 
-The slice in `server/report.ts` treats every buy as new money. That is right only while cash is not tracked. Once the Midas import arrives, lira goes in, gets converted to dollars, buys QQQM, and pays dividends net of withholding. A buy paid from cash already in the portfolio is not new money, and neither is a conversion.
+`timeWeighted` chains the days between flows, with marks at `day − 1` and `day`, and new money joins at the end of its day. The gain in money is always `v1 − worth`, so it's the same whichever percentage is shown.
 
-The fix is a double-entry ledger:
+### Flows are whatever crosses the scope's boundary
 
-- A transaction is what a person or a broker did: `buy`, `sell`, `deposit`, `withdraw`, `convert`, `dividend`, `interest`, `fee`, `transfer`, `split`, `depositOpen` or `depositClose`.
-- One exhaustive function, `expand(txn)`, turns it into balanced postings on accounts: `holding(broker, asset)`, `income(of)`, `expense(of)` and `external`. Cash is a holding of `CASH:USD`, valued like any other asset at a price of 1 in its own currency.
-- `expand` is the only code that makes postings, and it rejects an entry that does not balance. Both candidates named an unbalanced entry as the biggest risk, so balance is a hard check at write time, not a test-only property.
-- Entries are never changed in place. An edit supersedes the old entry, which gives undo and import rollback with no extra code.
-
-A scope is the portfolio, an asset class, one asset or one broker. One rule, `inside(scope, account)`, decides what belongs to it. The flow into a scope is the value of the postings that cross its boundary on their own day:
-
-- A dividend leaves the QQQM scope, so it counts in QQQM's return, but it stays inside the portfolio, so it is not a contribution.
+- A dividend leaves the QQQM scope, so it counts in QQQM's return. It stays inside the portfolio, so it isn't new money.
 - A conversion's spread is a loss, not a withdrawal.
-- A manual buy of gold coins with `funding: 'external'` is a deposit and a buy in one entry.
+- A buy with `funding: 'external'` is a deposit and a buy in one entry.
 
-No transaction kind needs its own branch in the return code.
+No transaction kind has its own branch in the return code.
 
-## Prices are series, and a derived price is as fresh as its inputs
+### Lots
 
-Every price is a dated series, and one function, `priceSpecOf(asset)`, says how each asset gets its price. The building blocks:
+`positions()` in `server/report.ts` walks the ledger first in, first out. A day's buys sort before its sells, fees stay out of cost, and a sold-out position is forgotten. Cash keeps lots too, built from its postings. Interest arrives at zero cost, so it shows as a return. A balance that dips below zero is tracked, and the next arrival fills that hole before it becomes a lot.
 
-- `observed` is a stored point, carried forward.
-- `cross` multiplies series. Gram gold is the PAXG ounce price × USDTRY ÷ 31.1035.
-- `chain` turns monthly CPI changes into an index and estimates the open month.
-- `totalReturn` combines raw closes and distributions.
-- `accrual` values a term deposit from its terms.
+Splits are never stored in entries. Entries keep the quantities traded and prices stay raw, and `grownBy()` scales a quantity between two days.
 
-Every quote carries its day, the time it was observed, an `estimated` flag and its sources. A derived price inherits these from its inputs, so gram gold is as fresh as its stalest input with no extra bookkeeping.
+## Concurrency
 
-Benchmarks store raw closes plus dividends and splits, not adjusted closes. Providers rewrite adjusted closes backwards after every dividend, so stored adjusted points from different days would drift apart without anything failing visibly.
+Node runs one thread, and `node:sqlite` is synchronous, so a request never sees a half-applied write.
 
-## Market data and ledgers live in separate files with one writer each
+The scheduler in `server/index.ts` never overlaps itself. A pass starts a minute after the last one ends, or at once after a write. A write during a pass sets a flag, and one more pass follows. Feeds in a pass run in parallel, but they write different series.
 
-- `data/market.db` holds the asset catalog, price points and the fetch log, with no user column. Only the fetch scheduler writes to it.
-- `data/users/<id>.db` holds one user's ledger, profile and import batches. Only that user's API handlers write to it, through `ledgers.for(user)`.
+Each file has one writer: only the scheduler writes market prices, and only API handlers write to the ledger.
 
-No query can forget a `WHERE user_id`, because a user's data is a separate file. Deleting an account removes one file, and a backup copies one. Single-user today means one file, `default`. `market.db` is backed up like the ledgers, so a rebuild doesn't have to fetch every series again. `backUp()` in `server/backup.ts` copies both files into a dated folder after a scheduler pass, once a day, and keeps 14 days. `OUTPACE_BACKUPS` in `.env.local` names the folder, which sits outside the repo. These copies sit on the same disk, so they cover mistakes and corrupt files, not a failed disk.
+## Consistency and failure
 
-## Fetching runs on a schedule, never on a request
+- **Balance is enforced at write time.** `record()` runs `expand()`, which refuses an entry whose postings don't sum to zero. No ledger can hold an unbalanced entry.
+- **Entries are immutable.** A correction would supersede the old row. A removal is a tombstone row with body `null`. Both queries and history stay simple, and an entry can come back.
+- **Holdings are derived.** Nothing computed is stored, so a fixed calculation corrects every past figure at once.
+- **Writes are keyed by `(series, day)`,** so a repeated or crashed fetch is harmless.
+- **A failed fetch only logs.** The last good value stays, and the source shows as failed. Parsers reject values that aren't positive, and rates whose ask is below the bid. There's no check for an implausible jump.
+- **Freshness is computed,** by `stateOf()` in `feed.ts`:
 
-Each source declares when it publishes: intraday, daily after a set hour, or monthly. Each pass works out the jobs from the schedules, the fetch log and what the ledgers need (`needOf()`), and starts a minute after the previous pass ends. Adding a TEFAS fund you have never held creates a backfill job on the next tick. Writes are keyed by `(series, day)`, so a repeated or crashed job is harmless.
+| State | Meaning |
+|---|---|
+| Live | The newest point is within the source's allowed lag. |
+| Pending | The fetch works, but the newest point is older than that, for example before an evening publication. |
+| Stale | No good fetch for three times the source's TTL. |
+| Failed | The last attempt errored, or nothing has ever been fetched. |
 
-Freshness is computed, not stored:
+- **The view has no fallback.** Before the first scheduler pass it answers 503 and the client retries, and the same happens when a new entry needs a rate that hasn't arrived. When the server is down the screen says so. The made-up portfolio only appears with `?sample`.
+- **Backups are written whole.** `backUp()` writes to `<day>.partial` with `VACUUM INTO` and renames it only when every file is done. Running twice on a day changes nothing.
 
-- **Live** means the newest expected value is in.
-- **Pending** means the next value is not due yet, for example TEFAS before its evening publication.
-- **Stale** means a value is overdue.
-- **Failed** means the last attempt errored.
+## Trust boundary
 
-A failed fetch writes only to the log, so the last good value stays without special code. An adapter rejects a value that is not positive, or where the ask is below the bid. A move of more than 50% against the last point is held as suspect.
+The server binds to `127.0.0.1` because there is no login. Anything that can reach the port can read and change the ledger. Opening it to a network needs a login first.
 
-## Clients receive one view document and do no maths
+External input is parsed at the edge: `parseTxn`, `parseDay` and `parseCcy` for requests, and one parser per feed for responses. Inside those, code trusts its types. Static files are served only from `dist/`.
 
-`GET /api/v1/view` returns everything the main screen needs in one payload:
+Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger data never goes into fixtures, commits or screenshots. Tests use made-up rows.
 
-- the holdings, and every period × scope × yardstick;
-- values in both display currencies;
-- source states as absolute times.
+## Key flows
 
-It carries an ETag built from the ledger and market versions. Switching period, display currency or return column needs no request. The client stores the last view in IndexedDB, so a phone opens at once and offline. Its age stays honest because times are absolute, not "minutes ago". Server-sent events announce changes.
+### Adding a transaction
 
-Web, the installed PWA, and later Tauri and Capacitor run the same React build. The wrapped apps differ only in the server address and where the device token is kept. The device token used to pair a native app is also the route to accounts. Wire types live in one shared module, and routes sit under `/v1`, because an installed app will meet a self-hosted server of a different version.
+1. The form posts to `/api/v1/entries`. Assets come from search, so the id is real.
+2. `addEntry()` parses it, creates a TEFAS or BIST asset on first use, and refuses a sale above what was held that day, splits included.
+3. `record()` checks the balance and stores it.
+4. The server starts a scheduler pass at once. `needOf()` sees any new fund, stock or date, and feeds backfill what's missing.
+5. The client reloads the view, retrying on a 503 until the rates are in.
 
-## Assets have one id, and search folds Turkish properly
+### Showing the overview
 
-Every asset is `MARKET:SYMBOL` (see `PRODUCT.md`). The catalog is refreshed from the TEFAS fund list, BIST listings, Alpaca and BTCTurk, with the `GOLD:*` and `CASH:*` codes built in. Search matches tickers and English and Turkish names. It folds with Turkish rules: SQLite's diacritic removal does not map ı to i, so "yollari" would miss "Yolları" without it. 
+The client fetches `/api/v1/view` every minute with its ETag. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times, so the same ledger and prices give the same bytes and an unchanged view costs a 304.
 
-## What changes in the current slice
+Switching period, currency or column needs no request.
 
-The slice's `outpace()`, `converter()`, series lookup and feeds stay. These change, in order. `npm start` builds the web app and runs one process on port 8790, on localhost only because there is no login yet. `npm run dev` runs the API and Vite together. All six steps are done: `server/ledger.ts` holds `expand()` and `inside()`, `data/market.db` and `data/users/default.db` are separate files, `tick()` in `server/app.ts` runs every minute, and `view()` only reads. The wire types are in `shared/view.ts`. The web app polls `/api/v1/view` every minute with its ETag and shows the sample portfolio only when the address has `?sample`. A currency is any ISO code: `DEFAULT_PROFILE` in `server/domain.ts` names the home currency and the display currencies, conversions pivot on home, and the client builds its currency toggle from the view. Profiles are not stored yet, and TCMB is still the only FX source, so a home other than lira has no rates to use. `server/feeds/bist.ts` stores BIST closes as traded and reads bonus issues from the jump between raw and adjusted prices. Holdings and cost basis grow through splits in `server/report.ts`, because entries keep the quantities traded and prices stay raw. Crypto uses Binance daily prices in `server/feeds/crypto.ts`. A term deposit is one entry: `accrual()` values it day by day, and `expand()` posts its payout on the maturity day. Gold products are valued at their pure gold content: the PAXG ounce × USD/TRY ÷ 31.1035 × grams of gold. `quotes` in `server/feeds/alpaca.ts` keeps each stock's latest trade, chosen across Alpaca's feeds by tickr's rule so the two apps show the same price. The same file stores raw closes and dividends, `totalReturn()` reinvests each dividend at its ex-date close. Server-sent events and the IndexedDB copy for offline use are still to come.
+### A scheduler pass
 
-1. Replace `report.ts`'s "every buy is a flow" with the ledger and the boundary rule. Start with hand-computed tests for buy-from-cash, a USD→TRY conversion at a broker rate, a dividend with withholding, and USD interest.
-2. Measure each yardstick in its own currency.
-3. Split the database into `market.db` and `users/default.db`, and move fetching from request time to the scheduler.
-4. Replace `/api/report` with `/api/v1/view`, and connect the web app to it.
-5. Make `Ccy` an open ISO code, and make the conversion pivot the home currency instead of TRY.
-6. Store SPY and QQQ as raw closes plus distributions.
+`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed, or a minute after a failure, or whenever `wants()` says the ledger needs points it doesn't have. After the first pass of a day, `backUp()` runs.
 
-## Open questions
+## Decisions
 
-- Should a manual buy default to `funding: 'external'`, or should the form require the choice? A wrong default skews every portfolio return.
-- Should returns longer than a year also show annualised?
+| Decision | Why |
+|---|---|
+| Double-entry ledger | A buy from existing cash isn't new money and a conversion isn't a withdrawal. The boundary rule handles both without special cases. |
+| Lots for holdings, not the shadow | The numbers must match tickr and brokers. The user's own broker figures disproved the alternative. |
+| Raw closes plus dividends and splits, not adjusted closes | Providers rewrite adjusted closes after every dividend, so stored points from different days would drift apart silently. |
+| Market data and ledgers in separate files | No query can forget a `WHERE user_id`. Removing a user removes a file. |
+| Fetching never happens during a request | A flaky Turkish source can't slow the screen. |
+| Clients do no maths | The web app and any later client can't disagree, and one payload serves every period. |
+| Gold from PAXG × the central bank rate | Both are sources the owner can name. Truncgil was removed because it couldn't be vouched for, and Nadir has no public feed. |
+| US prices by tickr's rule | Both apps must show the same price. Checked against tickr's own client: worst gap 0.153%. |
+| No runtime coupling to tickr | Validation reads tickr, but Outpace runs without it. |
+| Cash has no cost basis on screen | Holding a currency isn't an investment. Its value is its cost in its own currency. |
+| Reordering by arrows, not dragging | It works the same with a finger, a mouse and a keyboard. |
+| The app is started by hand | The owner's choice, so backups run after the first pass of each day it's on. |
+
+## Known risks
+
+- The shadow-based figures are pulled toward zero by recent money. See [limits](limits.md#returns).
+- TEFAS, TCMB and İş Yatırım are public pages, not contracted APIs, and can change without notice. A change shows up as a failed source, not a wrong price, as long as the parser rejects the new shape.
+- There's no check for an implausible jump in a price.
+- Backups share one disk with the live data.
+- Profiles aren't stored. `DEFAULT_PROFILE` applies, and a home other than lira has no rates to use.
+
+## Subsystems
+
+### Ledger (`server/ledger.ts`, `server/domain.ts`)
+
+`expand()` is one exhaustive switch. Legs may carry their own day, which is how a term deposit posts its payout on maturity from a single entry. `accrual()` values a deposit each day: simple interest on actual/365, after tax.
+
+### Reports (`server/report.ts`, `server/outpace.ts`)
+
+`windowOf()` turns a period into its start day. `buildReport()` returns the returns, benchmarks and holdings for one period. `positions()` returns lots, cost, trades and first purchase dates.
+
+### Feeds (`server/feeds/`)
+
+| File | Feeds | Notes |
+|---|---|---|
+| `tefas.ts` | `tefas` | At most 60 months per request. |
+| `bist.ts` | `bist` | Raw closes from İş Yatırım. A jump of 1.1× or more between raw and adjusted prices is stored as a bonus issue. |
+| `crypto.ts` | `crypto` | Binance daily USDT pairs. |
+| `gold.ts` | `binance` | PAXG ounce. `goldSeries()` and `PURE_GRAMS` derive each product. |
+| `tcmb.ts` | `tcmb` | `today.xml` plus the daily archive for past days, which skips days with no rate. |
+| `cpi.ts` | `cpi` | Chains TCMB's monthly table into an index. Each month's change lands on the 1st of the next month. |
+| `alpaca.ts` | `alpaca`, `catalog`, `quotes` | Closes, dividends and splits; the whole asset list; and the latest trade. `feedsAt()` and `latestPrice()` are tickr's rule. |
+
+`PRICES` in `server/app.ts` says how each asset's series is assembled and which source's age it shows. A US stock is its closes up to yesterday, then the latest trade.
+
+### Storage (`server/db.ts`)
+
+- `data/market.db`: assets, points, misses (days a source has no value for) and the source log.
+- `data/users/default.db`: entries and prefs, which currently hold the overview order.
+
+### API (`server/index.ts`)
+
+| Route | Does |
+|---|---|
+| `GET /api/v1/view` | The overview document, with ETag |
+| `GET /api/v1/assets?q=` | Search, folded with Turkish rules: SQLite's own folding doesn't map ı to i |
+| `GET`, `POST /api/v1/entries` | List and add entries |
+| `DELETE /api/v1/entries/:id` | Tombstone an entry |
+| `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal |
+| `PUT /api/v1/order` | Saves the overview order |
+
+Routes sit under `/v1`, because a later installed client could meet a server of a different version.
+
+### Web app (`web/src/`)
+
+`App.tsx` holds routing and the overview, `Holdings.tsx` the table and reorder mode, and `pages/` the Transactions and Assets screens. `lib/useView.ts` polls the view, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio. The theme is kept in `localStorage`. Language, period and column reset on reload, unless the address sets them with `?lang=`, `?period=` or `?show=`.
+
+## Where things live
+
+| To change | Look in |
+|---|---|
+| A transaction kind | `TXN_KINDS` and `Txn` in `server/domain.ts`, then `expand()` |
+| How a return is measured | `buildReport()` in `server/report.ts` |
+| A price source | `server/feeds/`, then `FEEDS` and `PRICES` in `server/app.ts` |
+| A built-in asset | `BUILT_IN_ASSETS` in `server/domain.ts`, and `PURE_GRAMS` for gold |
+| What the screens receive | `shared/view.ts`, then `view()` in `server/app.ts` |
+| Screen text | `web/src/lib/i18n.ts`, both languages |
+| Backups | `server/backup.ts` |
