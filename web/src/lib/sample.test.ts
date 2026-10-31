@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { PERIODS } from '../../../shared/view.ts';
+import { sampleView } from './sample.ts';
+
+describe('the sample portfolio', () => {
+  const view = sampleView(Date.parse('2026-10-31T12:00:00Z'));
+
+  it('is marked as a sample and prices everything', () => {
+    expect(view.sample).toBe(true);
+    expect(view.unpriced).toEqual([]);
+    expect(view.holdings.length).toBeGreaterThan(10);
+  });
+
+  it('has a usable figure for every period, with the warning it means to show', () => {
+    for (const p of PERIODS) {
+      expect(view.periods[p].returns.home.ret).toEqual(expect.any(Number));
+      expect(view.periods[p].returns.realUsd.ret).toEqual(expect.any(Number));
+    }
+    expect(view.sources.find((s) => s.id === 'bist')?.state).toBe('failed');
+  });
+
+  it('agrees with itself: a row’s return is its value against its cost', () => {
+    for (const h of view.holdings.filter((x) => x.costBasis && x.cls !== 'deposit')) {
+      const ret = view.periods.all.holdings[h.id].home.ret!;
+      expect(h.value.TRY / h.costBasis!.TRY - 1).toBeCloseTo(ret, 6);
+    }
+  });
+});

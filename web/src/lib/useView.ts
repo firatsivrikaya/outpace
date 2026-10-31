@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { View } from '../../../shared/view.ts';
-import { sampleView } from './sample.ts';
 
 const EVERY = 60_000;
 const RETRY = 5_000;
-const forceSample = new URLSearchParams(location.search).has('sample');
+export const forceSample = new URLSearchParams(location.search).has('sample');
 
 // The server's view, refetched every minute with its ETag so an unchanged view costs a 304. The made-up portfolio
 // only shows with ?sample in the address: when the server is down the screen says so.
 export function useView() {
-  const [view, setView] = useState<View | null>(forceSample ? sampleView() : null);
+  const [view, setView] = useState<View | null>(null);
   const [down, setDown] = useState(false);
   const [now, setNow] = useState(Date.now());
   const etag = useRef('');
@@ -40,6 +39,8 @@ export function useView() {
 
   useEffect(() => {
     if (forceSample) {
+      // Loaded only here, so the real app doesn't carry the sample or the server code that builds it.
+      void import('./sample.ts').then(({ sampleView }) => setView(sampleView()));
       const id = setInterval(() => setNow(Date.now()), EVERY);
       return () => clearInterval(id);
     }

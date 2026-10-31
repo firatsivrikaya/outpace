@@ -17,7 +17,7 @@ import { Holdings, minutesSince, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
-import { useView } from './lib/useView.ts';
+import { forceSample, useView } from './lib/useView.ts';
 import { Assets } from './pages/Assets.tsx';
 import { Transactions } from './pages/Transactions.tsx';
 
@@ -168,7 +168,7 @@ export function App() {
         </p>
       )}
       {page === '/transactions' ? (
-        view?.sample ? (
+        forceSample ? (
           <p className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-muted-foreground sm:px-6">{s.tx.sampleOnly}</p>
         ) : (
           <Transactions key={view?.today} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />

@@ -10,6 +10,7 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
+    "types": ["node"],
     "paths": { "@/*": ["./web/src/*"] }
   },
   "include": ["web/src", "shared"]

@@ -234,6 +234,13 @@ describe('what the app protects', () => {
     expect(await page.locator('form').count()).toBe(0);
   });
 
+  it('shows the sample portfolio through the real calculations', async () => {
+    await page.goto(`${app.url}/?sample`);
+    await page.getByText('Sample data').waitFor();
+    await page.getByRole('cell', { name: /QQQM/ }).waitFor();
+    await page.getByText(/İş Yatırım/).first().waitFor();
+  });
+
   it('survives a stray address', async () => {
     const res = await fetch(`${app.url}//`);
     expect(res.status).toBeLessThan(500);
