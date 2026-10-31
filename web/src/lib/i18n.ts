@@ -48,7 +48,8 @@ const tr = {
   title: 'Genel bakış',
   asOf: (date: string) => `${date} itibarıyla`,
   total: 'Toplam değer',
-  paidTotal: (v: string) => `Toplam maliyet ${v}`,
+  paidTotal: (v: string) => `Yatırılan para ${v}`,
+  allSources: 'Tüm fiyat kaynakları',
   // Turkish calls the lira TL; other currencies keep their code.
   inflation: (dollars: boolean, p: string) => `${dollars ? 'ABD enflasyonu' : 'Enflasyon'} ${p}`,
   periods: { d: 'Bugün', w: '1H', m: '1A', ytd: 'YB', y: '1Y', all: 'Alıştan beri' } as Record<Period, string>,
@@ -62,6 +63,9 @@ const tr = {
     note: 'Endeks çizgileri, aynı paranın aynı günlerde oraya gitseydi ne olacağını gösterir.',
     perYear: 'Yıllık getiri',
     aYear: (pct: string) => `yılda ${pct}`,
+    inTotal: (v: string) => `toplam ${v}`,
+    showIndices: 'Endeksleri göster',
+    hideIndices: 'Endeksleri gizle',
     realPerYear: 'Enflasyon sonrası, yıllık',
     theirs: (pct: string) => `Onun yıllık getirisi ${pct}`,
   },
@@ -69,7 +73,7 @@ const tr = {
   behind: (pts: string) => `${pts} geride`,
   oldPrices: 'Bazı fiyatlar güncel değil',
   holdings: 'Varlıklar',
-  cols: { asset: 'Varlık', qty: 'Miktar', price: 'Fiyat', bid: 'Alış', ask: 'Satış', value: 'Değer', ret: 'Getiri', real: 'Enflasyon sonrası' },
+  cols: { asset: 'Varlık', qty: 'Miktar', price: 'Fiyat', bid: 'Alış', ask: 'Satış', value: 'Değer', ret: 'Getiri', retTotal: 'Toplam getiri', real: 'Enflasyon sonrası' },
   show: 'Göster',
   reorder: { start: 'Sırala', done: 'Bitti', up: (name: string) => `${name} yukarı`, down: (name: string) => `${name} aşağı` },
   classes: {
@@ -91,7 +95,7 @@ const tr = {
     state === 'failed'
       ? `${name} yanıt vermiyor. Fiyatlar ${date} tarihli.`
       : state === 'stale'
-        ? `${name} fiyatları ${ago} güncellenmedi.`
+        ? `${name} fiyatları ${date} tarihli.`
         : `${name} bugünkü fiyatı henüz yayımlamadı. ${date} fiyatı kullanılıyor.`,
   unit: (h: Pick<HoldingView, 'unit' | 'cls'>, qty: string) =>
     h.unit === 'g'
@@ -126,6 +130,7 @@ const tr = {
     previewAmount: (amount: string, price: string, units: string) => `${amount}, ${price} fiyatla ${units} adet`,
     previewPrice: (day: string, from: string, to: string) => `${day}: ${from} yerine ${to}`,
     noPrice: 'Bu tarih için fiyat yok.',
+    noteHold: 'Fark, o tarihte giren veya çıkan para olarak kaydedilir, kâr ya da zarar olarak değil.',
     badNumber: 'Bu bir sayı değil. Örnek: 1.234,56',
     corrected: 'Fiyat düzeltildi.',
     undone: 'Düzeltme geri alındı.',
@@ -183,7 +188,8 @@ const en: typeof tr = {
   title: 'Overview',
   asOf: (date: string) => `As of ${date}`,
   total: 'Total value',
-  paidTotal: (v: string) => `Cost basis ${v}`,
+  paidTotal: (v: string) => `Money put in ${v}`,
+  allSources: 'All price sources',
   inflation: (dollars: boolean, p: string) => `${dollars ? 'US inflation' : 'Inflation'} ${p}`,
   periods: { d: 'Today', w: '1W', m: '1M', ytd: 'YTD', y: '1Y', all: 'Since purchase' },
   periodsShort: { d: 'Today', w: '1W', m: '1M', ytd: 'YTD', y: '1Y', all: 'All' },
@@ -196,6 +202,9 @@ const en: typeof tr = {
     note: 'The index lines show what the same money would be worth had it gone there on the same days.',
     perYear: 'Return a year',
     aYear: (pct: string) => `${pct} a year`,
+    inTotal: (v: string) => `${v} in total`,
+    showIndices: 'Show indices',
+    hideIndices: 'Hide indices',
     realPerYear: 'After inflation, a year',
     theirs: (pct: string) => `It made ${pct} a year`,
   },
@@ -203,7 +212,7 @@ const en: typeof tr = {
   behind: (pts: string) => `${pts} behind`,
   oldPrices: 'Some prices are not current',
   holdings: 'Holdings',
-  cols: { asset: 'Asset', qty: 'Qty', price: 'Price', bid: 'Bid', ask: 'Ask', value: 'Value', ret: 'Return', real: 'After inflation' },
+  cols: { asset: 'Asset', qty: 'Qty', price: 'Price', bid: 'Bid', ask: 'Ask', value: 'Value', ret: 'Return', retTotal: 'Total return', real: 'After inflation' },
   show: 'Show',
   reorder: { start: 'Reorder', done: 'Done', up: (name: string) => `Move ${name} up`, down: (name: string) => `Move ${name} down` },
   classes: {
@@ -224,7 +233,7 @@ const en: typeof tr = {
     state === 'failed'
       ? `${name} is not answering. Prices are from ${date}.`
       : state === 'stale'
-        ? `${name} prices were last updated ${ago}.`
+        ? `${name} prices are from ${date}.`
         : `${name} has not published today’s price yet. Using the ${date} price.`,
   unit: (h: Pick<HoldingView, 'unit' | 'cls'>, qty: string) =>
     h.unit === 'g' ? `${qty} g` : h.unit === 'piece' ? `${qty} pcs` : h.unit === 'share' ? `${qty} sh` : qty,
@@ -251,6 +260,7 @@ const en: typeof tr = {
     previewAmount: (amount: string, price: string, units: string) => `${amount} at ${price} is ${units} units`,
     previewPrice: (day: string, from: string, to: string) => `${day}: ${from} becomes ${to}`,
     noPrice: 'No price for this date.',
+    noteHold: 'The difference is recorded as money in or out on that date, not as a gain or loss.',
     badNumber: 'That isn\'t a number. For example: 1,234.56',
     corrected: 'Price corrected.',
     undone: 'Correction undone.',

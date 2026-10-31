@@ -12,9 +12,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { PERIODS, type Ccy, type Period, type View } from '../../shared/view.ts';
+import { PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
-import { Holdings, minutesSince, type Show } from './Holdings.tsx';
+import { Holdings, minutesSince, sourceAge, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
@@ -126,7 +126,7 @@ export function App() {
                 key={n}
                 variant={PAGES[i] === page ? 'secondary' : 'ghost'}
                 size="sm"
-                className="text-xs md:text-sm"
+                className="h-11 flex-1 text-xs md:h-8 md:flex-none md:text-sm"
                 aria-current={PAGES[i] === page ? 'page' : undefined}
                 onClick={() => go(PAGES[i])}
               >
@@ -218,6 +218,19 @@ function Empty({ s, go }: { s: (typeof STRINGS)['en']; go: (to: string) => void 
   );
 }
 
+function Sources({ sources, lang, now, s, f }: { sources: SourceView[]; lang: Lang; now: number; s: (typeof STRINGS)['en']; f: Format }) {
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1">
+      {sources.map((src) => (
+        <li key={src.id} className="flex items-center gap-2">
+          <span>{src.names[lang]}</span>
+          <Freshness state={src.state} label={sourceAge(src, now, s, f)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface OverviewProps {
   view: View;
   now: number;
@@ -245,6 +258,8 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   if (view.holdings.length === 0 && view.unpriced.length === 0) {
     return <Empty s={s} go={go} />;
   }
+  const reporting = view.sources.filter((src) => src.asOf !== null || src.error);
+  const late = reporting.filter((src) => src.state !== 'live');
   const dollars = ccy === 'USD';
   const ret = dollars ? tot.returns.usd : tot.returns.home;
   const real = dollars ? tot.returns.realUsd : tot.returns.real;
@@ -264,7 +279,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
           <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-6xl">{f.money(view.value[ccy], ccy)}</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {other && `${f.money(view.value[other], other)} · `}
-            {s.paidTotal(f.money(view.costBasis[ccy], ccy))}
+            {s.paidTotal(f.money(view.value[ccy] - view.periods.all.returns[dollars ? 'usd' : 'home'].gain, ccy))}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -284,12 +299,12 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
           <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.perYear : s.cols.ret}</p>
           <Signed value={shown ?? 0} text={f.pct(shown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
-          <p className="truncate text-xs text-muted-foreground">{f.gain(ret.gain, ccy)}</p>
+          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.inTotal(f.gain(ret.gain, ccy)) : f.gain(ret.gain, ccy)}</p>
         </div>
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
           <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : s.cols.real}</p>
           <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
-          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, f.pct(inflationShown, false)) : ''}</p>
+          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
         </div>
         {tot.benchmarks.filter((b) => b.id !== 'cpi' && b.id !== 'uscpi').map((b) => {
           const ahead = yearly ? (b.aheadPerYear ?? null) : b.ahead;
@@ -306,38 +321,39 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         })}
       </section>
 
-      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
-
       {view.unpriced.length > 0 && (
         <Alert className="border-warn-border bg-warn-bg text-foreground">
           <TriangleAlert className="text-warn" />
-          <AlertDescription>{s.noPrice(view.unpriced.join(', '))}</AlertDescription>
+          <AlertDescription className="text-foreground">{s.noPrice(view.unpriced.join(', '))}</AlertDescription>
         </Alert>
       )}
 
       {troubled.length > 0 && (
         <Alert className="border-warn-border bg-warn-bg text-foreground">
           <TriangleAlert className="text-warn" />
-          <AlertDescription>
+          <AlertDescription className="text-foreground">
             {troubled.map((x) => (
-              <p key={x.id}>{s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')}</p>
+              <p key={x.id}>
+                {s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')} {view.holdings.filter((h) => h.source === x.id).map((h) => h.ticker).join(', ')}
+              </p>
             ))}
           </AlertDescription>
         </Alert>
       )}
 
+      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
+
       <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onChanged={onChanged} />
 
-      <footer className="space-y-2">
-        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          {view.sources.filter((src) => src.asOf !== null || src.error).map((src) => (
-            <li key={src.id} className="flex items-center gap-2">
-              <span>{src.names[lang]}</span>
-              <Freshness state={src.state} label={src.fetchedAt ? s.ago(minutesSince(src.fetchedAt, now)!) : '—'} />
-            </li>
-          ))}
-        </ul>
-        <p className="text-xs text-muted-foreground">{s.footnote}</p>
+      <footer className="space-y-2 text-xs text-muted-foreground">
+        <Sources sources={late} lang={lang} now={now} s={s} f={f} />
+        <details>
+          <summary className="cursor-pointer">{s.allSources}</summary>
+          <div className="mt-2">
+            <Sources sources={reporting} lang={lang} now={now} s={s} f={f} />
+          </div>
+        </details>
+        <p>{s.footnote}</p>
       </footer>
     </main>
   );

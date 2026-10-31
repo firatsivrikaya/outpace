@@ -29,7 +29,7 @@ Everything else works with no keys.
 
 ## Overview
 
-The first page leads with the total value and what it cost. One row below it gives your return, your return after inflation, and how you stand against the S&P 500 and the Nasdaq 100. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
+The first page leads with the total value and the money you put in, so one minus the other is your gain. One row below it gives your return, your return after inflation, and how you stand against the S&P 500 and the Nasdaq 100. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
 
 **Value over time** draws your portfolio against the money you put in, inflation and both indices, over the chosen period. Point at it, or use the arrow keys, to read any day. Today has no chart. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
 

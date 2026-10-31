@@ -72,7 +72,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(closes, store.points(dividendsOf(symbol)), store.points(splitsOf(symbol))) }];
   };
   const benchmarks: Benchmark[] = [
-    { id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries },
+    { id: 'cpi', names: { en: 'Turkish inflation', tr: 'TÜFE' }, ccy: home, series: cpiSeries },
     ...(usCpiSeries.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD', series: usCpiSeries }] : []),
     ...index('spx', 'S&P 500', 'S&P 500', 'SPY'),
     ...index('ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),

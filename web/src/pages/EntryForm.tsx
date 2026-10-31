@@ -169,13 +169,6 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
           <Labelled label={s.detail.tradeCols.day}>
             <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
           </Labelled>
-          <Labelled label={s.tx.fields.ccy}>
-            <NativeSelect value={ccy} onChange={(e) => setCcy(e.target.value)}>
-              {CCYS.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </NativeSelect>
-          </Labelled>
           {fields.map((k) =>
             k === 'asset' ? (
               <Labelled key={k} label={s.tx.fields.asset} className="col-span-2">
@@ -221,6 +214,13 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               </Labelled>
             ),
           )}
+          <Labelled label={s.tx.fields.ccy}>
+            <NativeSelect value={ccy} onChange={(e) => setCcy(e.target.value)}>
+              {CCYS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </NativeSelect>
+          </Labelled>
           <div className="col-span-2 flex items-center gap-3 md:col-span-4">
             <Button type="submit" disabled={saving || (fields.includes('asset') && !asset)}>
               {s.tx.save}

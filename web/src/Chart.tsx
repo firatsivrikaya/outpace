@@ -58,6 +58,7 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
+  const [indices, setIndices] = useState(false);
 
   useEffect(() => {
     const el = box.current!;
@@ -69,14 +70,14 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
   const lines = useMemo(() => {
     const data = chart.lines[ccy];
     const benchmark = (id: string, color: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color, points: data.benchmarks[id] }] : []);
+    const narrow = width > 0 && width < LABELS_FROM;
     return [
       { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: data.value, strong: true },
       { id: 'invested', name: s.chart.invested, color: 'var(--muted-foreground)', points: data.invested },
       ...benchmark(inflationId, 'var(--series-1)'),
-      ...benchmark('spx', 'var(--series-2)'),
-      ...benchmark('ndx', 'var(--series-3)'),
+      ...(narrow && !indices ? [] : [...benchmark('spx', 'var(--series-2)'), ...benchmark('ndx', 'var(--series-3)')]),
     ] as Line[];
-  }, [chart, ccy, inflationId, names, lang, s]);
+  }, [chart, ccy, inflationId, names, lang, s, width, indices]);
 
   const every = lines.flatMap((l) => l.points);
   const ticks = ticksFor(Math.min(...every), Math.max(...every));
@@ -111,7 +112,14 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-medium">{s.chart.title}</h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-medium">{s.chart.title}</h2>
+        {width > 0 && width < LABELS_FROM && (
+          <button type="button" className="py-1 text-xs underline underline-offset-2" onClick={() => setIndices((v) => !v)}>
+            {indices ? s.chart.hideIndices : s.chart.showIndices}
+          </button>
+        )}
+      </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {lines.map((l) => (
           <li key={l.id} className="flex items-center gap-1.5">

@@ -177,6 +177,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 
 ### Hierarchy
 - **Display** (600, 1.875rem, tight tracking): the summary row's figures, 1.25rem on phones. The total itself is 3.75rem, 2.25rem on phones.
+- **Chart text** (11px): axis labels and line names inside the chart, the only text below 12px.
 - **Headline** (600, 1.5rem, tight tracking): the page title.
 - **Title** (600, 1rem, line-height 1): card titles (Holdings, Benchmarks, Price sources) and the wordmark.
 - **Body** (400 or 500, 0.875rem): table cells, descriptions, alert text. Holding names and values use 500.
@@ -189,7 +190,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 
 A centered column, max 1280px (max-w-7xl), with 16px side padding on phones and 24px from 640px up. Sections stack with 32px between them.
 
-Order on the page: top bar, the total with the currency and period toggles, one hairline row of the return, the return after inflation and two benchmark verdicts, a warning only when a source is behind, holdings at full width, then a footer with the sources and a footnote.
+Order on the page: top bar, the total with the currency and period toggles, one hairline row of the return, the return after inflation and two benchmark verdicts, a warning only when a source is behind, the value chart, holdings at full width, then a footer with the sources that aren't live, all of them behind a disclosure, and a footnote.
 
 **Breakpoints** (Tailwind defaults):
 - **sm (640px):** period toggle shows full labels (Today, 1W, ... Since purchase) and sits to the right of the title; below it, the toggle is a six-column grid under the title with short labels. Card insets grow from 12px to 24px; card gap from 12px to 16px.
@@ -243,7 +244,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Holdings table
 - Grouped by asset class. Each group starts with a muted row giving the class name, its share of the portfolio and its total.
 - **Asset cell (ticker headline, name and specs as subtitle):** the ticker leads in 500 weight: THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text: the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), the quantity on screens below lg, then the freshness dot and age. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
-- **Columns:** Asset, Value, Return, After inflation, all in the chosen currency. Quantity and price live in the opened row, so the list stays scannable.
+- **Columns:** Asset, Value, Return, After inflation, all in the chosen currency. A class's total sits under Value. Since purchase, Return reads Total return. Quantity and price live in the opened row, so the list stays scannable.
 - **Opening a row:** the whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
 - **Detail row:** quantity, price, cost basis, unrealized P&L, average cost, first purchase and source, then the trades. Gold and currencies show Bid, Ask and Spread in place of Price when their source gives a spread.
 
@@ -251,13 +252,13 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
 
 ### Value chart
-- Hand-drawn SVG between the summary row and the warnings. The portfolio is the one heavy line in the foreground color, money put in is gray, and inflation and the two indices take the three chart colors. A legend always shows, and names sit at the line ends from 620px wide. A crosshair and tooltip follow the pointer, and arrow keys step through days.
+- Hand-drawn SVG between the summary row and the warnings. The portfolio is the one heavy line in the foreground color, money put in is gray, and inflation and the two indices take the three chart colors. A legend always shows, and names sit at the line ends from 620px wide. Below that, the index lines stay hidden until Show indices is tapped. A crosshair and tooltip follow the pointer, and arrow keys step through days.
 
 ### Update panel
 - A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**; cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
 
 ### Transaction forms
-- **Set balance** comes first, an outline-button card: fund or currency, what you hold, date. **Add a transaction** follows, with fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
+- Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
 
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.

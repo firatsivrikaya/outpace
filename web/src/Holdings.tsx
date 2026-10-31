@@ -38,6 +38,10 @@ const retClass = (k: Show, show: Show, reordering = false) =>
 
 export const minutesSince = (iso: string | null, now: number) => (iso === null ? null : (now - Date.parse(iso)) / 60_000);
 
+// How old the prices are, which isn't how long ago the source was last asked: a source can answer with old prices.
+export const sourceAge = (src: SourceView, now: number, s: Strings, f: Format) =>
+  src.state !== 'live' && src.asOf ? s.priceOf(f.shortDate(src.asOf)) : src.fetchedAt && src.state === 'live' ? s.ago(minutesSince(src.fetchedAt, now)!) : s.state[src.state];
+
 function MoveButtons({ up, down, label, s }: { up?: () => void; down?: () => void; label: string; s: Strings }) {
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
@@ -99,7 +103,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
               {RETURNS.map((k) => (
                 <TableHead key={k} className={retClass(k, show, reordering)}>
-                  {s.cols[k]}
+                  {k === 'ret' && period === 'all' ? s.cols.retTotal : s.cols[k]}
                 </TableHead>
               ))}
             </TableRow>
@@ -111,25 +115,28 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               return (
                 <Fragment key={c}>
                   <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableCell colSpan={9} className="py-2 pl-6 pr-6">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-xs font-medium">
-                          {s.classes[c]}
-                          <span className="ml-2 font-normal text-muted-foreground">{s.share(f.pct(share, false))}</span>
-                        </span>
-                        <span className="flex items-center gap-2">
-                          <span className="text-xs font-medium">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
-                          {reordering && (
-                            <MoveButtons
-                              s={s}
-                              label={s.classes[c]}
-                              up={ci > 0 ? () => moveClass(c, -1) : undefined}
-                              down={ci < classes.length - 1 ? () => moveClass(c, 1) : undefined}
-                            />
-                          )}
-                        </span>
-                      </div>
+                    <TableCell className="py-2 pl-6 whitespace-normal">
+                      <span className="text-xs font-medium">
+                        {s.classes[c]}
+                        <span className="ml-2 font-normal text-muted-foreground">{s.share(f.pct(share, false))}</span>
+                      </span>
                     </TableCell>
+                    <TableCell className={cn('py-2 text-right', reordering && 'pr-6 md:pr-2')}>
+                      <span className="flex items-center justify-end gap-2">
+                        <span className="text-xs font-medium">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
+                        {reordering && (
+                          <MoveButtons
+                            s={s}
+                            label={s.classes[c]}
+                            up={ci > 0 ? () => moveClass(c, -1) : undefined}
+                            down={ci < classes.length - 1 ? () => moveClass(c, 1) : undefined}
+                          />
+                        )}
+                      </span>
+                    </TableCell>
+                    {RETURNS.map((k) => (
+                      <TableCell key={k} className={retClass(k, show, reordering)} />
+                    ))}
                   </TableRow>
                   {list.map((h, hi) => (
                     <Row
@@ -194,8 +201,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
   // A buy/sell gap matters where a dealer or bank sets it. A stock's gap is too small to care about.
   const hasSpread = (h.cls === 'gold' || h.cls === 'fx') && bid !== '—' && spread > 0;
   const value = h.value[ccy];
-  const age = minutesSince(src?.fetchedAt ?? null, now);
-  const ageLabel = !src ? '' : src.state === 'live' || !src.asOf ? (age === null ? '' : s.ago(age)) : s.priceOf(f.shortDate(src.asOf));
+  const ageLabel = src ? sourceAge(src, now, s, f) : '';
   const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : cash ? f.num(h.qty, 2) : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
   const measured = (k: Show) => (k === 'ret' ? (ccy === 'USD' ? r.usd : r.home) : ccy === 'USD' ? r.realUsd : r.real);
@@ -254,7 +260,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
               {h.avgCost && <Item label={s.detail.cost} value={f.price(h.avgCost.amount, h.avgCost.ccy)} />}
               {h.firstBought && <Item label={s.detail.bought} value={f.date(h.firstBought)} />}
               {src && (
-                <Item label={s.detail.source} value={`${src.names[lang]} · ${age === null ? '—' : s.ago(age)}`} className="col-span-2 sm:col-span-1 xl:col-span-2" />
+                <Item label={s.detail.source} value={`${src.names[lang]} · ${ageLabel}`} className="col-span-2 sm:col-span-1 xl:col-span-2" />
               )}
             </dl>
             {h.trades.length > 0 && (

@@ -25,6 +25,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<EntryView | null>(null);
+  const [form, setForm] = useState<'balance' | 'entry' | null>(null);
 
   const load = useCallback(() => {
     api
@@ -37,6 +38,8 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   }, [s.down]);
   useEffect(load, [load]);
 
+  // A new ledger has nothing to read yet, so the first thing to do is add something.
+  const shownForm = form ?? (entries?.length === 0 ? 'entry' : null);
   const changed = () => {
     load();
     onChange();
@@ -55,8 +58,16 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
-      <BalanceForm s={s} f={f} today={today} funds={funds} onSet={changed} />
-      <EntryForm lang={lang} s={s} f={f} today={today} held={held} editing={editing} onCancel={() => setEditing(null)} onAdded={() => { setEditing(null); changed(); }} />
+      <div className="flex flex-wrap gap-2">
+        <Button variant={form === 'balance' ? 'secondary' : 'outline'} aria-expanded={form === 'balance'} onClick={() => setForm(form === 'balance' ? null : 'balance')}>
+          {s.tx.balance.title}
+        </Button>
+        <Button variant={shownForm === 'entry' ? 'secondary' : 'outline'} aria-expanded={shownForm === 'entry'} onClick={() => setForm(shownForm === 'entry' ? null : 'entry')}>
+          {s.tx.add}
+        </Button>
+      </div>
+      {shownForm === 'balance' && <BalanceForm s={s} f={f} today={today} funds={funds} onSet={changed} />}
+      {shownForm === 'entry' && <EntryForm lang={lang} s={s} f={f} today={today} held={held} editing={editing} onCancel={() => { setEditing(null); setForm(null); }} onAdded={() => { setEditing(null); changed(); }} />}
       <Card>
         <CardHeader>
           <CardTitle>{s.tx.all}</CardTitle>
@@ -94,7 +105,10 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                     <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
                     <TableCell className="pr-4 text-right whitespace-nowrap sm:pr-6">
-                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.edit} onClick={() => setEditing(e)}>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.edit} onClick={() => {
+                          setEditing(e);
+                          setForm('entry');
+                        }}>
                         <Pencil className="size-4 text-muted-foreground" />
                       </Button>
                       <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => void remove(e)}>

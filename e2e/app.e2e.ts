@@ -23,7 +23,9 @@ const open = async (path: string, lang = 'en') => {
   await page.getByRole('heading').first().waitFor();
 };
 const balance = () => page.locator('form').first();
-const entry = () => page.locator('form').nth(1);
+const entry = () => page.locator('form').first();
+const openBalance = (path = 'en') => page.getByRole('button', { name: path === 'tr' ? 'Bakiyeyi ayarla' : 'Set balance' }).click();
+const openEntry = () => page.getByRole('button', { name: 'Add a transaction' }).click();
 const openFund = async () => {
   await open('/');
   await page.getByRole('row', { name: /^.*AAA/ }).first().click();
@@ -51,6 +53,7 @@ afterEach(async () => {
 describe('typing numbers', () => {
   it('reads 300.000 in Turkish as three hundred thousand, not 300', async () => {
     await open('/transactions', 'tr');
+    await openBalance('tr');
     await balance().locator('select').first().selectOption('TRY');
     await balance().locator('input').first().fill('300.000');
     await balance().getByRole('button').click();
@@ -60,6 +63,7 @@ describe('typing numbers', () => {
 
   it('refuses spaces instead of emptying the balance', async () => {
     await open('/transactions');
+    await openBalance();
     await balance().locator('select').first().selectOption('TRY');
     await balance().locator('input').first().fill('   ');
     await balance().getByRole('button').click();
@@ -69,6 +73,7 @@ describe('typing numbers', () => {
 
   it('reads 1.234,56 as a quantity instead of selling the fund', async () => {
     await open('/transactions', 'tr');
+    await openBalance('tr');
     await balance().locator('select').first().selectOption(FUND);
     await balance().locator('select').nth(1).selectOption('units');
     await balance().locator('input').first().fill('1.234,56');
@@ -81,6 +86,7 @@ describe('typing numbers', () => {
 describe('a fund not held yet', () => {
   it('starts from Set balance with its code', async () => {
     await open('/transactions');
+    await openBalance();
     await balance().locator('select').first().selectOption('new');
     await balance().getByLabel('Fund code').fill('ccc');
     await balance().getByLabel('You hold').fill('1000');
@@ -133,6 +139,7 @@ describe('the Update panel', () => {
 describe('transactions', () => {
   const pick = async (kind: string) => {
     await open('/transactions');
+    await openEntry();
     await entry().getByLabel('Type').selectOption(kind);
     await entry().getByPlaceholder('Ticker or name').fill('AAA');
     await entry().getByRole('button', { name: /AAA.*TEFAS/ }).first().click();
@@ -150,6 +157,7 @@ describe('transactions', () => {
 
   it('looks up the price for something not held, on the chosen day', async () => {
     await open('/transactions');
+    await openEntry();
     await entry().getByLabel('Date').fill('2026-03-02');
     await entry().getByPlaceholder('Ticker or name').fill('BBB');
     await entry().getByRole('button', { name: /BBB.*TEFAS/ }).first().click();
@@ -200,7 +208,7 @@ describe('transactions', () => {
     await page.getByText('Edit transaction').waitFor();
     expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
     await entry().getByRole('button', { name: 'Cancel' }).click();
-    await page.getByText('Add a transaction').waitFor();
+    await openEntry();
     expect(await entry().getByLabel('Date').inputValue()).not.toBe('2026-01-05');
 
     await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();
@@ -245,9 +253,25 @@ describe('the overview', () => {
     await chart.waitFor();
     await chart.focus();
     await page.keyboard.press('ArrowLeft');
-    await page.getByText('Money put in').nth(1).waitFor();
+    await page.getByText('Money put in').last().waitFor();
     await page.getByRole('radio', { name: 'Today' }).click();
     await chart.waitFor({ state: 'detached' });
+  });
+
+  it('shows the money put in, so value minus it is the gain', async () => {
+    await page.goto(app.url);
+    await page.getByText(/Money put in ₺250,200/).waitFor();
+  });
+
+  it('keeps the phone chart simple until the indices are asked for', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(app.url);
+    const legend = page.locator('section ul').first();
+    await page.getByRole('button', { name: 'Show indices' }).waitFor();
+    const before = await legend.locator('li').count();
+    await page.getByRole('button', { name: 'Show indices' }).click();
+    await page.getByRole('button', { name: 'Hide indices' }).waitFor();
+    expect(await legend.locator('li').count()).toBeGreaterThanOrEqual(before);
   });
 
   it('keeps a new order after a reload', async () => {

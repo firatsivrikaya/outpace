@@ -33,7 +33,7 @@ export function usePriceOn(asset: string | null, day: string, changed = 0) {
 
 // What a balance will come to, in words, before it's saved.
 export function holdPreview(s: Strings, f: Format, ccy: string, by: Enter, typed: number, price: number) {
-  return by === 'units' ? s.update.previewUnits(f.qty(typed), f.price(price, ccy), f.money(typed * price, ccy, 2)) : s.update.previewAmount(f.money(typed, ccy, 2), f.price(price, ccy), f.qty(typed / price));
+  return by === 'units' ? s.update.previewUnits(f.qty(typed), f.price(price, ccy), f.money(typed * price, ccy, 2)) : s.update.previewAmount(f.money(typed, ccy, 2), f.price(price, ccy), f.num(typed / price, 2));
 }
 
 interface Props {
@@ -144,7 +144,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
         <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground tabular-nums">
           {preview}
         </p>
-        {mode === 'price' && <p className="text-xs text-muted-foreground">{s.update.note}</p>}
+        <p className="text-xs text-muted-foreground">{mode === 'price' ? s.update.note : s.update.noteHold}</p>
         {error && <p className="text-sm text-loss">{error}</p>}
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={saving || (isFund && mode === 'hold' && price === null)}>

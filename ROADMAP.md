@@ -6,13 +6,13 @@ What's done, what's next, and what's parked. Each item says why it waits, so it 
 
 Agreed next steps, in order. Tick them off here as they land.
 
-- [ ] **Finish the design review.** The impeccable finish reviewer hasn't run, and the detector's scan of the running page gave no result.
 - [ ] **An off-machine backup,** when the owner picks where. Today's copies are on the one disk, and the ledger doesn't leave this computer without that choice. A USB drive is the simplest answer.
 
 ## To evaluate
 
 From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a decision on whether it earns its place.
 
+- **Remove the Assets page:** its rows do nothing, the same search lives in Add a transaction, and in Turkish it shares a name with Holdings.
 - **Risk warnings:** plain sentences on the Overview, such as one holding above a set share, or too much in one currency. Ghostfolio's X-ray does this with thresholds you set.
 - **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
