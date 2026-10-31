@@ -1,9 +1,8 @@
 import { Monitor, Moon, Sun, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +11,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PERIODS, type Ccy, type Period, type View } from '../../shared/view.ts';
 import { Holdings, minutesSince, type Show } from './Holdings.tsx';
@@ -192,20 +190,6 @@ function Empty({ s, go }: { s: (typeof STRINGS)['en']; go: (to: string) => void 
   );
 }
 
-function Stat({ f, label, value, sub, className }: { f: Format; label: string; value: number | null; sub: string; className?: string }) {
-    return (
-      <Card className={`gap-1 py-4 sm:gap-2 sm:py-6 ${className ?? ''}`}>
-        <CardHeader className="px-3 sm:px-6">
-          <CardDescription className="text-xs sm:text-sm">{label}</CardDescription>
-        </CardHeader>
-        <CardContent className="px-3 sm:px-6">
-          <Signed value={value ?? 0} text={f.pct(value)} className="text-lg font-semibold tracking-tight sm:text-3xl" />
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{sub}</p>
-        </CardContent>
-      </Card>
-    );
-}
-
 interface OverviewProps {
   view: View;
   now: number;
@@ -228,34 +212,32 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
   const other = view.display.find((c) => c !== ccy);
   const cpi = tot.benchmarks.find((b) => b.id === 'cpi');
-  // Only sources that price something held are worth a warning.
-  const troubled = view.sources.filter((x) => x.state !== 'live' && view.holdings.some((h) => h.source === x.id));
+  // Waiting for an evening publication is normal. Only a source that is really behind, and prices something held, warns.
+  const troubled = view.sources.filter((x) => (x.state === 'stale' || x.state === 'failed') && view.holdings.some((h) => h.source === x.id));
   if (view.holdings.length === 0 && view.unpriced.length === 0) {
     return <Empty s={s} go={go} />;
   }
+  const summary = [
+    { label: s.homeRet(view.home), ret: tot.returns.home.ret, sub: f.gain(tot.returns.home.gain, view.home) },
+    { label: s.usdRet, ret: tot.returns.usd.ret, sub: f.gain(tot.returns.usd.gain, 'USD') },
+    { label: s.realRet, ret: tot.returns.real.ret, sub: cpi ? s.cpi(f.pct(cpi.ret[view.home], false)) : '' },
+  ];
   return (
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{s.title}</h1>
-            <p className="text-sm text-muted-foreground">
-              {s.asOf(f.date(view.today))} · {s.periods[period]}
-            </p>
-            </div>
-            <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} className="sm:hidden" />
-          </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-          <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} className="hidden sm:flex" />
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={period}
-            onValueChange={(v) => v && setPeriod(v as Period)}
-            aria-label={s.periodLabel}
-            className="grid w-full grid-cols-6 sm:flex sm:w-auto"
-          >
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-sm text-muted-foreground">
+            {s.total} · {s.asOf(f.date(view.today))}
+          </h1>
+          <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-6xl">{f.money(view.value[ccy], ccy)}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {other && `${f.money(view.value[other], other)} · `}
+            {s.paidTotal(f.money(view.costBasis[ccy], ccy))}
+          </p>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} />
+          <ToggleGroup type="single" variant="outline" size="sm" value={period} onValueChange={(v) => v && setPeriod(v as Period)} aria-label={s.periodLabel} className="grid w-full grid-cols-6 sm:flex sm:w-auto">
             {PERIODS.map((p) => (
               <ToggleGroupItem key={p} value={p} className="px-1 whitespace-nowrap sm:px-3" aria-label={s.periods[p]}>
                 <span className="sm:hidden">{s.periodsShort[p]}</span>
@@ -263,104 +245,60 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+        </div>
+      </header>
+
+      <section className="grid grid-cols-3 gap-x-4 lg:grid-cols-6">
+        {summary.map((c) => (
+          <div key={c.label} className="min-w-0 border-t py-3 pr-4">
+            <p className="truncate text-xs text-muted-foreground">{c.label}</p>
+            <Signed value={c.ret ?? 0} text={f.pct(c.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
+            <p className="truncate text-xs text-muted-foreground">{c.sub}</p>
           </div>
-        </div>
+        ))}
+        {tot.benchmarks.map((b) => {
+          const amount = f.pct(b.ahead === null ? null : Math.abs(b.ahead), false);
+          return (
+            <div key={b.id} className="min-w-0 border-t py-3 pr-4">
+              <p className="truncate text-xs text-muted-foreground">{b.names[lang]}</p>
+              <p className={`text-base font-medium tracking-tight sm:text-xl ${(b.ahead ?? 0) >= 0 ? 'text-gain' : 'text-loss'}`}>{b.ahead === null ? '—' : b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}</p>
+              <p className="truncate text-xs text-muted-foreground">{f.pct(b.ret[ccy])}</p>
+            </div>
+          );
+        })}
+      </section>
 
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:grid-cols-4">
-          <Card className="col-span-3 gap-2 py-4 sm:py-6 lg:col-span-1">
-            <CardHeader>
-              <CardDescription>{s.total}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold tracking-tight sm:text-3xl">{f.money(view.value[ccy], ccy)}</div>
-              {other && <p className="mt-1 text-sm text-muted-foreground">{f.money(view.value[other], other)}</p>}
-              <p className="text-sm text-muted-foreground">{s.paidTotal(f.money(view.costBasis[ccy], ccy))}</p>
-            </CardContent>
-          </Card>
-          <Stat f={f} label={s.homeRet(view.home)} value={tot.returns.home.ret} sub={f.gain(tot.returns.home.gain, view.home)} />
-          <Stat f={f} label={s.usdRet} value={tot.returns.usd.ret} sub={f.gain(tot.returns.usd.gain, 'USD')} />
-          <Stat f={f} label={s.realRet} value={tot.returns.real.ret} sub={cpi ? s.cpi(f.pct(cpi.ret[view.home], false)) : ''} />
-        </div>
-
-        {view.unpriced.length > 0 && (
-          <Alert className="border-warn-border bg-warn-bg text-foreground">
-            <TriangleAlert className="text-warn" />
-            <AlertDescription>{s.noPrice(view.unpriced.join(', '))}</AlertDescription>
-          </Alert>
-        )}
-
-        {troubled.length > 0 && (
+      {view.unpriced.length > 0 && (
         <Alert className="border-warn-border bg-warn-bg text-foreground">
           <TriangleAlert className="text-warn" />
-          <AlertTitle>{s.oldPrices}</AlertTitle>
+          <AlertDescription>{s.noPrice(view.unpriced.join(', '))}</AlertDescription>
+        </Alert>
+      )}
+
+      {troubled.length > 0 && (
+        <Alert className="border-warn-border bg-warn-bg text-foreground">
+          <TriangleAlert className="text-warn" />
           <AlertDescription>
-            <ul className="list-disc space-y-0.5 pl-4">
-              {troubled.map((x) => (
-                <li key={x.id}>{s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')}</li>
-              ))}
-            </ul>
+            {troubled.map((x) => (
+              <p key={x.id}>{s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')}</p>
+            ))}
           </AlertDescription>
         </Alert>
-        )}
+      )}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
-            <Card className="min-w-0 self-start lg:col-start-3 lg:row-start-1">
-              <CardHeader>
-                <CardTitle>{s.bench}</CardTitle>
-                <CardDescription>{s.benchNote}</CardDescription>
-              </CardHeader>
-              <CardContent className="px-4 sm:px-6">
-                <Table className="tabular-nums">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{s.benchCols.name}</TableHead>
-                      <TableHead className="text-right">{s.benchCols.ret(ccy)}</TableHead>
-                      <TableHead className="text-right">{s.benchCols.you}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tot.benchmarks.map((b) => {
-                      const amount = f.pct(b.ahead === null ? null : Math.abs(b.ahead), false);
-                      return (
-                        <TableRow key={b.id}>
-                          <TableCell className="font-medium">{b.names[lang]}</TableCell>
-                          <TableCell className="text-right text-muted-foreground">{f.pct(b.ret[ccy])}</TableCell>
-                          <TableCell className="text-right">
-                            {b.ahead !== null && (
-                              <Badge variant="outline" className={b.ahead >= 0 ? 'text-gain' : 'text-loss'}>
-                                {b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}
-                              </Badge>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} />
 
-          <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-            <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} />
-          </div>
-            <Card className="min-w-0 self-start lg:col-start-3 lg:row-start-2">
-              <CardHeader>
-                <CardTitle>{s.sources}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y text-sm">
-                  {view.sources.filter((src) => src.asOf !== null || src.error).map((src) => (
-                    <li key={src.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                      <span>{src.names[lang]}</span>
-                      <Freshness state={src.state} label={`${s.state[src.state]} · ${src.fetchedAt ? s.ago(minutesSince(src.fetchedAt, now)!) : '—'}`} />
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-        </div>
-
-        <p className="text-xs text-muted-foreground">{s.footnote(f.num(view.fx.USD.ask, 2))}</p>
-      </main>
+      <footer className="space-y-2">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          {view.sources.filter((src) => src.asOf !== null || src.error).map((src) => (
+            <li key={src.id} className="flex items-center gap-2">
+              <span>{src.names[lang]}</span>
+              <Freshness state={src.state} label={src.fetchedAt ? s.ago(minutesSince(src.fetchedAt, now)!) : '—'} />
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">{s.footnote}</p>
+      </footer>
+    </main>
   );
 }

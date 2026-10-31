@@ -93,8 +93,6 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-6">{s.cols.asset}</TableHead>
-              <TableHead className="hidden text-right lg:table-cell">{s.cols.qty}</TableHead>
-              <TableHead className="hidden text-right md:table-cell">{s.cols.price}</TableHead>
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
               {RETURNS.map((k) => (
                 <TableHead key={k} className={retClass(k, show, reordering)}>
@@ -183,8 +181,8 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
       ? ['—', '—']
       : [f.price(h.bid[ccy], ccy), f.price(h.ask[ccy], ccy)];
   const spread = h.pair ? h.pair.ask / h.pair.bid - 1 : h.ask[home] / h.bid[home] - 1;
-  // Only things bought from a dealer have a buy/sell gap worth showing; a fund has one price.
-  const hasSpread = bid !== '—' && spread > 0;
+  // A buy/sell gap matters where a dealer or bank sets it. A stock's gap is too small to care about.
+  const hasSpread = (h.cls === 'gold' || h.cls === 'fx') && bid !== '—' && spread > 0;
   const value = h.value[ccy];
   const age = minutesSince(src?.fetchedAt ?? null, now);
   const ageLabel = !src ? '' : src.state === 'live' || !src.asOf ? (age === null ? '' : s.ago(age)) : s.priceOf(f.shortDate(src.asOf));
@@ -215,13 +213,10 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
             <div className="min-w-0">
               <div className="font-medium">{title}</div>
               {h.names[lang] && h.names[lang] !== title && <div className="text-xs text-muted-foreground">{h.names[lang]}</div>}
-              {qty && <div className="text-xs text-muted-foreground lg:hidden">{qty}</div>}
-              {src && <Freshness state={src.state} label={ageLabel} className="mt-0.5" />}
+              {src && (src.state === 'stale' || src.state === 'failed') && <Freshness state={src.state} label={ageLabel} className="mt-0.5" />}
             </div>
           </div>
         </TableCell>
-        <TableCell className="hidden text-right lg:table-cell">{qty}</TableCell>
-        <TableCell className="hidden text-right text-muted-foreground md:table-cell">{bid}</TableCell>
         <TableCell className={cn('text-right font-medium', reorder && 'pr-6 md:pr-2')}>{f.money(value, ccy)}</TableCell>
         {RETURNS.map((k) => (
           <TableCell key={k} className={retClass(k, show, !!reorder)}>
@@ -233,6 +228,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={9} className="px-6 pb-4 whitespace-normal">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
+              {qty && <Item label={s.cols.qty} value={qty} />}
               {hasSpread ? (
                 <>
                   <Item label={s.cols.bid} value={bid} />
@@ -240,10 +236,9 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
                   <Item label={s.detail.spread} value={f.pct(spread, false)} />
                 </>
               ) : (
-                bid !== '—' && <Item label={s.cols.price} value={bid} className="md:hidden" />
+                bid !== '—' && <Item label={s.cols.price} value={bid} />
               )}
               {h.costBasis && <Item label={s.detail.paid} value={f.money(h.costBasis[ccy], ccy)} />}
-              <Item label={s.detail.now} value={f.money(value, ccy)} />
               {h.costBasis && <Item label={s.detail.gain} value={f.gain(value - h.costBasis[ccy], ccy)} />}
               {h.avgCost && <Item label={s.detail.cost} value={f.price(h.avgCost.amount, h.avgCost.ccy)} />}
               {h.firstBought && <Item label={s.detail.bought} value={f.date(h.firstBought)} />}
@@ -278,13 +273,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
                 </table>
               </div>
             )}
-            {(h.costBasis || hasSpread) && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                {h.costBasis && s.detail.paidNote}
-                {h.costBasis && hasSpread && ' '}
-                {hasSpread && s.detail.valuedAt}
-              </p>
-            )}
+            {hasSpread && <p className="mt-3 text-xs text-muted-foreground">{s.detail.valuedAt}</p>}
           </TableCell>
         </TableRow>
       )}

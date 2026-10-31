@@ -58,19 +58,18 @@ const cpiOver = (years: number) => (1 + ANNUAL.CPI) ** years - 1;
 const SOURCES: Source[] = [
   { id: 'tcmb', name: 'TCMB + canlı kur', en: { name: 'TCMB + live rate' }, state: 'live', age: 1 },
   { id: 'gram', name: 'Ons × USD/TRY', en: { name: 'Ounce × USD/TRY' }, state: 'live', age: 3 },
-  { id: 'bazaar', name: 'Kapalıçarşı', en: { name: 'Grand Bazaar' }, state: 'stale', age: 128 },
   { id: 'tefas', name: 'TEFAS', state: 'pending', age: 1260 },
   { id: 'bist', name: 'İş Yatırım', state: 'failed', age: 1090 },
-  { id: 'btcturk', name: 'BTCTurk', state: 'live', age: 0.3 },
+  { id: 'crypto', name: 'Binance', state: 'live', age: 0.3 },
   { id: 'alpaca', name: 'Alpaca', state: 'pending', age: 960 },
 ];
 
 
 const HOLDINGS: Holding[] = [
   { id: 'gram', cls: 'gold', name: 'GAUTRY', detail: 'Gram altın · 24\u00a0ayar', en: { detail: 'Gram gold · 24\u00a0karat' }, qty: 25, unit: 'g', quote: 'TRY', bid: 6470.96, ask: 6471.83, ret: 0.78, held: 1.6, bought: '2025-03-12', cost: 4014, source: 'gram' },
-  { id: 'ceyrek', cls: 'gold', name: 'CEYREK', detail: 'Çeyrek altın · 1,75\u00a0g · 22\u00a0ayar', en: { detail: 'Quarter gold coin · 1.75\u00a0g, 22\u00a0karat' }, qty: 6, unit: 'piece', quote: 'TRY', bid: 10392, ask: 10632, ret: 0.7, held: 1.4, bought: '2025-05-20', cost: 6713, source: 'bazaar' },
-  { id: 'cumhuriyet', cls: 'gold', name: 'CUMHURIYET', detail: 'Cumhuriyet altını · 7,02\u00a0g · 22\u00a0ayar', en: { detail: 'Republic gold coin · 7.02\u00a0g, 22\u00a0karat' }, qty: 2, unit: 'piece', quote: 'TRY', bid: 43082, ask: 43724, ret: 0.62, held: 1.2, bought: '2025-08-02', cost: 29090, source: 'bazaar' },
-  { id: 'bilezik', cls: 'gold', name: 'BILEZIK22', detail: 'Bilezik · 22\u00a0ayar', en: { detail: 'Gold bracelet · 22\u00a0karat' }, qty: 10.5, unit: 'g', quote: 'TRY', bid: 5923.83, ask: 5930.78, ret: 0.39, held: 1.1, bought: '2025-09-14', cost: 4262, source: 'bazaar' },
+  { id: 'ceyrek', cls: 'gold', name: 'CEYREK', detail: 'Çeyrek altın · 1,75\u00a0g · 22\u00a0ayar', en: { detail: 'Quarter gold coin · 1.75\u00a0g, 22\u00a0karat' }, qty: 6, unit: 'piece', quote: 'TRY', bid: 10392, ask: 10632, ret: 0.7, held: 1.4, bought: '2025-05-20', cost: 6713, source: 'gram' },
+  { id: 'cumhuriyet', cls: 'gold', name: 'CUMHURIYET', detail: 'Cumhuriyet altını · 7,02\u00a0g · 22\u00a0ayar', en: { detail: 'Republic gold coin · 7.02\u00a0g, 22\u00a0karat' }, qty: 2, unit: 'piece', quote: 'TRY', bid: 43082, ask: 43724, ret: 0.62, held: 1.2, bought: '2025-08-02', cost: 29090, source: 'gram' },
+  { id: 'bilezik', cls: 'gold', name: 'BILEZIK22', detail: 'Bilezik · 22\u00a0ayar', en: { detail: 'Gold bracelet · 22\u00a0karat' }, qty: 10.5, unit: 'g', quote: 'TRY', bid: 5923.83, ask: 5930.78, ret: 0.39, held: 1.1, bought: '2025-09-14', cost: 4262, source: 'gram' },
   { id: 'usd', cls: 'fx', name: 'USDTRY', detail: 'ABD doları', en: { detail: 'US dollar' }, qty: 3200, unit: 'cash', quote: 'USD', bid: 1, ask: 1, ret: 0, held: 0.9, bought: '2025-11-30', cost: 41.8, source: 'tcmb' },
   { id: 'eur', cls: 'fx', name: 'EURTRY', detail: 'Euro', qty: 1550, unit: 'cash', quote: 'EUR', bid: 1, ask: 1, ret: 0, held: 0.8, bought: '2026-01-08', cost: 48.1, source: 'tcmb' },
   { id: 'try', cls: 'fx', name: 'TRY', detail: 'Türk lirası', en: { detail: 'Turkish lira' }, qty: 18450, unit: 'cash', quote: 'TRY', bid: 1, ask: 1, ret: 0, held: 0.1, bought: '2026-09-22', cost: 1, source: 'tcmb' },
@@ -79,8 +78,8 @@ const HOLDINGS: Holding[] = [
   { id: 'vadeli', cls: 'deposit', name: '32 gün vadeli', detail: 'Yıllık %42 · vade 11 Kasım', en: { name: '32-day deposit', detail: '42% a year · matures 11 Nov' }, qty: 1, unit: 'cash', quote: 'TRY', bid: 205524, ask: 205524, ret: 0.0276, held: 0.05, bought: '2026-10-10', cost: 200000, source: 'tcmb' },
   { id: 'thyao', cls: 'bist', name: 'THYAO', detail: 'Türk Hava Yolları', en: { detail: 'Turkish Airlines' }, qty: 400, unit: 'share', quote: 'TRY', bid: 273.5, ask: 273.75, ret: 0.183, held: 1.0, bought: '2025-10-21', cost: 231.2, source: 'bist' },
   { id: 'asels', cls: 'bist', name: 'ASELS', detail: 'Aselsan', qty: 250, unit: 'share', quote: 'TRY', bid: 172.4, ask: 172.6, ret: 0.85, held: 1.5, bought: '2025-04-17', cost: 100.7, source: 'bist' },
-  { id: 'btc', cls: 'crypto', name: 'BTC', detail: 'Bitcoin', qty: 0.02, unit: 'coin', quote: 'TRY', bid: 4002630, ask: 4003659, ret: 0.331, held: 1.2, bought: '2025-08-10', cost: 3007200, source: 'btcturk' },
-  { id: 'eth', cls: 'crypto', name: 'ETH', detail: 'Ethereum', qty: 0.4, unit: 'coin', quote: 'TRY', bid: 152300, ask: 152410, ret: -0.084, held: 0.7, bought: '2026-02-03', cost: 166270, source: 'btcturk' },
+  { id: 'btc', cls: 'crypto', name: 'BTC', detail: 'Bitcoin', qty: 0.02, unit: 'coin', quote: 'TRY', bid: 4002630, ask: 4003659, ret: 0.331, held: 1.2, bought: '2025-08-10', cost: 3007200, source: 'crypto' },
+  { id: 'eth', cls: 'crypto', name: 'ETH', detail: 'Ethereum', qty: 0.4, unit: 'coin', quote: 'TRY', bid: 152300, ask: 152410, ret: -0.084, held: 0.7, bought: '2026-02-03', cost: 166270, source: 'crypto' },
   { id: 'qqqm', cls: 'us', name: 'QQQM', detail: 'Invesco Nasdaq 100', qty: 18, unit: 'share', quote: 'USD', bid: 252.1, ask: 252.2, ret: 0.29, held: 1.4, bought: '2025-05-28', cost: 207.6, source: 'alpaca' },
   { id: 'spy', cls: 'us', name: 'SPY', detail: 'SPDR S&P 500', qty: 4, unit: 'share', quote: 'USD', bid: 690.4, ask: 690.6, ret: 0.162, held: 1.1, bought: '2025-09-02', cost: 594.1, source: 'alpaca' },
 ];
