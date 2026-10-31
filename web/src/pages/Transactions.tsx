@@ -34,7 +34,7 @@ interface Props {
   f: Format;
   today: string;
   // Funds held, which take a balance as cash does.
-  funds: { id: string; ticker: string }[];
+  funds: { id: string; ticker: string; price: number }[];
   onChange: () => void;
 }
 
@@ -67,7 +67,7 @@ export function Transactions({ lang, s, f, today, funds, onChange }: Props) {
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
-      <BalanceForm s={s} today={today} funds={funds} onSet={changed} />
+      <BalanceForm s={s} f={f} today={today} funds={funds} onSet={changed} />
       <EntryForm lang={lang} s={s} today={today} onAdded={changed} />
       <Card>
         <CardHeader>
@@ -155,7 +155,7 @@ function describe(e: EntryView, f: Format, s: Strings) {
   }
 }
 
-function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; funds: Props['funds']; onSet: () => void }) {
+function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; today: string; funds: Props['funds']; onSet: () => void }) {
   const [what, setWhat] = useState('');
   const [by, setBy] = useState<'amount' | 'units'>('amount');
   const [amount, setAmount] = useState('');
@@ -164,7 +164,9 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
   const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const isFund = funds.some((x) => x.id === what);
+  const fund = funds.find((x) => x.id === what);
+  const isFund = fund !== undefined;
+  const typed = Number(amount.replace(',', '.'));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -225,6 +227,11 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
               {s.tx.balance.save}
             </Button>
           </div>
+          {fund && typed > 0 && (
+            <p className="col-span-full text-sm text-muted-foreground tabular-nums">
+              {by === 'units' ? s.tx.balance.total(f.price(fund.price, 'TRY'), f.money(typed * fund.price, 'TRY', 2)) : s.tx.balance.units(f.price(fund.price, 'TRY'), f.qty(typed / fund.price))}
+            </p>
+          )}
           {error && <p className="col-span-full text-sm text-loss">{error}</p>}
           {done && (
             <p role="status" className="col-span-full text-sm text-muted-foreground">
