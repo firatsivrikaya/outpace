@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { PERIODS, US_MARKETS, todayIn, type Day, type Txn } from './domain.ts';
+import { PERIODS, US_MARKETS, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { alpaca, catalog, quotes } from './feeds/alpaca.ts';
 import { bist } from './feeds/bist.ts';
 import { cpi, usCpi } from './feeds/cpi.ts';
@@ -26,6 +26,18 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
     bist: [...new Set(held.filter(([market]) => market === 'BIST').map(([, symbol]) => symbol))],
     crypto: [...new Set(held.filter(([market]) => market === 'CRYPTO').map(([, symbol]) => symbol))],
   };
+}
+
+// Prices for something the ledgers don't hold yet, fetched while someone waits on the form. A source that can't answer
+// just leaves the form without a suggested price.
+export async function fetchPrices(market: MarketDb, asset: AssetId, day: Day, fetchFn: typeof fetch = fetch) {
+  const [m, symbol] = asset.split(':');
+  const feed = m === 'TEFAS' ? tefas : m === 'BIST' ? bist : m === 'CRYPTO' ? crypto : US_MARKETS.includes(m) && market.asset(asset) ? alpaca : null;
+  if (!feed) {
+    return;
+  }
+  const need: Need = { today: todayIn(), days: [day], funds: m === 'TEFAS' ? [symbol] : [], bist: m === 'BIST' ? [symbol] : [], crypto: m === 'CRYPTO' ? [symbol] : [], stocks: feed === alpaca ? [symbol] : [] };
+  await feed.pull({ store: market, fetch: fetchFn, need }).catch(() => {});
 }
 
 // One scheduler pass: each feed fetches if its ttl ran out or the ledgers need points it lacks.

@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { extname, join, resolve, sep } from 'node:path';
 import { addEntry, clearPrice, editEntry, entriesOf, removeEntry, setBalance, setOrder, setPrice } from './entries.ts';
 import { priceOn } from './pricing.ts';
-import { tick } from './schedule.ts';
+import { fetchPrices, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { view } from './view.ts';
 import { backUp } from './backup.ts';
@@ -132,13 +132,21 @@ createServer(async (req, res) => {
       return send(res, 201, t);
     }
     if (route === 'POST /api/v1/balance') {
-      const t = setBalance(market, ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
+      const body = JSON.parse(await bodyOf(req)) as Record<string, unknown>;
+      if (typeof body.asset === 'string' && priceOn(market, ledger, parseAssetId(body.asset), parseDay(String(body.day))) === null) {
+        await fetchPrices(market, parseAssetId(body.asset), parseDay(String(body.day)));
+      }
+      const t = setBalance(market, ledger, body, `manual:${randomUUID()}`);
       void schedule();
       return send(res, 200, { entry: t });
     }
     if (route === 'GET /api/v1/price') {
       const asset = parseAssetId(url.searchParams.get('asset') ?? '');
-      return send(res, 200, { price: priceOn(market, ledger, asset, parseDay(url.searchParams.get('day') ?? '')) });
+      const day = parseDay(url.searchParams.get('day') ?? '');
+      if (priceOn(market, ledger, asset, day) === null) {
+        await fetchPrices(market, asset, day);
+      }
+      return send(res, 200, { price: priceOn(market, ledger, asset, day) });
     }
     if (route === 'DELETE /api/v1/price') {
       clearPrice(ledger, { asset: url.searchParams.get('asset'), day: url.searchParams.get('day') });

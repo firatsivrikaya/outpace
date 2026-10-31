@@ -45,7 +45,9 @@ export function formatter(lang: Lang) {
       ?.value ?? ccy;
 
   const parse = (text: string) => parseNumber(text, lang);
-  return { num, money, price, pct, qty, gain, date, shortDate, symbol, parse };
+  // A number put back in a field, written so that parse reads it the same way.
+  const editable = (v: number) => (lang === 'tr' ? String(v).replace('.', ',') : String(v));
+  return { num, money, price, pct, qty, gain, date, shortDate, symbol, parse, editable };
 }
 
 export type Format = ReturnType<typeof formatter>;

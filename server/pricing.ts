@@ -1,9 +1,10 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { US_MARKETS, parseDay, type Asset, type AssetId, type Day } from './domain.ts';
+import { BUILT_IN_ASSETS, US_MARKETS, parseDay, type Asset, type AssetId, type Day } from './domain.ts';
 import { quotes, splitsOf } from './feeds/alpaca.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
+import { FX_SERIES } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import type { FxSeries } from './money.ts';
 import { at, FLAT, series, type Series } from './series.ts';
@@ -49,9 +50,17 @@ export function fundSeries(store: MarketDb, ledger: Ledger, asset: AssetId) {
   return series('step', [...store.points(asset).filter((p) => edits[p.day] === undefined), ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]);
 }
 
-// The price a day uses, corrections included. Null before the fund's first price.
-
-export function priceOn(market: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
-  const known = fundSeries(market, ledger, asset);
-  return known.points.some((p) => p.day <= day) ? at(known, day).bid : null;
+// The price a day uses, corrections included, in the asset's own currency. Null when nothing is known that far back.
+export function priceOn(store: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
+  const known = BUILT_IN_ASSETS.find((a) => a.id === asset) ?? store.asset(asset);
+  if (asset.startsWith('TEFAS:')) {
+    const fund = fundSeries(store, ledger, asset);
+    return fund.points.some((p) => p.day <= day) ? at(fund, day).bid : null;
+  }
+  if (!known || known.market === 'CASH') {
+    return null;
+  }
+  const fx = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
+  const s = pricing(known).build(store, fx, known.priceSeries);
+  return s.points.some((p) => p.day <= day) ? at(s, day).bid : null;
 }

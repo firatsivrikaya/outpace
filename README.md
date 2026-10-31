@@ -50,9 +50,9 @@ A warning appears only when a source is really behind or failing, and a holding 
 
 The ledger is the only source of truth. Holdings and returns are always worked out from it, never stored.
 
-**Set balance** is the quick way to record cash or a fund you dip into: pick it, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. A fund takes either an amount, counted at that day's price, or a quantity of units, which is exact.
+**Set balance** is the quick way to record cash or a fund you dip into: pick it, or choose **Another fund** and type a TEFAS code, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. A fund takes either an amount, counted at that day's price, or a quantity of units, which is exact.
 
-**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers are read the way your language writes them, so `1.234,56` works in Turkish and `1,234.56` in English, and anything else is refused. Picking something you already hold fills in its latest price, and the form shows the total as you type. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
+**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers are read the way your language writes them, so `1.234,56` works in Turkish and `1,234.56` in English, and anything else is refused. Picking an asset fills in its price for the chosen date, unless you've typed your own, and the form shows the total as you type. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
 
 A **term deposit** is one entry: amount, yearly rate, withholding tax and maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
 

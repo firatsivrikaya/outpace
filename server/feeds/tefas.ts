@@ -44,11 +44,13 @@ export const tefas: Feed = {
       }
       const points = parseTefas(body);
       store.putPoints(seriesOf(fund), points);
-      // A fund is added by its code, so TEFAS supplies its name on the first fetch.
-      const asset = store.asset(parseAssetId(seriesOf(fund)));
-      const name = (body as { resultList: { fonUnvan?: unknown }[] }).resultList[0].fonUnvan;
-      if (asset && asset.names.en === fund && typeof name === 'string' && name) {
-        store.putAsset({ ...asset, names: { en: name, tr: name } });
+      // A fund is known by its code until TEFAS has answered for it, which also proves the code is real.
+      const id = parseAssetId(seriesOf(fund));
+      const asset = store.asset(id);
+      const answered = (body as { resultList: { fonUnvan?: unknown }[] }).resultList[0].fonUnvan;
+      const name = typeof answered === 'string' && answered ? answered : fund;
+      if (!asset || asset.names.en === fund) {
+        store.putAsset({ id, market: 'TEFAS', symbol: fund, quote: 'TRY', unit: 'share', names: { en: name, tr: name }, priceSeries: id });
       }
       const last = points.reduce((max, p) => (p.day > max ? p.day : max), points[0].day);
       newest.push(last);

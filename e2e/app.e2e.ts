@@ -78,6 +78,19 @@ describe('typing numbers', () => {
   });
 });
 
+describe('a fund not held yet', () => {
+  it('starts from Set balance with its code', async () => {
+    await open('/transactions');
+    await balance().locator('select').first().selectOption('new');
+    await balance().getByLabel('Fund code').fill('ccc');
+    await balance().getByLabel('You hold').fill('1000');
+    await balance().getByText(/at .* is .* units/).waitFor();
+    await balance().getByRole('button', { name: 'Set balance' }).click();
+    await balance().getByRole('status').waitFor();
+    expect((await app.holding('TEFAS:CCC'))?.value.TRY).toBeCloseTo(1000, 6);
+  });
+});
+
 describe('the Update panel', () => {
   it('previews and sets what is held by quantity', async () => {
     await openFund();
@@ -133,6 +146,36 @@ describe('transactions', () => {
     await entry().getByRole('button', { name: 'Save' }).click();
     await entry().getByRole('status').waitFor();
     expect((await app.holding(FUND))?.qty).toBe(110);
+  });
+
+  it('looks up the price for something not held, on the chosen day', async () => {
+    await open('/transactions');
+    await entry().getByLabel('Date').fill('2026-03-02');
+    await entry().getByPlaceholder('Ticker or name').fill('BBB');
+    await entry().getByRole('button', { name: /BBB.*TEFAS/ }).first().click();
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
+    const march = await entry().getByLabel('Unit price').inputValue();
+    await entry().getByLabel('Date').fill('2026-10-01');
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe(march);
+  });
+
+  it('keeps a price the user typed when the date changes', async () => {
+    await pick('buy');
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
+    await entry().getByLabel('Unit price').fill('9');
+    await entry().getByLabel('Date').fill('2026-03-02');
+    await page.waitForTimeout(300);
+    expect(await entry().getByLabel('Unit price').inputValue()).toBe('9');
+  });
+
+  it('keeps a decimal quantity through a Turkish edit', async () => {
+    await app.post('/entries', buyFund(1.234, '2026-02-02'));
+    await open('/transactions', 'tr');
+    await page.getByRole('row', { name: /1,234/ }).getByRole('button', { name: 'Düzenle' }).click();
+    expect(await entry().getByLabel('Miktar').inputValue()).toBe('1,234');
+    await entry().getByRole('button', { name: 'Kaydet' }).click();
+    await entry().getByText('Değişiklik kaydedildi.').waitFor();
+    expect((await app.holding(FUND))?.qty).toBeCloseTo(101.234, 6);
   });
 
   it('refuses to sell more than was held', async () => {

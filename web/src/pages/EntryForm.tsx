@@ -6,6 +6,7 @@ import type { AssetView, EntryView, HoldingView } from '../../../shared/view.ts'
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
+import { usePriceOn } from '../UpdatePanel.tsx';
 import { CCYS, Labelled } from './Labelled.tsx';
 
 type Kind = EntryView['kind'];
@@ -38,9 +39,9 @@ interface EntryFormProps {
 }
 
 // The form's text for an entry, with a deposit's rate and tax back in percent.
-function valuesOf(e: EntryView) {
-  const percent = (v: number | undefined) => (v === undefined ? undefined : String(Number((v * 100).toFixed(6))));
-  const text = (v: number | undefined) => (v === undefined ? undefined : String(v));
+function valuesOf(e: EntryView, f: Format) {
+  const percent = (v: number | undefined) => (v === undefined ? undefined : f.editable(Number((v * 100).toFixed(6))));
+  const text = (v: number | undefined) => (v === undefined ? undefined : f.editable(v));
   return {
     funding: e.funding ?? 'cash',
     from: e.from ?? 'USD',
@@ -88,7 +89,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
     setKind(editing.kind);
     setDay(editing.day);
     setCcy(editing.ccy);
-    setValues(valuesOf(editing));
+    setValues(valuesOf(editing, f));
     const id = editing.asset ?? '';
     const [market, symbol] = id.split(':');
     const h = held.find((x) => x.id === id);
@@ -97,6 +98,17 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   }, [editing]);
   const fields = FIELDS[kind];
   const holding = held.find((h) => h.id === asset?.id);
+  // The day's price goes in by itself until the user types their own.
+  const suggested = usePriceOn(!editing && (kind === 'buy' || kind === 'sell') && asset ? asset.id : null, day);
+  const lastSuggested = useRef('');
+  useEffect(() => {
+    if (typeof suggested === 'number') {
+      const text = f.editable(Number(suggested.toFixed(6)));
+      const before = lastSuggested.current;
+      setValues((x) => (!x.price || x.price === before ? { ...x, price: text } : x));
+      lastSuggested.current = text;
+    }
+  }, [suggested, f]);
   const worth = fields.includes('price') ? (f.parse(values.qty ?? '') ?? 0) * (f.parse(values.price ?? '') ?? 0) : 0;
 
   const submit = async (e: FormEvent) => {
@@ -175,11 +187,6 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
                     setAsset(a);
                     if (a) {
                       setCcy(a.quote);
-                      // Something already held starts from its latest price, which the user can overwrite.
-                      const price = held.find((h) => h.id === a.id)?.bid[a.quote];
-                      if (price && !values.price) {
-                        set('price', String(Number(price.toFixed(6))));
-                      }
                     }
                   }}
                 />
@@ -207,7 +214,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               <Labelled key={k} label={s.tx.fields[k]}>
                 <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
                 {k === 'qty' && kind === 'sell' && holding && (
-                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', String(holding.qty + (editing?.kind === 'sell' && editing.asset === holding.id ? (editing.qty ?? 0) : 0)))}>
+                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(holding.qty + (editing?.kind === 'sell' && editing.asset === holding.id ? (editing.qty ?? 0) : 0)))}>
                     {s.tx.sellAll}
                   </button>
                 )}

@@ -8,17 +8,22 @@ import type { Strings } from '../lib/i18n.ts';
 import { holdPreview, usePriceOn, type Enter } from '../UpdatePanel.tsx';
 import { CCYS, Labelled } from './Labelled.tsx';
 
+const NEW_FUND = 'new';
+
 export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; today: string; funds: { id: string; ticker: string }[]; onSet: () => void }) {
   const [what, setWhat] = useState('');
   const [by, setBy] = useState<Enter>('amount');
+  const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const isFund = funds.some((x) => x.id === what);
-  const price = usePriceOn(isFund ? what : null, day);
+  const isNew = what === NEW_FUND;
+  const asset = isNew ? (/^[A-Z0-9]{3}$/.test(code) ? `TEFAS:${code}` : null) : funds.some((x) => x.id === what) ? what : null;
+  const isFund = isNew || asset !== null;
+  const price = usePriceOn(asset, day);
   const typed = f.parse(amount);
 
   const submit = async (e: FormEvent) => {
@@ -31,7 +36,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
     setError('');
     setDone('');
     try {
-      const held = isFund ? { asset: what } : { ccy: what };
+      const held = isFund ? { asset: asset ?? undefined } : { ccy: what };
       const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: typed });
       setDone(entry ? s.tx.balance.done : s.tx.balance.same);
       setAmount('');
@@ -49,7 +54,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
         <CardDescription>{s.tx.balance.note}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={(e) => void submit(e)} className={`grid grid-cols-2 gap-3 ${isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+        <form onSubmit={(e) => void submit(e)} className={`grid grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           <Labelled label={s.tx.fields.asset}>
             <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)} required>
               <option value="" disabled>
@@ -63,8 +68,14 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
               {CCYS.map((c) => (
                 <option key={c}>{c}</option>
               ))}
+              <option value={NEW_FUND}>{s.tx.balance.newFund}</option>
             </NativeSelect>
           </Labelled>
+          {isNew && (
+            <Labelled label={s.tx.balance.code}>
+              <Input value={code} maxLength={3} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} required />
+            </Labelled>
+          )}
           {isFund && (
             <Labelled label={s.tx.balance.by}>
               <NativeSelect value={by} onChange={(e) => setBy(e.target.value as Enter)}>
@@ -80,7 +91,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
             <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
           </Labelled>
           <div className="flex items-end">
-            <Button type="submit" variant="outline" disabled={saving}>
+            <Button type="submit" variant="outline" disabled={saving || (isFund && !price)}>
               {s.tx.balance.save}
             </Button>
           </div>
