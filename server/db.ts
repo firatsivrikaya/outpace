@@ -71,6 +71,8 @@ export function openMarket(path: string) {
   const upsertPoint = db.prepare('INSERT OR REPLACE INTO points (series, day, bid, ask) VALUES (?, ?, ?, ?)');
 
   return {
+    backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
+
     db,
 
     assets(): Asset[] {
@@ -151,6 +153,8 @@ export function openMarket(path: string) {
 export function openLedger(path: string) {
   const db = open(path, LEDGER_SCHEMA);
   return {
+    backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
+
     // The entries nothing has superseded yet.
     transactions(): Txn[] {
       const rows = db

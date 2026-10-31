@@ -1,6 +1,7 @@
 node_modules
 dist
 data
+data-backups
 .impeccable/config.local.json
 .impeccable/review
 .env.local

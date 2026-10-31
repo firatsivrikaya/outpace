@@ -64,7 +64,7 @@ Benchmarks store raw closes plus dividends and splits, not adjusted closes. Prov
 - `data/market.db` holds the asset catalog, price points and the fetch log, with no user column. Only the fetch scheduler writes to it.
 - `data/users/<id>.db` holds one user's ledger, profile and import batches. Only that user's API handlers write to it, through `ledgers.for(user)`.
 
-No query can forget a `WHERE user_id`, because a user's data is a separate file. Deleting an account removes one file, and a backup copies one. Single-user today means one file, `default`. `market.db` is not a cache: Grand Bazaar coin quotes and `today.xml` can never be fetched again once missed, so it is backed up like the ledgers.
+No query can forget a `WHERE user_id`, because a user's data is a separate file. Deleting an account removes one file, and a backup copies one. Single-user today means one file, `default`. `market.db` is not a cache: Grand Bazaar coin quotes and `today.xml` can never be fetched again once missed, so it is backed up like the ledgers. `backUp()` in `server/backup.ts` copies both files into a dated folder after a scheduler pass, once a day, and keeps 14 days. `OUTPACE_BACKUPS` names the folder, and `ops/outpace.service` sets it outside the repo. These copies sit on the same disk, so they cover mistakes and corrupt files, not a failed disk.
 
 ## Fetching runs on a schedule, never on a request
 

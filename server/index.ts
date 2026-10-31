@@ -3,8 +3,9 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { addEntry, entriesOf, searchAssets, setBalance, setOrder, tick, view } from './app.ts';
+import { backUp } from './backup.ts';
 import { openLedger, openMarket } from './db.ts';
-import { DEFAULT_PROFILE } from './domain.ts';
+import { DEFAULT_PROFILE, todayIn } from './domain.ts';
 
 // Keys such as Alpaca's live in .env.local, which never leaves the machine.
 try {
@@ -13,6 +14,7 @@ try {
 
 const PORT = Number(process.env.PORT ?? 8790);
 const DATA = process.env.OUTPACE_DATA ?? 'data';
+const BACKUPS = process.env.OUTPACE_BACKUPS ?? `${resolve(DATA)}-backups`;
 const WEB = resolve('dist');
 const EVERY = 60_000;
 const BODY_LIMIT = 10 * 1024 * 1024;
@@ -34,6 +36,7 @@ async function schedule() {
   clearTimeout(timer);
   try {
     await tick(market, [ledger]);
+    backUp({ 'market.db': market, 'default.db': ledger }, BACKUPS, todayIn(Date.now()));
   } catch (e) {
     console.error('Scheduler pass failed', e);
   }
