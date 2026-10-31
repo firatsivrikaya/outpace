@@ -3,8 +3,9 @@ import { BUILT_IN_ASSETS, CASH_ASSETS, CREATED_ON_USE, cashOf, parseAssetId, par
 import { expand } from './ledger.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
 import { grownBy } from './report.ts';
+import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
-import type { EntryView, Order } from '../shared/view.ts';
+import type { EntryView, Limits, Order } from '../shared/view.ts';
 
 export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse() as EntryView[];
 
@@ -145,6 +146,17 @@ export function removeEntry(market: MarketDb, ledger: Ledger, id: string) {
   }
   checkHoldings(market, txns.filter((x) => x.id !== id), [assetOf(old)]);
   ledger.remove(id);
+}
+
+export const limitsOf = (ledger: Ledger) => ledger.pref<Limits>('limits', DEFAULT_LIMITS);
+
+export function setLimits(ledger: Ledger, body: Record<string, unknown>) {
+  const { holding, cls, currency } = body;
+  const fine = (v: unknown): v is number => typeof v === 'number' && v > 0 && v <= 1;
+  if (!fine(holding) || !fine(cls) || !fine(currency)) {
+    throw new Error('A limit is between 1 and 100');
+  }
+  ledger.setPref('limits', { holding, cls, currency });
 }
 
 export const orderOf = (ledger: Ledger) => ledger.pref<Order>('order', { classes: [], holdings: [] });

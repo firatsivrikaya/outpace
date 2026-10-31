@@ -282,6 +282,18 @@ describe('the overview', () => {
     await page.getByRole('row', { name: /1 June 2026/ }).waitFor();
   });
 
+  it('says when too much is in one place, and lets the limit change', async () => {
+    await page.goto(app.url);
+    await page.getByText(/of your money is in lira/).waitFor();
+    await page.getByText('Warning limits').click();
+    await page.getByLabel('One currency (%)').fill('100');
+    await page.getByLabel('One class (%)').fill('100');
+    await page.getByLabel('One holding (%)').fill('100');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('status').waitFor();
+    await expect.poll(() => page.getByText(/of your money is in lira/).count()).toBe(0);
+  });
+
   it('keeps a new order after a reload', async () => {
     await page.goto(app.url);
     await page.getByRole('button', { name: 'Reorder' }).click();

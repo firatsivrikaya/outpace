@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_LIMITS, risksOf } from './risks.ts';
+import type { ClassId, Unit } from '../shared/view.ts';
+
+const row = (ticker: string, cls: ClassId, TRY: number, quote = 'TRY', unit: Unit = 'share') => ({ ticker, cls, quote, unit, value: { TRY } });
+
+describe('risk warnings', () => {
+  it('names one holding above the limit', () => {
+    const risks = risksOf([row('AAA', 'us', 30, 'USD'), row('BBB', 'fund', 35), row('CCC', 'fund', 35)], 'TRY', { ...DEFAULT_LIMITS, cls: 1, currency: 1, holding: 0.34 });
+    expect(risks.map((r) => r.what)).toEqual(['BBB', 'CCC']);
+    expect(risks[0]).toMatchObject({ kind: 'holding', share: 0.35, limit: 0.34 });
+  });
+
+  it('adds dollar cash, US stocks and crypto into dollars, but leaves gold out', () => {
+    const risks = risksOf([row('USDTRY', 'fx', 40, 'USD', 'cash'), row('AAA', 'us', 25, 'USD'), row('BTC', 'crypto', 5, 'USD'), row('GAU', 'gold', 30)], 'TRY', DEFAULT_LIMITS);
+    expect(risks.find((r) => r.kind === 'currency')).toMatchObject({ what: 'USD' });
+    expect(risks.find((r) => r.kind === 'currency')?.share).toBeCloseTo(0.7, 9);
+  });
+
+  it('doesn\'t treat cash as a single position', () => {
+    const risks = risksOf([row('TRY', 'fx', 90, 'TRY', 'cash'), row('AAA', 'fund', 10)], 'TRY', { holding: 0.5, cls: 1, currency: 1 });
+    expect(risks).toEqual([]);
+  });
+
+  it('says nothing about a balanced portfolio or an empty one', () => {
+    expect(risksOf([row('A', 'fund', 20), row('B', 'bist', 20), row('C', 'us', 20, 'USD'), row('D', 'gold', 20), row('E', 'crypto', 20, 'USD')], 'TRY', DEFAULT_LIMITS)).toEqual([]);
+    expect(risksOf([], 'TRY', DEFAULT_LIMITS)).toEqual([]);
+  });
+});

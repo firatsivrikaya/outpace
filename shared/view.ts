@@ -102,6 +102,21 @@ export interface RealizedView {
   gain: Money;
 }
 
+// How much of the portfolio may sit in one place before it's worth saying so, as shares of 1.
+export interface Limits {
+  holding: number;
+  cls: number;
+  currency: number;
+}
+
+export interface RiskView {
+  kind: 'holding' | 'class' | 'currency';
+  // A ticker, a class id, or what a currency share moves with: a currency code or GOLD.
+  what: string;
+  share: number;
+  limit: number;
+}
+
 export interface SourceView {
   id: string;
   names: Names;
@@ -183,6 +198,8 @@ export interface View {
   holdings: HoldingView[];
   realized: { total: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };
   order: Order;
+  risks: RiskView[];
+  limits: Limits;
   // Held but with no price yet, so missing from every total.
   unpriced: string[];
   periods: Record<Period, PeriodView>;

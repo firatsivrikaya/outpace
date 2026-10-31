@@ -12,7 +12,6 @@ Agreed next steps, in order. Tick them off here as they land.
 
 From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a decision on whether it earns its place.
 
-- **Risk warnings:** plain sentences on the Overview, such as one holding above a set share, or too much in one currency. Ghostfolio's X-ray does this with thresholds you set.
 - **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
@@ -46,6 +45,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Reordering classes and holdings, saved on the server.
 - [x] Daily backups, 14 days kept.
 - [x] Realized P&L by asset and year.
+- [x] Risk warnings with limits the owner sets.
 - [x] Chart of value over time, and yearly returns on the total.
 - [x] Edit an entry, and Sell all.
 - [x] Browser tests that run every form against the real app on made-up data.

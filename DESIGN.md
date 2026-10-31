@@ -251,6 +251,9 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Reorder mode
 - An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
 
+### Worth knowing
+- Plain muted sentences between the chart and Holdings, never an alert: too much in one place isn't an error. Shown only when a limit is passed.
+
 ### Realized P&L
 - A card under Holdings, hidden until something is sold: the total, then each year, then one row per asset that opens to its sales.
 

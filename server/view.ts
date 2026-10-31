@@ -8,7 +8,8 @@ import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
 import { fundSeries, priceEditsOf, pricing, splitsFor } from './pricing.ts';
 import { buildReport, inEach, positions, type Benchmark } from './report.ts';
-import { orderOf } from './entries.ts';
+import { limitsOf, orderOf } from './entries.ts';
+import { risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
 import { at, series, totalReturn } from './series.ts';
 import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
@@ -147,6 +148,8 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     holdings,
     realized,
     order: orderOf(ledger),
+    risks: risksOf(holdings, home, limitsOf(ledger)),
+    limits: limitsOf(ledger),
     unpriced: latest.unpriced,
     periods,
     sources: [...FEEDS, quotes].map((f) => {

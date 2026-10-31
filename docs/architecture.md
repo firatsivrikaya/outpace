@@ -212,6 +212,7 @@ Switching period, currency or column needs no request.
 | `DELETE /api/v1/entries/:id` | Tombstone an entry |
 | `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal for cash, and as a buy or sell with outside money for a fund |
 | `PUT /api/v1/order` | Saves the overview order |
+| `PUT /api/v1/limits` | Saves the warning limits |
 | `GET`, `PUT /api/v1/price` | Reads a fund's price on a day, and sets or clears a correction to it |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
@@ -233,3 +234,4 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 | What the screens receive | `shared/view.ts`, then `view()` in `server/view.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |
+| Risk rules | `server/risks.ts` |
