@@ -62,8 +62,12 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   };
   const remove = async (e: EntryView) => {
     if (window.confirm(s.tx.confirmRemove)) {
-      await api.removeEntry(e.id);
-      changed();
+      try {
+        await api.removeEntry(e.id);
+        changed();
+      } catch (err) {
+        setError((err as Error).message);
+      }
     }
   };
 

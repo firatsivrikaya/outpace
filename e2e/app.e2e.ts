@@ -1,0 +1,242 @@
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startApp, type App } from './app.ts';
+
+const FUND = 'TEFAS:AAA';
+const buyFund = (qty: number, day = '2026-01-05') => ({ kind: 'buy', day, ccy: 'TRY', asset: FUND, qty, price: 2, fee: 0, funding: 'external' });
+
+let browser: Browser;
+let app: App;
+let page: Page;
+let failures: string[];
+
+async function seed() {
+  await app.post('/entries', { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 250_000 });
+  await app.post('/entries', buyFund(100));
+  for (let i = 0; i < 100 && !(await app.holding(FUND)); i++) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+const open = async (path: string, lang = 'en') => {
+  await page.goto(`${app.url}${path}?lang=${lang}`);
+  await page.getByRole('heading').first().waitFor();
+};
+const balance = () => page.locator('form').first();
+const entry = () => page.locator('form').nth(1);
+const openFund = async () => {
+  await open('/');
+  await page.getByRole('row', { name: /^.*AAA/ }).first().click();
+  await page.getByRole('button', { name: 'Update' }).click();
+};
+
+beforeAll(async () => {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
+});
+afterAll(() => browser.close());
+
+beforeEach(async () => {
+  app = await startApp();
+  await seed();
+  page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  failures = [];
+  page.on('pageerror', (e) => failures.push(e.message));
+});
+afterEach(async () => {
+  await page.close();
+  app.stop();
+  expect(failures).toEqual([]);
+});
+
+describe('typing numbers', () => {
+  it('reads 300.000 in Turkish as three hundred thousand, not 300', async () => {
+    await open('/transactions', 'tr');
+    await balance().locator('select').first().selectOption('TRY');
+    await balance().locator('input').first().fill('300.000');
+    await balance().getByRole('button').click();
+    await balance().getByRole('status').waitFor();
+    expect((await app.holding('CASH:TRY'))?.qty).toBeCloseTo(300_000, 6);
+  });
+
+  it('refuses spaces instead of emptying the balance', async () => {
+    await open('/transactions');
+    await balance().locator('select').first().selectOption('TRY');
+    await balance().locator('input').first().fill('   ');
+    await balance().getByRole('button').click();
+    await balance().getByText("That isn't a number").waitFor();
+    expect(await app.entries()).toHaveLength(2);
+  });
+
+  it('reads 1.234,56 as a quantity instead of selling the fund', async () => {
+    await open('/transactions', 'tr');
+    await balance().locator('select').first().selectOption(FUND);
+    await balance().locator('select').nth(1).selectOption('units');
+    await balance().locator('input').first().fill('1.234,56');
+    await balance().getByRole('button').click();
+    await balance().getByRole('status').waitFor();
+    expect((await app.holding(FUND))?.qty).toBeCloseTo(1234.56, 6);
+  });
+});
+
+describe('the Update panel', () => {
+  it('previews and sets what is held by quantity', async () => {
+    await openFund();
+    await page.getByLabel('Enter as').selectOption('units');
+    await page.getByLabel('You hold').fill('60');
+    await expect.poll(() => page.locator('td form [aria-live]').textContent()).toContain('60 ×');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Balance set.').waitFor();
+    expect((await app.holding(FUND))?.qty).toBeCloseTo(60, 6);
+  });
+
+  it('corrects a past price, lists it, and undoes it', async () => {
+    await openFund();
+    await page.getByRole('radio', { name: 'Price' }).click();
+    await page.locator('td form').getByLabel('Date').fill('2026-03-02');
+    await page.getByLabel('Correct price').fill('3,5');
+    await expect.poll(() => page.locator('td form [aria-live]').textContent()).toContain('becomes');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Price corrected.').waitFor();
+    expect((await app.holding(FUND))?.priceEdits).toEqual([{ day: '2026-03-02', price: 3.5 }]);
+
+    await page.getByRole('button', { name: 'Update' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByText('Correction undone.').waitFor();
+    expect((await app.holding(FUND))?.priceEdits ?? []).toEqual([]);
+  });
+
+  it('keeps a correction when the new price is not a number', async () => {
+    await app.post('/entries', { kind: 'deposit', day: '2026-02-02', ccy: 'TRY', amount: 1 });
+    await fetch(`${app.url}/api/v1/price`, { method: 'PUT', body: JSON.stringify({ asset: FUND, day: '2026-03-02', price: 3.5 }) });
+    await openFund();
+    await page.getByRole('radio', { name: 'Price' }).click();
+    await page.getByLabel('Correct price').fill('abc');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText("That isn't a number").waitFor();
+    expect((await app.holding(FUND))?.priceEdits).toEqual([{ day: '2026-03-02', price: 3.5 }]);
+  });
+});
+
+describe('transactions', () => {
+  const pick = async (kind: string) => {
+    await open('/transactions');
+    await entry().getByLabel('Type').selectOption(kind);
+    await entry().getByPlaceholder('Ticker or name').fill('AAA');
+    await entry().getByRole('button', { name: /AAA.*TEFAS/ }).first().click();
+  };
+
+  it('fills in a held price, shows the total, and adds the entry', async () => {
+    await pick('buy');
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
+    await entry().getByLabel('Quantity').fill('10');
+    await entry().getByText(/^Total/).waitFor();
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByRole('status').waitFor();
+    expect((await app.holding(FUND))?.qty).toBe(110);
+  });
+
+  it('refuses to sell more than was held', async () => {
+    await pick('sell');
+    await entry().getByLabel('Quantity').fill('500');
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByText("so you can't sell 500").waitFor();
+    expect(await app.entries()).toHaveLength(2);
+  });
+
+  it('sells everything with Sell all', async () => {
+    await pick('sell');
+    await entry().getByRole('button', { name: 'Sell all' }).click();
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByRole('status').waitFor();
+    expect(await app.holding(FUND)).toBeUndefined();
+  });
+
+  it('edits an entry, and Cancel leaves nothing behind in the form', async () => {
+    await open('/transactions');
+    await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();
+    await page.getByText('Edit transaction').waitFor();
+    expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
+    await entry().getByRole('button', { name: 'Cancel' }).click();
+    await page.getByText('Add a transaction').waitFor();
+    expect(await entry().getByLabel('Date').inputValue()).not.toBe('2026-01-05');
+
+    await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();
+    await entry().getByLabel('Quantity').fill('120');
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByText('Changes saved.').waitFor();
+    expect((await app.holding(FUND))?.qty).toBe(120);
+  });
+
+  it('counts the sale being edited in Sell all', async () => {
+    await app.post('/entries', { ...buyFund(5, '2026-02-02'), kind: 'sell' });
+    await open('/transactions');
+    await page.getByRole('row', { name: /Sell/ }).getByRole('button', { name: 'Edit' }).click();
+    await entry().getByRole('button', { name: 'Sell all' }).click();
+    expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
+  });
+
+  it('refuses to delete a buy a sale depends on', async () => {
+    await app.post('/entries', { ...buyFund(50, '2026-02-02'), kind: 'sell' });
+    await open('/transactions');
+    page.on('dialog', (d) => void d.accept());
+    await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Remove' }).click();
+    await page.getByText('too little to sell').waitFor();
+    expect(await app.entries()).toHaveLength(3);
+  });
+});
+
+describe('the overview', () => {
+  it('follows the currency switch, and remembers choices after a reload', async () => {
+    await page.goto(app.url);
+    await page.getByRole('radio', { name: /USD/ }).click();
+    await page.getByRole('radio', { name: 'YTD' }).click();
+    await page.getByText('US inflation').waitFor();
+    await page.reload();
+    await page.getByText('US inflation').waitFor();
+    expect(await page.getByRole('radio', { name: 'YTD' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps a new order after a reload', async () => {
+    await page.goto(app.url);
+    await page.getByRole('button', { name: 'Reorder' }).click();
+    await page.getByRole('button', { name: /^Move .* down$/ }).first().click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    const first = await page.locator('tbody tr').first().textContent();
+    await page.reload();
+    await page.locator('tbody tr').first().waitFor();
+    expect(await page.locator('tbody tr').first().textContent()).toBe(first);
+  });
+
+  it('fits a phone on every page', async () => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const path of ['/', '/transactions', '/assets']) {
+      await open(path);
+      expect(await page.evaluate('document.documentElement.scrollWidth - innerWidth')).toBeLessThanOrEqual(0);
+    }
+  });
+});
+
+describe('what the app protects', () => {
+  it('refuses a write from another site in the same browser', async () => {
+    const other = await startApp();
+    await page.goto(other.url);
+    await page.evaluate(
+      (url) => fetch(`${url}/api/v1/entries`, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ kind: 'deposit', day: '2026-02-02', ccy: 'TRY', amount: 1 }) }),
+      app.url,
+    );
+    other.stop();
+    expect(await app.entries()).toHaveLength(2);
+  });
+
+  it('keeps the sample page away from the real ledger', async () => {
+    await page.goto(`${app.url}/transactions?sample`);
+    await page.getByText('The sample portfolio has no transactions.').waitFor();
+    expect(await page.locator('form').count()).toBe(0);
+  });
+
+  it('survives a stray address', async () => {
+    const res = await fetch(`${app.url}//`);
+    expect(res.status).toBeLessThan(500);
+    expect(await app.entries()).toHaveLength(2);
+  });
+});

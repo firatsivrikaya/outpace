@@ -85,7 +85,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Button variant={reordering ? 'secondary' : 'outline'} size="sm" aria-pressed={reordering} aria-label={s.reorder.start} onClick={() => setReordering(!reordering)}>
+          <Button variant={reordering ? 'secondary' : 'outline'} size="sm" aria-pressed={reordering} aria-label={reordering ? s.reorder.done : s.reorder.start} onClick={() => setReordering(!reordering)}>
             <ArrowUpDown className="size-4 sm:hidden" />
             <span className={reordering ? '' : 'hidden sm:inline'}>{reordering ? s.reorder.done : s.reorder.start}</span>
           </Button>
