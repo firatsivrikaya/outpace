@@ -265,7 +265,7 @@ export function setOrder(ledger: Ledger, body: unknown) {
 // fund works the same way, for money that sits in one until it's spent, at the day's price.
 export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
   const day = parseDay(String(body.day));
-  const target = Number(body.amount);
+  const target = Number(body.amount ?? body.units);
   if (!Number.isFinite(target) || target < 0) {
     throw new Error('A balance is zero or more');
   }
@@ -275,7 +275,7 @@ export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string
       throw new Error('Only funds and cash take a balance');
     }
     const { bid: price } = at(series('step', market.points(asset)), day);
-    const difference = target / price - heldOn(market, ledger, asset, day);
+    const difference = (body.units === undefined ? target / price : target) - heldOn(market, ledger, asset, day);
     if (Math.abs(difference * price) < 0.005) {
       return null;
     }

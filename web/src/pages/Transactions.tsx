@@ -157,11 +157,14 @@ function describe(e: EntryView, f: Format, s: Strings) {
 
 function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; funds: Props['funds']; onSet: () => void }) {
   const [what, setWhat] = useState('');
+  const [by, setBy] = useState<'amount' | 'units'>('amount');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const isFund = funds.some((x) => x.id === what);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -169,8 +172,8 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
     setError('');
     setDone('');
     try {
-      const held = funds.some((x) => x.id === what) ? { asset: what } : { ccy: what };
-      const { entry } = await api.setBalance({ ...held, day, amount: Number(amount.replace(',', '.')) });
+      const held = isFund ? { asset: what } : { ccy: what };
+      const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: Number(amount.replace(',', '.')) });
       setDone(entry ? s.tx.balance.done : s.tx.balance.same);
       setAmount('');
       onSet();
@@ -187,7 +190,7 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
         <CardDescription>{s.tx.balance.note}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <form onSubmit={(e) => void submit(e)} className={`grid grid-cols-2 gap-3 ${isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           <Labelled label={s.tx.fields.asset}>
             <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)} required>
               <option value="" disabled>
@@ -203,6 +206,14 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
               ))}
             </NativeSelect>
           </Labelled>
+          {isFund && (
+            <Labelled label={s.tx.balance.by}>
+              <NativeSelect value={by} onChange={(e) => setBy(e.target.value as 'amount' | 'units')}>
+                <option value="amount">{s.tx.fields.amount}</option>
+                <option value="units">{s.tx.fields.qty}</option>
+              </NativeSelect>
+            </Labelled>
+          )}
           <Labelled label={s.tx.balance.amount}>
             <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           </Labelled>
@@ -214,9 +225,9 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
               {s.tx.balance.save}
             </Button>
           </div>
-          {error && <p className="col-span-2 text-sm text-loss md:col-span-4">{error}</p>}
+          {error && <p className="col-span-full text-sm text-loss">{error}</p>}
           {done && (
-            <p role="status" className="col-span-2 text-sm text-muted-foreground md:col-span-4">
+            <p role="status" className="col-span-full text-sm text-muted-foreground">
               {done}
             </p>
           )}

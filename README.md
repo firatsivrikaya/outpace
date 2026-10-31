@@ -50,7 +50,7 @@ A warning appears only when a source is really behind or failing, and a holding 
 
 The ledger is the only source of truth. Holdings and returns are always worked out from it, never stored.
 
-**Set balance** is the quick way to record cash or a fund you dip into: pick it, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. For a fund, it counts at that day's price.
+**Set balance** is the quick way to record cash or a fund you dip into: pick it, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. A fund takes either an amount, counted at that day's price, or a quantity of units, which is exact.
 
 **Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers can be typed with a comma. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
 

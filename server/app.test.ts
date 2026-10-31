@@ -61,6 +61,11 @@ describe('setting a fund\'s balance', () => {
     expect(set(setup(), 300)).toMatchObject({ kind: 'buy', qty: 20, funding: 'external' });
   });
 
+  it('takes a quantity as it stands: 100 units held, set to 90, sells 10', () => {
+    const s = setup();
+    expect(setBalance(s.market, s.ledger, { asset: fund.id, day: '2026-01-06', units: 90 }, 'b')).toMatchObject({ kind: 'sell', qty: 10, funding: 'external' });
+  });
+
   it('records nothing when the balance already matches', () => {
     const s = setup();
     expect(set(s, 250)).toBeNull();
