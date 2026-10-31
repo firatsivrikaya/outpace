@@ -84,6 +84,24 @@ export interface HoldingView {
   trades: TradeView[];
 }
 
+// What one sale made: its proceeds against the oldest lots it closed, fees apart, at each day's rate.
+export interface SaleView {
+  day: string;
+  qty: number;
+  cost: Money;
+  gain: Money;
+}
+
+// Every sale of one asset, whether any of it is still held.
+export interface RealizedView {
+  id: string;
+  ticker: string;
+  names: Names;
+  sales: SaleView[];
+  cost: Money;
+  gain: Money;
+}
+
 export interface SourceView {
   id: string;
   names: Names;
@@ -163,6 +181,7 @@ export interface View {
   // What everything held cost, with cash at its value.
   costBasis: Money;
   holdings: HoldingView[];
+  realized: { total: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };
   order: Order;
   // Held but with no price yet, so missing from every total.
   unpriced: string[];

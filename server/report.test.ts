@@ -404,3 +404,26 @@ describe('the chart', () => {
     expect(buildReport([fund], [], market, [], 'd', d('2025-01-22'), TR).chart).toBeUndefined();
   });
 });
+
+describe('what a sale made', () => {
+  const stock: Asset = { ...asset('NASDAQ:ABC', 'share'), quote: 'USD' };
+  const fx = { USD: series('step', pts([['2025-01-01', 40], ['2025-06-01', 50]])), EUR: flatEur };
+  const trade = (kind: 'buy' | 'sell', day: string, qty: number, price: number): Txn => ({ ...txn('NASDAQ:ABC', day, kind, qty, price, 1.5), ccy: 'USD' });
+  const held = (txns: Txn[], splits = new Map()) => positions([stock], txns, converter(fx, 'TRY'), ['TRY', 'USD'], splits).get(stock.id)!;
+
+  it('sets the proceeds against the oldest lot, fees apart, at each day\'s rate', () => {
+    const [sale] = held([trade('buy', '2025-02-03', 10, 100), trade('buy', '2025-03-03', 10, 200), trade('sell', '2025-07-01', 10, 300)]).sales;
+    expect(sale.gain.USD).toBeCloseTo(2000, 9);
+    expect(sale.gain.TRY).toBeCloseTo(3000 * 50 - 1000 * 40, 9);
+    expect(sale.cost.USD).toBeCloseTo(1000, 9);
+  });
+
+  it('is kept once the position has gone', () => {
+    expect(held([trade('buy', '2025-02-03', 10, 100), trade('sell', '2025-07-01', 10, 90)]).sales[0].gain.USD).toBeCloseTo(-100, 9);
+  });
+
+  it('follows a split: 10 at $100 become 20, and selling all at $60 makes $200', () => {
+    const splits = new Map([[stock.id, pts([['2025-05-01', 2]])]]);
+    expect(held([trade('buy', '2025-02-03', 10, 100), trade('sell', '2025-07-01', 20, 60)], splits).sales[0].gain.USD).toBeCloseTo(200, 9);
+  });
+});

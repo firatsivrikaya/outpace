@@ -274,6 +274,14 @@ describe('the overview', () => {
     expect(await legend.locator('li').count()).toBeGreaterThanOrEqual(before);
   });
 
+  it('shows what a sale made, and keeps it after the position has gone', async () => {
+    await app.post('/entries', { ...buyFund(100, '2026-06-01'), kind: 'sell', price: 3 });
+    await page.goto(app.url);
+    await page.getByText('Realized P&L').waitFor();
+    await page.getByRole('row', { name: /AAA.*1 sale/ }).click();
+    await page.getByRole('row', { name: /1 June 2026/ }).waitFor();
+  });
+
   it('keeps a new order after a reload', async () => {
     await page.goto(app.url);
     await page.getByRole('button', { name: 'Reorder' }).click();
@@ -315,7 +323,7 @@ describe('what the app protects', () => {
   it('shows the sample portfolio through the real calculations', async () => {
     await page.goto(`${app.url}/?sample`);
     await page.getByText('Sample data').waitFor();
-    await page.getByRole('cell', { name: /QQQM/ }).waitFor();
+    await page.getByRole('cell', { name: /QQQM/ }).first().waitFor();
     await page.getByText(/İş Yatırım/).first().waitFor();
   });
 

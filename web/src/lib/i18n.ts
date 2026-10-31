@@ -47,6 +47,14 @@ const tr = {
   periodsShort: { d: 'Bugün', w: '1H', m: '1A', ytd: 'YB', y: '1Y', all: 'Tümü' } as Record<Period, string>,
   periodLabel: 'Dönem',
   ccyLabel: 'Değerleri göster',
+  realized: {
+    title: 'Gerçekleşen Kâr/Zarar',
+    note: 'Satışlarınızın kazandırdıkları: satış tutarı eksi en eski lotların maliyeti, komisyonlar hariç.',
+    total: 'Toplam',
+    gain: 'Kâr/Zarar',
+    pct: 'Getiri',
+    count: (n: number) => `${n} satış`,
+  },
   chart: {
     title: 'Zaman içinde değer',
     value: 'Portföyünüz',
@@ -177,6 +185,14 @@ const en: typeof tr = {
   periodsShort: { d: 'Today', w: '1W', m: '1M', ytd: 'YTD', y: '1Y', all: 'All' },
   periodLabel: 'Period',
   ccyLabel: 'Show values in',
+  realized: {
+    title: 'Realized P&L',
+    note: 'What your sales made: the proceeds less the cost of the oldest lots, fees apart.',
+    total: 'Total',
+    gain: 'P&L',
+    pct: 'Return',
+    count: (n: number) => (n === 1 ? '1 sale' : `${n} sales`),
+  },
   chart: {
     title: 'Value over time',
     value: 'Your portfolio',

@@ -14,6 +14,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
+import { Realized } from './Realized.tsx';
 import { Holdings, minutesSince, sourceAge, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
@@ -341,6 +342,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
       {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
 
       <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onChanged={onChanged} />
+      <Realized realized={view.realized} ccy={ccy} lang={lang} s={s} f={f} />
 
       <footer className="space-y-2 text-xs text-muted-foreground">
         <Sources sources={late} lang={lang} now={now} s={s} f={f} />

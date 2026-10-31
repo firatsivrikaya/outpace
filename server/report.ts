@@ -1,6 +1,6 @@
 import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { depositAsset, expand, inside, type Posting, type Scope } from './ledger.ts';
-import type { ChartLines, ChartView, Measured, Money, Names, TradeView } from '../shared/view.ts';
+import type { ChartLines, ChartView, Measured, Money, Names, SaleView, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { capitalAtWork, shadow, yearlyReturn, type Flow } from './outpace.ts';
 import { at, FLAT, type Point, type Series } from './series.ts';
@@ -294,6 +294,7 @@ interface Lot {
 
 export interface Position {
   trades: TradeView[];
+  sales: SaleView[];
   lots: Lot[];
   costBasis: Money;
   avgCost: { amount: number; ccy: Ccy };
@@ -308,7 +309,7 @@ const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy'
 // have a day, and lots leave oldest first, so a day's buys going before its sells gives the same lots.
 export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map(), until: Day = FOREVER) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
-  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[] }>();
+  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[]; sales: SaleView[] }>();
   const grow = (id: AssetId, lots: Lot[], to: Day) => {
     for (const lot of lots) {
       const k = grownBy(splits.get(id), lot.day, to);
@@ -319,29 +320,34 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   };
   for (const t of txns.filter((x) => x.day <= until).sort(buysFirst)) {
     if (t.kind === 'depositOpen') {
-      open.set(depositAsset(t).id, { trades: [], lots: [{ qty: 1, day: t.day, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)) }] });
+      open.set(depositAsset(t).id, { trades: [], sales: [], lots: [{ qty: 1, day: t.day, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)) }] });
       continue;
     }
     if (t.kind !== 'buy' && t.kind !== 'sell') {
       continue;
     }
     const quote = quoteOf.get(t.asset) ?? t.ccy;
-    const p = open.get(t.asset) ?? { trades: [], lots: [] };
+    const p = open.get(t.asset) ?? { trades: [], lots: [], sales: [] };
     const worth = t.qty * t.price;
     if (t.kind === 'buy') {
       p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, quote, t.day), shown: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)) });
     } else {
       let left = t.qty;
+      const cost = inEach(display, () => 0);
       while (left > LOT_DUST && p.lots.length > 0) {
         const lot = p.lots[0];
         const k = grownBy(splits.get(t.asset), lot.day, t.day);
         const take = Math.min(left, lot.qty * k);
+        for (const c of display) {
+          cost[c] += (take / k) * lot.shown[c];
+        }
         lot.qty -= take / k;
         left -= take;
         if (lot.qty <= LOT_DUST) {
           p.lots.shift();
         }
       }
+      p.sales.push({ day: t.day, qty: t.qty, cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
     }
     p.trades.push({
       id: t.id,
@@ -364,7 +370,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   const overdrawn = new Map<AssetId, number>();
   for (const p of cash) {
     const id = (p.account as { of: AssetId }).of;
-    const held = open.get(id) ?? { trades: [], lots: [] };
+    const held = open.get(id) ?? { trades: [], lots: [], sales: [] };
     if (p.qty > 0) {
       const filled = Math.min(p.qty, overdrawn.get(id) ?? 0);
       overdrawn.set(id, (overdrawn.get(id) ?? 0) - filled);
@@ -398,6 +404,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
       const qty = bought.reduce((sum, lot) => sum + lot.qty, 0);
       const position: Position = {
         trades: p.trades,
+        sales: p.sales,
         lots: bought,
         costBasis: inEach(display, (c) => bought.reduce((sum, lot) => sum + lot.qty * lot.shown[c], 0)),
         avgCost: { amount: qty > 0 ? bought.reduce((sum, lot) => sum + lot.qty * lot.cost, 0) / qty : 0, ccy: quoteOf.get(id) ?? p.trades[0]?.ccy ?? '' },

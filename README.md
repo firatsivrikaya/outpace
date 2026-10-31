@@ -37,6 +37,8 @@ Each benchmark answers: if the same money had gone in on the same days, what wou
 
 **Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value, its return and its return after inflation, in the chosen currency. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Cash and fund rows have an **Update** button. **What I hold** sets the balance by amount or quantity, on today or a past date. On a fund, **Price** corrects TEFAS's price for a day when it looks wrong: yours is used for that day everywhere until TEFAS's next price takes over, and **Undo** removes a correction. Both show what will happen before you save. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
 
+**Realized P&L** lists what your sales made by asset and by year, including positions you no longer hold. Each sale is set against the oldest lots it closed, at each day's rate, with fees left out. Open a row to see every sale.
+
 A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width.
 
 ## How returns work

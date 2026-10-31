@@ -11,7 +11,7 @@ import { buildReport, inEach, positions, type Benchmark } from './report.ts';
 import { orderOf } from './entries.ts';
 import { FEEDS } from './schedule.ts';
 import { at, series, totalReturn } from './series.ts';
-import type { ClassId, HoldingView, View } from '../shared/view.ts';
+import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
 function lostAsset(id: AssetId): Asset[] {
@@ -125,6 +125,17 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
       };
     });
 
+  const sum = (sales: SaleView[], field: 'gain' | 'cost') => inEach(display, (c) => sales.reduce((total, x) => total + x[field][c], 0));
+  const sold = [...held].filter(([, p]) => p.sales.length > 0).map(([id, p]) => ({ id, sales: p.sales, a: byId.get(id) }));
+  const everySale = sold.flatMap((x) => x.sales);
+  const realized = {
+    total: sum(everySale, 'gain'),
+    byYear: [...new Set(everySale.map((x) => x.day.slice(0, 4)))].sort().reverse().map((year) => ({ year, gain: sum(everySale.filter((x) => x.day.startsWith(year)), 'gain') })),
+    assets: sold
+      .map((x) => ({ id: x.id, ticker: x.a?.symbol ?? x.id, names: x.a?.names ?? { en: x.id, tr: x.id }, sales: [...x.sales].reverse(), cost: sum(x.sales, 'cost'), gain: sum(x.sales, 'gain') }))
+      .sort((p, q) => (p.sales[0].day < q.sales[0].day ? 1 : -1)),
+  };
+
   return {
     today,
     sample: false,
@@ -134,6 +145,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     value: latest.value,
     costBasis: inEach(display, (c) => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[c], 0)),
     holdings,
+    realized,
     order: orderOf(ledger),
     unpriced: latest.unpriced,
     periods,

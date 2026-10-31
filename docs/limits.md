@@ -25,7 +25,7 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 
 - **Since purchase on the total:** with a year of history this is a yearly rate. With less, and for every benchmark verdict over a shorter period, it's your gain over the money at work, weighted by how long it was in. That's a fair average, not an exact figure: if most of the money left right after a rise, it reads higher than the fund's own move. Portfolio returns over shorter periods are chained, so they measure only what was already invested.
 - **Dates decide returns:** a holding entered with today's date and today's price shows no gain. Gold or cash whose real purchase date isn't known shows returns only from the date entered.
-- **Sold positions:** since-purchase figures cover what you still hold. Realized gains aren't listed separately.
+- **Sold positions:** a holding's since-purchase figures cover what you still hold. What sales made is in Realized P&L, before fees.
 - **Benchmarks:** SPY and QQQ stand in for the indices, so they carry each fund's small fee and tracking gap.
 
 ## The app
