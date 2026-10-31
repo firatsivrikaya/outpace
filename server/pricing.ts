@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, US_MARKETS, parseDay, type Asset, type AssetId, type Day } from './domain.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, US_MARKETS, parseDay, type Asset, type AssetId, type Day } from './domain.ts';
 import { quotes, splitsOf } from './feeds/alpaca.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
@@ -53,9 +53,10 @@ export function fundSeries(store: MarketDb, ledger: Ledger, asset: AssetId) {
 // The price a day uses, corrections included, in the asset's own currency. Null when nothing is known that far back.
 export function priceOn(store: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
   const known = BUILT_IN_ASSETS.find((a) => a.id === asset) ?? store.asset(asset);
-  if (asset.startsWith('TEFAS:')) {
-    const fund = fundSeries(store, ledger, asset);
-    return fund.points.some((p) => p.day <= day) ? at(fund, day).bid : null;
+  // Funds and BIST stocks have prices before they're assets: the code is all anyone has typed yet.
+  if (CREATED_ON_USE.includes(asset.split(':')[0])) {
+    const own = fundSeries(store, ledger, asset);
+    return own.points.some((p) => p.day <= day) ? at(own, day).bid : null;
   }
   if (!known || known.market === 'CASH') {
     return null;

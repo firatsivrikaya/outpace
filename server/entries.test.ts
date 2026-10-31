@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addEntry, clearPrice, editEntry, removeEntry, setBalance, setPrice } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
+import { priceOn } from './pricing.ts';
 import type { Asset, AssetId } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';
 
@@ -195,5 +196,13 @@ describe('keeping the history possible', () => {
     const { market, ledger } = setup();
     expect(() => addEntry(market, ledger, { ...trade('sell', '2026-02-02', 1), asset: 'BIST:ZZZZZ' }, 'c')).toThrow('You held 0');
     expect(market.asset('BIST:ZZZZZ')).toBeNull();
+  });
+});
+
+describe('looking up a price', () => {
+  it('finds a BIST stock that is not an asset yet', () => {
+    const market = openMarket(':memory:');
+    market.putPoints('BIST:NEW', [{ day: '2026-01-05' as never, bid: 7 }]);
+    expect(priceOn(market, openLedger(':memory:'), 'BIST:NEW' as AssetId, '2026-02-02' as never)).toBe(7);
   });
 });

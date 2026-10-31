@@ -11,16 +11,25 @@ Agreed next steps, in order. Tick them off here as they land.
 
 ## Ideas, not agreed
 
+From looking at other trackers, 2026-10-31. Ordered by what they'd add here.
+
+- **Chart of value over time** against money invested and each benchmark. Portfolio Performance charts against an index, and tickr already has a version.
+- **Risk warnings:** plain rules on top of the Overview, such as one holding above a set share, or too much in one currency. Ghostfolio's X-ray does this with thresholds you set.
+- **Yearly money-weighted return (IRR):** Portfolio Performance shows it beside the time-weighted figure. It would read as "+X% a year" and could replace the money-at-work percentage on Since purchase.
+- **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
+- **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
+- **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
+
 - **Fair benchmark comparison:** "ahead" and "behind" could ignore money that arrived in the last days. Today's figures are correct but pulled toward zero by recent money.
 - **Interest on cash:** a yearly rate and tax on a cash balance, editable from a date because rates move, with interest added daily. Worth building for balances in a daily-interest account. Lira in a money market fund doesn't need it, because the fund's TEFAS price already carries the rate, and Set balance would need to record its correction as interest.
 - **Realized gains:** a list of what each sale made, as tickr has.
-- **Chart of value over time** against money invested and against each benchmark.
 - **Install as an app** on phone and desktop, and an offline copy. `PRODUCT.md` promises both.
 - **Annualized returns** for periods over a year.
 - **Price alerts,** only if tickr can't cover them.
 
 ## Parked
 
+- **Broker connections, social features, tax reports:** other apps have them, but Midas offers no connection, the owner's data stays private, and Turkish tax rules are a project of their own.
 - **Bad-price check:** hold back a price that jumps more than a set limit in a day, say 50%, and show the source as needing attention. Without it, a wrong but positive price goes straight into the totals. It has to allow for splits and give small coins a wider limit, and accept a new level that persists for a few days.
 - **Automatic sync from tickr:** skipped because the entries are few and it would tie the two apps together. Prices already match tickr's within 0.15% in the last check.
 - **Bank gold's spread:** the owner chose market value, so the bank's discount isn't applied.
