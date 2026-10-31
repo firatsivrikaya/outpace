@@ -418,6 +418,10 @@ describe('what a sale made', () => {
     expect(sale.cost.USD).toBeCloseTo(1000, 9);
   });
 
+  it('leaves out money taken with Set balance, which nobody chose as a sale', () => {
+    expect(held([trade('buy', '2025-02-03', 10, 100), { ...trade('sell', '2025-07-01', 4, 120), broker: 'balance' }]).sales).toEqual([]);
+  });
+
   it('is kept once the position has gone', () => {
     expect(held([trade('buy', '2025-02-03', 10, 100), trade('sell', '2025-07-01', 10, 90)]).sales[0].gain.USD).toBeCloseTo(-100, 9);
   });

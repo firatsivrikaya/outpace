@@ -1,9 +1,12 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
 import { closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
+import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
 import { stateOf } from './feeds/feed.ts';
+import { goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
+import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
 import { fundSeries, priceEditsOf, pricing, splitsFor } from './pricing.ts';
@@ -11,7 +14,7 @@ import { buildReport, inEach, positions, type Benchmark } from './report.ts';
 import { limitsOf, orderOf, uiOf } from './entries.ts';
 import { risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
-import { at, series, totalReturn } from './series.ts';
+import { at, FLAT, series, totalReturn } from './series.ts';
 import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
@@ -77,6 +80,10 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     ...(usCpiSeries.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD', series: usCpiSeries }] : []),
     ...index('spx', 'S&P 500', 'S&P 500', 'SPY'),
     ...index('ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),
+    { id: 'gold', names: { en: 'Gold', tr: 'Altın' }, ccy: home, series: goldSeries('GOLD:GAUTRY', store.points(XAU_SERIES), fx.USD) },
+    { id: 'usd', names: { en: 'Dollars', tr: 'Dolar' }, ccy: 'USD', series: FLAT },
+    { id: 'bist', names: { en: 'BIST 100', tr: 'BIST 100' }, ccy: home, series: series('step', store.points(BIST_100)) },
+    { id: 'deposit', names: { en: 'Money market fund', tr: 'Para piyasası fonu' }, ccy: home, series: series('step', store.points(seriesOf(MONEY_MARKET))) },
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
@@ -90,7 +97,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const latest = reports[0];
   const periods = {} as View['periods'];
   for (const r of reports) {
-    periods[r.period] = { t0: r.t0, chart: r.chart, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
+    periods[r.period] = { chart: r.chart, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
   }
 
   const editedDay = (id: AssetId) => {
@@ -131,6 +138,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const everySale = sold.flatMap((x) => x.sales);
   const realized = {
     total: sum(everySale, 'gain'),
+    fees: inEach(display, (c) => txns.reduce((total, t) => (t.kind === 'buy' || t.kind === 'sell' ? total + convert(t.fee, t.ccy, c, t.day) : total), 0)),
     byYear: [...new Set(everySale.map((x) => x.day.slice(0, 4)))].sort().reverse().map((year) => ({ year, gain: sum(everySale.filter((x) => x.day.startsWith(year)), 'gain') })),
     assets: sold
       .map((x) => ({ id: x.id, ticker: x.a?.symbol ?? x.id, names: x.a?.names ?? { en: x.id, tr: x.id }, sales: [...x.sales].reverse(), cost: sum(x.sales, 'cost'), gain: sum(x.sales, 'gain') }))
@@ -144,7 +152,6 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     display,
     fx: Object.fromEntries(Object.keys(fx).map((c) => [c, rate(c)])),
     value: latest.value,
-    costBasis: inEach(display, (c) => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[c], 0)),
     holdings,
     realized,
     order: orderOf(ledger),

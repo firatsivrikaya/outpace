@@ -46,6 +46,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Daily backups, 14 days kept.
 - [x] Realized P&L by asset and year.
 - [x] Risk warnings with limits the owner sets.
+- [x] Gold, dollars, BIST 100 and a money market fund as benchmarks, with clickable chart lines.
 - [x] Chart of value over time, and yearly returns on the total.
 - [x] Edit an entry, and Sell all.
 - [x] Browser tests that run every form against the real app on made-up data.

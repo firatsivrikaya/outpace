@@ -31,6 +31,9 @@ export const US_MARKETS = ['NASDAQ', 'NYSE', 'NYSEARCA', 'AMEX', 'BATS'];
 export const cashOf = (ccy: Ccy) => `CASH:${ccy}` as AssetId;
 
 // Cash is held like any other asset, at a price of 1 in its own currency.
+// Who recorded a Set balance. Its fund movements are money coming and going, not trades someone chose to make.
+export const BALANCE = 'balance';
+
 // Funds and BIST stocks have no list here, so a code becomes an asset the first time it's used.
 export const CREATED_ON_USE = ['TEFAS', 'BIST'];
 
@@ -71,7 +74,7 @@ export const BUILT_IN_ASSETS: Asset[] = [
 ];
 
 // Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.
-export type Funding = 'cash' | 'external';
+type Funding = 'cash' | 'external';
 
 interface Entry {
   id: string;
@@ -91,7 +94,7 @@ export type Txn = Entry &
     | { kind: 'depositOpen'; ccy: Ccy; amount: number; rate: number; tax: number; matures: Day; funding: Funding }
   );
 
-export const TXN_KINDS = ['buy', 'sell', 'deposit', 'withdraw', 'convert', 'dividend', 'interest', 'fee', 'depositOpen'] as const;
+const TXN_KINDS = ['buy', 'sell', 'deposit', 'withdraw', 'convert', 'dividend', 'interest', 'fee', 'depositOpen'] as const;
 
 export function parseDay(s: string): Day {
   const t = Date.parse(`${s}T00:00:00Z`);
@@ -115,12 +118,6 @@ export function parseCcy(s: string): Ccy {
   return s as Ccy;
 }
 
-export function parsePeriod(s: string): Period {
-  if (!(PERIODS as string[]).includes(s)) {
-    throw new Error(`Not a period: ${s}`);
-  }
-  return s as Period;
-}
 
 const toDay = (d: Date) => d.toISOString().slice(0, 10) as Day;
 const utc = (day: Day) => new Date(`${day}T00:00:00Z`);

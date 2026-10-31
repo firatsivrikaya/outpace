@@ -7,7 +7,7 @@ import { crypto } from './feeds/crypto.ts';
 import { refresh, type Feed, type Need } from './feeds/feed.ts';
 import { binance } from './feeds/gold.ts';
 import { tcmb } from './feeds/tcmb.ts';
-import { tefas } from './feeds/tefas.ts';
+import { MONEY_MARKET, tefas } from './feeds/tefas.ts';
 import { windowOf } from './report.ts';
 
 export const FEEDS: Feed[] = [tefas, tcmb, binance, cpi, usCpi, alpaca, bist, crypto];
@@ -21,7 +21,7 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
   return {
     today,
     days: [...txns.flatMap((t) => (t.kind === 'depositOpen' ? [t.day, t.matures].filter((d) => d <= today) : [t.day])), ...PERIODS.map((p) => windowOf(p, today, txns).t0), today],
-    funds: [...new Set(funds)],
+    funds: [...new Set([...funds, MONEY_MARKET])],
     stocks: [...new Set(stocks)],
     bist: [...new Set(held.filter(([market]) => market === 'BIST').map(([, symbol]) => symbol))],
     crypto: [...new Set(held.filter(([market]) => market === 'CRYPTO').map(([, symbol]) => symbol))],

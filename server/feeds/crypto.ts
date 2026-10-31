@@ -2,7 +2,7 @@ import { addDays, msOfDay, type Day } from '../domain.ts';
 import { fetchOk, type Feed } from './feed.ts';
 import { parseKlines } from './gold.ts';
 
-export const cryptoSeriesOf = (symbol: string) => `CRYPTO:${symbol}`;
+const cryptoSeriesOf = (symbol: string) => `CRYPTO:${symbol}`;
 
 const PAGE = 1000;
 // A close before the oldest day anyone needs, so that day has a price to look back on.

@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, CASH_ASSETS, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
+import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
 import { grownBy } from './report.ts';
@@ -190,7 +190,7 @@ export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string
   }
   const txns = ledger.transactions();
   const record = (fields: Record<string, unknown>) => {
-    const t = parseTxn({ id, day, broker: 'manual', ...fields });
+    const t = parseTxn({ id, day, broker: BALANCE, ...fields });
     checkEntry(market, t, txns);
     ensureAsset(market, t);
     ledger.record(t);

@@ -13,7 +13,7 @@ export interface Need {
   crypto: string[];
 }
 
-export interface Pull {
+interface Pull {
   store: MarketDb;
   fetch: typeof fetch;
   need: Need;

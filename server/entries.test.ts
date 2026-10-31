@@ -55,7 +55,7 @@ describe('setting a fund\'s balance', () => {
   const set = ({ market, ledger }: ReturnType<typeof setup>, amount: number) => setBalance(market, ledger, { asset: fund.id, day: '2026-01-06', amount }, 'b');
 
   it('takes spending out at the day\'s price, as money leaving: ₺250 held, set to ₺200, sells 20 units', () => {
-    expect(set(setup(), 200)).toMatchObject({ kind: 'sell', qty: 20, price: 2.5, funding: 'external' });
+    expect(set(setup(), 200)).toMatchObject({ kind: 'sell', qty: 20, price: 2.5, funding: 'external', broker: 'balance' });
   });
 
   it('adds new money as outside money: ₺250 held, set to ₺300, buys 20 units', () => {

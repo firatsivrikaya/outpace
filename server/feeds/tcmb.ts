@@ -7,7 +7,7 @@ export const FX_SERIES = { USD: 'FX:USDTRY', EUR: 'FX:EURTRY' } as const;
 // A bulletin is never more than a long holiday away, so a walk back stops after this many days.
 const MAX_GAP = 15;
 
-export interface Bulletin {
+interface Bulletin {
   day: Day;
   USD: Point;
   EUR: Point;

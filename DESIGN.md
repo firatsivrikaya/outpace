@@ -258,7 +258,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - A card under Holdings, hidden until something is sold: the total, then each year, then one row per asset that opens to its sales.
 
 ### Value chart
-- Hand-drawn SVG between the summary row and the warnings. The portfolio is the one heavy line in the foreground color, money put in is gray, and inflation and the two indices take the three chart colors. A legend always shows, and names sit at the line ends from 620px wide. Below that, the index lines stay hidden until Show indices is tapped. A crosshair and tooltip follow the pointer, and arrow keys step through days.
+- Hand-drawn SVG between the summary row and the warnings. The portfolio is the one heavy line in the foreground color, money put in is gray, and inflation and the two indices take the three chart colors. A legend always shows, and names sit at the line ends from 620px wide. Hovering a line or its legend name fades the others, and clicking turns it on or off. Off lines stay grey behind the rest. Four lines start off, and on phones the two US indices do too. A crosshair and tooltip follow the pointer, and arrow keys step through days.
 
 ### Update panel
 - A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**; cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.

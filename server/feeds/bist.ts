@@ -12,22 +12,26 @@ const MARGIN = 10;
 // 10% in a day are rare enough that treating one as a split is the smaller error.
 const SPLIT_JUMP = 1.1;
 
-type Row = { HGDG_TARIH?: unknown; HG_KAPANIS?: unknown; HGDG_KAPANIS?: unknown };
+type Row = { END_DEGER?: unknown; HGDG_TARIH?: unknown; HG_KAPANIS?: unknown; HGDG_KAPANIS?: unknown };
 
 const isoOf = (s: string) => parseDay(s.split('-').reverse().join('-'));
 const localOf = (d: Day) => d.split('-').reverse().join('-');
 
 // HG_KAPANIS is the close as traded; HGDG_KAPANIS is rewritten after every corporate action, so it is only read for
 // what its gap to the raw close reveals. The exchange publishes no bonus issues in a form this feed can use.
-export function parseBist(body: unknown): { closes: Point[]; splits: Point[] } {
+export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; index: Point[] } {
   const rows = (body as { value?: Row[] | null }).value;
   if (!Array.isArray(rows)) {
     throw new Error('İş Yatırım returned no prices');
   }
   const closes: Point[] = [];
   const splits: Point[] = [];
+  const index: Point[] = [];
   let lastFactor: number | null = null;
   for (const r of rows) {
+    if (typeof r.END_DEGER === 'number' && r.END_DEGER > 0) {
+      index.push({ day: isoOf(String(r.HGDG_TARIH)), bid: r.END_DEGER });
+    }
     const bid = Number(r.HG_KAPANIS);
     const adjusted = Number(r.HGDG_KAPANIS);
     // A day with no trade reads null. It isn't a price, and the rows around it still are.
@@ -42,8 +46,11 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[] } {
     }
     lastFactor = factor;
   }
-  return { closes, splits };
+  return { closes, splits, index };
 }
+
+export const BIST_100 = 'BIST:XU100';
+const CARRIER = 'THYAO';
 
 const startOf = (days: Day[]) => addDays(days.reduce((min, d) => (d < min ? d : min)), -MARGIN);
 // A buy dated before the stored history needs its price now, not on the next hourly pull.
@@ -55,13 +62,26 @@ export const bist: Feed = {
   ttl: 60 * 60_000,
   // Closes publish after the session and skip weekends and holidays.
   lag: 4,
-  wants: ({ store, need }) => need.bist.some((s) => (store.points(bistSeriesOf(s))[0]?.day ?? '9999') > earliest(need) && !store.missed(bistSeriesOf(s), need.today)),
+  wants: ({ store, need }) => [BIST_100, ...need.bist.map(bistSeriesOf)].some((id) => (store.points(id)[0]?.day ?? '9999') > earliest(need) && !store.missed(id, need.today)),
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
     const start = localOf(startOf([...need.days, need.today]));
-    for (const symbol of need.bist) {
+    // Any stock's rows carry the BIST 100 close, and İş Yatırım has no row of its own for the index.
+    for (const symbol of new Set([CARRIER, ...need.bist])) {
       const url = `${URL}?hisse=${encodeURIComponent(symbol)}&startdate=${start}&enddate=${localOf(need.today)}`;
-      const { closes, splits } = parseBist(await (await fetchOk(fetch, url)).json());
+      const { closes, splits, index } = parseBist(await (await fetchOk(fetch, url)).json());
+      if (symbol === CARRIER) {
+        store.putPoints(BIST_100, index);
+        if ((store.points(BIST_100)[0]?.day ?? '9999') > earliest(need)) {
+          store.putMiss(BIST_100, need.today);
+        }
+        if (index.length > 0) {
+          newest.push(index.at(-1)!.day);
+        }
+      }
+      if (!need.bist.includes(symbol)) {
+        continue;
+      }
       if (closes.length === 0) {
         store.putMiss(bistSeriesOf(symbol), need.today);
         continue;

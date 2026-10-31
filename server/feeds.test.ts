@@ -216,7 +216,7 @@ describe('the scheduler', () => {
 
   it('needs every entry day, every period start, today, and the funds the ledgers hold', () => {
     const need = needOf([[buy]], d('2026-10-29'));
-    expect(need.funds).toEqual(['TTE']);
+    expect(need.funds).toEqual(['TTE', 'GTL']);
     expect(needOf([[{ ...buy, asset: 'NYSEARCA:SPY' as AssetId }]], d('2026-10-29')).stocks).toEqual(['SPY']);
     expect(needOf([[{ ...buy, asset: 'BIST:THYAO' as AssetId }]], d('2026-10-29')).bist).toEqual(['THYAO']);
     expect(needOf([[{ ...buy, asset: 'CRYPTO:BTC' as AssetId }]], d('2026-10-29')).crypto).toEqual(['BTC']);
@@ -343,5 +343,16 @@ describe('a weekday TCMB has no bulletin for', () => {
     expect(tcmb.wants?.({ store, fetch: fetchFn, need })).toBe(false);
     await refresh(tcmb, { store, fetch: fetchFn, need }, 1000 + tcmb.ttl);
     expect(asked).toBe(2);
+  });
+});
+
+describe('benchmarks that need a source of their own', () => {
+  it('reads the BIST 100 close from any stock\'s row', () => {
+    const body = { value: [{ HGDG_TARIH: '03-06-2024', HG_KAPANIS: 10, HGDG_KAPANIS: 10, END_DEGER: 9500 }] };
+    expect(parseBist(body).index).toEqual([{ day: '2024-06-03', bid: 9500 }]);
+  });
+
+  it('fetches the money market fund even when nobody holds it', () => {
+    expect(needOf([[]], d('2026-10-31')).funds).toEqual(['GTL']);
   });
 });

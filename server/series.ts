@@ -13,7 +13,7 @@ export interface Series {
   points: Point[];
 }
 
-export interface Quote {
+interface Quote {
   bid: number;
   ask: number;
   estimated: boolean;

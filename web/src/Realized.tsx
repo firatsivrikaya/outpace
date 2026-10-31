@@ -36,6 +36,10 @@ export function Realized({ realized, ccy, lang, s, f }: Props) {
             <dt className="text-xs text-muted-foreground">{s.realized.total}</dt>
             <dd className="text-xl font-semibold tracking-tight">{money(f, realized.total[ccy], ccy)}</dd>
           </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">{s.realized.fees}</dt>
+            <dd className="mt-1 text-sm">{money(f, -realized.fees[ccy], ccy)}</dd>
+          </div>
           {realized.byYear.map((y) => (
             <div key={y.year}>
               <dt className="text-xs text-muted-foreground">{y.year}</dt>

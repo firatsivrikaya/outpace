@@ -29,9 +29,9 @@ Everything else works with no keys.
 
 ## Overview
 
-The first page leads with the total value and the money you put in, so one minus the other is your gain. One row below it gives your return, your return after inflation, and how you stand against the S&P 500 and the Nasdaq 100. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
+The first page leads with the total value and the money you put in, so one minus the other is your gain. Two rows below it give your return, your return after inflation, and how you stand against the S&P 500, the Nasdaq 100, gold, dollars, BIST 100 and a money market fund. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
 
-**Value over time** draws your portfolio against the money you put in, inflation and both indices, over the chosen period. Point at it, or use the arrow keys, to read any day. Today has no chart. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
+**Value over time** draws your portfolio against the money you put in, inflation, the S&P 500, the Nasdaq 100, gold, dollars, BIST 100 and a money market fund, over the chosen period. Hover a line or its name to fade the others, and click to turn it on or off. Off lines stay grey, and your choices stay on that device. Point at the chart, or use the arrow keys, to read any day. Today has no chart. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
 
 Each benchmark answers: if the same money had gone in on the same days, what would it be worth? The S&P 500 and Nasdaq 100 are measured with SPY and QQQ, dividends reinvested, in dollars.
 
@@ -39,7 +39,7 @@ Each benchmark answers: if the same money had gone in on the same days, what wou
 
 **Worth knowing** appears when too much sits in one place: one holding above 25% of the portfolio, one class above 50%, or one currency above 60%. Dollars include US stocks and crypto, and gold counts on its own. Change the limits under **Warning limits** at the foot of the page.
 
-**Realized P&L** lists what your sales made by asset and by year, including positions you no longer hold. Each sale is set against the oldest lots it closed, at each day's rate, with fees left out. Open a row to see every sale.
+**Realized P&L** lists what your sales made by asset and by year, including positions you no longer hold. Each sale is set against the oldest lots it closed, at each day's rate, with fees shown apart. Open a row to see every sale. Money taken from a fund with Set balance isn't a sale, so it isn't listed.
 
 A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width. Everything lives on the server, so your phone and computer show the same ledger, order, limits and screen choices.
 

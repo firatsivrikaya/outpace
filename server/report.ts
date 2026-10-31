@@ -1,4 +1,4 @@
-import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
+import { BALANCE, addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { depositAsset, expand, inside, type Posting, type Scope } from './ledger.ts';
 import type { ChartLines, ChartView, Measured, Money, Names, SaleView, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
@@ -14,7 +14,7 @@ export interface Benchmark {
 
 // New shares per old on each ex-date. Entries keep the quantities traded and prices stay raw, so the holding
 // grows here on the day the price drops.
-export type Splits = Map<AssetId, Point[]>;
+type Splits = Map<AssetId, Point[]>;
 export const grownBy = (splits: Point[] | undefined, from: Day, to: Day) =>
   (splits ?? []).reduce((k, s) => (s.day > from && s.day <= to ? k * s.bid : k), 1);
 
@@ -292,7 +292,7 @@ interface Lot {
   shown: Money;
 }
 
-export interface Position {
+interface Position {
   trades: TradeView[];
   sales: SaleView[];
   lots: Lot[];
@@ -347,7 +347,9 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
           p.lots.shift();
         }
       }
-      p.sales.push({ day: t.day, qty: t.qty, cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
+      if (t.broker !== BALANCE) {
+        p.sales.push({ day: t.day, qty: t.qty, cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
+      }
     }
     p.trades.push({
       id: t.id,

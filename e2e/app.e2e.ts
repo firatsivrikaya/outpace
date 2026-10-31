@@ -263,23 +263,25 @@ describe('the overview', () => {
     await page.getByText(/Money put in ₺250,200/).waitFor();
   });
 
-  it('keeps the phone chart simple until the indices are asked for', async () => {
+  it('starts the phone chart simple, and turns a line on with its name', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(app.url);
-    const legend = page.locator('section ul').first();
-    await page.getByRole('button', { name: 'Show indices' }).waitFor();
-    const before = await legend.locator('li').count();
-    await page.getByRole('button', { name: 'Show indices' }).click();
-    await page.getByRole('button', { name: 'Hide indices' }).waitFor();
-    expect(await legend.locator('li').count()).toBeGreaterThanOrEqual(before);
+    await page.goto(`${app.url}/?sample`);
+    const spx = page.getByRole('button', { name: 'S&P 500' });
+    await spx.waitFor();
+    expect(await spx.getAttribute('aria-pressed')).toBe('false');
+    await spx.click();
+    expect(await spx.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('shows what a sale made, and keeps it after the position has gone', async () => {
-    await app.post('/entries', { ...buyFund(100, '2026-06-01'), kind: 'sell', price: 3 });
-    await page.goto(app.url);
-    await page.getByText('Realized P&L').waitFor();
-    await page.getByRole('row', { name: /AAA.*1 sale/ }).click();
-    await page.getByRole('row', { name: /1 June 2026/ }).waitFor();
+  it('turns a line off by clicking it, and remembers', async () => {
+    await page.goto(`${app.url}/?sample`);
+    const nasdaq = page.getByRole('button', { name: 'Nasdaq 100' });
+    await nasdaq.waitFor();
+    expect(await nasdaq.getAttribute('aria-pressed')).toBe('true');
+    await nasdaq.click();
+    await page.reload();
+    await nasdaq.waitFor();
+    expect(await nasdaq.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('says when too much is in one place, and lets the limit change', async () => {

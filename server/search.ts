@@ -2,7 +2,7 @@ import type { MarketDb } from './db.ts';
 import { BUILT_IN_ASSETS, type Asset } from './domain.ts';
 import type { AssetView } from '../shared/view.ts';
 
-export const fold = (s: string) =>
+const fold = (s: string) =>
   s
     .replace(/İ/g, 'i')
     .replace(/I/g, 'ı')

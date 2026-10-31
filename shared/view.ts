@@ -140,7 +140,6 @@ export interface ChartView {
 }
 
 export interface PeriodView {
-  t0: string;
   // Absent for a window too short to draw.
   chart?: ChartView;
   returns: Returns;
@@ -193,10 +192,8 @@ export interface View {
   // Bank rates in the home currency, which convert every amount shown in another.
   fx: Record<Ccy, { bid: number; ask: number }>;
   value: Money;
-  // What everything held cost, with cash at its value.
-  costBasis: Money;
   holdings: HoldingView[];
-  realized: { total: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };
+  realized: { total: Money; fees: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };
   order: Order;
   risks: RiskView[];
   limits: Limits;

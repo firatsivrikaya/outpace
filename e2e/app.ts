@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..');
 let nextPort = 8850;
 
-export const buildOnce = (() => {
+const buildOnce = (() => {
   let dir = '';
   return () => {
     if (!dir) {

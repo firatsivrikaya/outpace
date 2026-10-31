@@ -6,6 +6,9 @@ const URL = 'https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir';
 // In months. 60 is the longest the API answers; 120 comes back with no rows.
 const PERIOD = 60;
 
+// Stands in for a lira deposit: rates reach it directly, and TEFAS publishes its price daily.
+export const MONEY_MARKET = 'GTL';
+
 export const seriesOf = (fund: string) => `TEFAS:${fund}`;
 
 export function parseTefas(body: unknown): Point[] {

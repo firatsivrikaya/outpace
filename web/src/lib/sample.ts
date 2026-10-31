@@ -42,6 +42,8 @@ const MARKET: [string, number, number][] = [
   [closesOf('QQQM'), 252, 0.2],
   [closesOf('SPY'), 690, 0.15],
   [closesOf('QQQ'), 610, 0.2],
+  ['BIST:XU100', 10_700, 0.3],
+  ['TEFAS:GTL', 0.144, 0.42],
   ['CRYPTO:BTC', 80_000, 0.35],
   ['CRYPTO:ETH', 3000, 0.1],
 ];

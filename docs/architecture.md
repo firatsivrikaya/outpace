@@ -54,6 +54,10 @@ A yardstick is a currency plus a series:
 | USD after inflation | USD | US CPI |
 | S&P 500 | USD | SPY total return |
 | Nasdaq 100 | USD | QQQ total return |
+| Gold | home | Pure gold value |
+| Dollars | USD | flat |
+| BIST 100 | home | Price index |
+| Money market | home | GTL fund price |
 
 Each yardstick is measured once, in its own currency. The TRY/USD switch changes money amounts, never a percentage. At bank sides a verdict in lira and one in dollars differ by up to the spread, so fixing the currency removes the ambiguity.
 

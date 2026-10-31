@@ -11,6 +11,27 @@ const LEFT = 60;
 const LABELS_FROM = 620;
 const LABEL_ROOM = 104;
 const LINE_HEIGHT = 15;
+const COLORS: Record<string, string> = {
+  cpi: 'var(--series-1)',
+  uscpi: 'var(--series-1)',
+  spx: 'var(--series-2)',
+  ndx: 'var(--series-3)',
+  gold: 'var(--series-4)',
+  bist: 'var(--series-5)',
+  deposit: 'var(--series-6)',
+  usd: 'var(--series-7)',
+};
+const OFF_AT_FIRST = ['gold', 'usd', 'bist', 'deposit'];
+const OFF_KEY = 'chartOff';
+
+function savedOff(): string[] | null {
+  try {
+    const saved = localStorage.getItem(OFF_KEY);
+    return saved ? (JSON.parse(saved) as string[]) : null;
+  } catch {
+    return null;
+  }
+}
 
 interface Line {
   id: string;
@@ -58,7 +79,8 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
-  const [indices, setIndices] = useState(false);
+  const [picked, setPicked] = useState<string[] | null>(savedOff);
+  const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
     const el = box.current!;
@@ -69,15 +91,26 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
 
   const lines = useMemo(() => {
     const data = chart.lines[ccy];
-    const benchmark = (id: string, color: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color, points: data.benchmarks[id] }] : []);
-    const narrow = width > 0 && width < LABELS_FROM;
+    const benchmark = (id: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: data.benchmarks[id] }] : []);
     return [
       { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: data.value, strong: true },
       { id: 'invested', name: s.chart.invested, color: 'var(--muted-foreground)', points: data.invested },
-      ...benchmark(inflationId, 'var(--series-1)'),
-      ...(narrow && !indices ? [] : [...benchmark('spx', 'var(--series-2)'), ...benchmark('ndx', 'var(--series-3)')]),
+      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', 'deposit'].flatMap(benchmark),
     ] as Line[];
-  }, [chart, ccy, inflationId, names, lang, s, width, indices]);
+  }, [chart, ccy, inflationId, names, lang, s]);
+
+  // Only the essentials start in colour, and fewer on a phone. Choices stay on this device.
+  const off = new Set(picked ?? (width > 0 && width < LABELS_FROM ? ['spx', 'ndx', ...OFF_AT_FIRST] : OFF_AT_FIRST));
+  const toggle = (id: string) => {
+    const next = off.has(id) ? [...off].filter((x) => x !== id) : [...off, id];
+    setPicked(next);
+    try {
+      localStorage.setItem(OFF_KEY, JSON.stringify(next));
+    } catch {}
+  };
+  const lit = lines.filter((l) => !off.has(l.id));
+  const stroke = (l: Line) => (off.has(l.id) && focus !== l.id ? 'var(--border)' : l.color);
+  const fade = (l: Line) => (focus && focus !== l.id ? 0.15 : 1);
 
   const every = lines.flatMap((l) => l.points);
   const ticks = ticksFor(Math.min(...every), Math.max(...every));
@@ -91,7 +124,7 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
   const pathOf = (points: number[]) => points.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const short = (v: number) => new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
   const dates = [0, Math.round(last / 3), Math.round((2 * last) / 3), last];
-  const ends = spread(lines.map((l) => y(l.points[last])));
+  const ends = spread(lit.map((l) => y(l.points[last])));
 
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const left = e.currentTarget.getBoundingClientRect().left;
@@ -107,24 +140,28 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
       setAt(null);
     }
   };
-  const summary = lines.map((l) => `${l.name} ${f.money(l.points[last], ccy)}`).join(', ');
-  const shown = at === null ? null : lines.map((l) => ({ ...l, now: l.points[at] })).sort((a, b) => b.now - a.now);
+  const summary = lit.map((l) => `${l.name} ${f.money(l.points[last], ccy)}`).join(', ');
+  const shown = at === null ? null : lit.map((l) => ({ ...l, now: l.points[at] })).sort((a, b) => b.now - a.now);
 
   return (
     <section className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-medium">{s.chart.title}</h2>
-        {width > 0 && width < LABELS_FROM && (
-          <button type="button" className="py-1 text-xs underline underline-offset-2" onClick={() => setIndices((v) => !v)}>
-            {indices ? s.chart.hideIndices : s.chart.showIndices}
-          </button>
-        )}
-      </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <h2 className="text-sm font-medium">{s.chart.title}</h2>
+      <ul className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
         {lines.map((l) => (
-          <li key={l.id} className="flex items-center gap-1.5">
-            <span className="h-0.5 w-3 rounded-full" style={{ background: l.color }} aria-hidden />
-            {l.name}
+          <li key={l.id}>
+            <button
+              type="button"
+              aria-pressed={!off.has(l.id)}
+              className={`flex h-7 items-center gap-1.5 rounded-md px-1.5 hover:bg-muted ${off.has(l.id) ? 'text-muted-foreground/60' : 'text-muted-foreground'}`}
+              onPointerEnter={() => setFocus(l.id)}
+              onPointerLeave={() => setFocus(null)}
+              onFocus={() => setFocus(l.id)}
+              onBlur={() => setFocus(null)}
+              onClick={() => toggle(l.id)}
+            >
+              <span className="h-0.5 w-3 rounded-full" style={{ background: stroke(l) }} aria-hidden />
+              {l.name}
+            </button>
           </li>
         ))}
       </ul>
@@ -157,11 +194,25 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
                 {chart.days.length > 60 ? ` ${chart.days[i].slice(2, 4)}` : ''}
               </text>
             ))}
-            {[...lines].reverse().map((l) => (
-              <path key={l.id} d={pathOf(l.points)} fill="none" stroke={l.color} strokeWidth={l.strong ? 2.5 : 1.5} strokeLinejoin="round" strokeLinecap="round" />
+            {[...lines].sort((a, b) => Number(!off.has(a.id)) - Number(!off.has(b.id)) || Number(a.id === focus) - Number(b.id === focus)).map((l) => (
+              <path key={l.id} d={pathOf(l.points)} fill="none" stroke={stroke(l)} opacity={fade(l)} strokeWidth={l.id === focus ? 3 : l.strong ? 2.5 : 1.5} strokeLinejoin="round" strokeLinecap="round" className="transition-opacity" />
+            ))}
+            {lines.map((l) => (
+              <path
+                key={l.id}
+                d={pathOf(l.points)}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={14}
+                pointerEvents="stroke"
+                className="cursor-pointer"
+                onPointerEnter={() => setFocus(l.id)}
+                onPointerLeave={() => setFocus(null)}
+                onClick={() => toggle(l.id)}
+              />
             ))}
             {labelled &&
-              lines.map((l, i) => (
+              lit.map((l, i) => (
                 <text key={l.id} x={right + 8} y={ends[i] + 4} className={l.strong ? 'fill-foreground text-[11px] font-medium' : 'fill-muted-foreground text-[11px]'}>
                   {l.name}
                 </text>
@@ -169,7 +220,7 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
             {at !== null && (
               <g>
                 <line x1={x(at)} x2={x(at)} y1={TOP} y2={HEIGHT - BOTTOM} stroke="var(--muted-foreground)" />
-                {lines.map((l) => (
+                {lit.map((l) => (
                   <circle key={l.id} cx={x(at)} cy={y(l.points[at])} r={3.5} fill={l.color} stroke="var(--background)" strokeWidth={2} />
                 ))}
               </g>

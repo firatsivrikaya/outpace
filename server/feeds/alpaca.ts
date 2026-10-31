@@ -3,7 +3,7 @@ import type { Point } from '../series.ts';
 import { fetchOk, type Feed } from './feed.ts';
 
 // The two funds that stand in for the S&P 500 and the Nasdaq 100.
-export const BENCH_SYMBOLS = ['SPY', 'QQQ'] as const;
+const BENCH_SYMBOLS = ['SPY', 'QQQ'] as const;
 export const closesOf = (symbol: string) => `ALPACA:${symbol}:close`;
 export const dividendsOf = (symbol: string) => `ALPACA:${symbol}:div`;
 export const splitsOf = (symbol: string) => `ALPACA:${symbol}:split`;
@@ -153,7 +153,7 @@ export const alpaca: Feed = {
   },
 };
 
-export const liveOf = (symbol: string) => `ALPACA:${symbol}:live`;
+const liveOf = (symbol: string) => `ALPACA:${symbol}:live`;
 
 const REGULAR = [9.5 * 60, 16 * 60];
 // Tickr's window: pre-market opens at 4 am and the last after-hours prints land 15 minutes past 8 pm.

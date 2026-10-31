@@ -1,7 +1,7 @@
 import { addDays, cashOf, msOfDay, type Asset, type AssetId, type Ccy, type Day, type Txn } from './domain.ts';
 import type { Point } from './series.ts';
 
-export type TermDeposit = Extract<Txn, { kind: 'depositOpen' }>;
+type TermDeposit = Extract<Txn, { kind: 'depositOpen' }>;
 
 const daysOf = (t: TermDeposit) => (msOfDay(t.matures) - msOfDay(t.day)) / 86_400_000;
 const grossOf = (t: TermDeposit) => (t.amount * t.rate * daysOf(t)) / 365;
@@ -29,7 +29,7 @@ export function accrual(t: TermDeposit): Point[] {
   return Array.from({ length: days + 1 }, (_, i) => ({ day: addDays(t.day, i), bid: t.amount + (net * i) / days }));
 }
 
-export type Account =
+type Account =
   | { kind: 'holding'; broker: string; of: AssetId }
   | { kind: 'income'; of: AssetId }
   | { kind: 'expense'; of: AssetId | null }
