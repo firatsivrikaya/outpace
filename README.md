@@ -33,7 +33,7 @@ The first page leads with the total value and what it cost. One row below it giv
 
 Each benchmark answers: if the same money had gone in on the same days, what would it be worth? The S&P 500 and Nasdaq 100 are measured with SPY and QQQ, dividends reinvested, in dollars.
 
-**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value, its return and its return after inflation, in the chosen currency. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
+**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value, its return and its return after inflation, in the chosen currency. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Cash and fund rows have a **Set balance** button that takes you straight to the form with that row chosen. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
 
 A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width.
 
@@ -52,7 +52,7 @@ The ledger is the only source of truth. Holdings and returns are always worked o
 
 **Set balance** is the quick way to record cash or a fund you dip into: pick it, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. A fund takes either an amount, counted at that day's price, or a quantity of units, which is exact.
 
-**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers can be typed with a comma. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
+**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers can be typed with a comma. Picking something you already hold fills in its latest price, and the form shows the total as you type. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
 
 A **term deposit** is one entry: amount, yearly rate, withholding tax and maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
 

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { AssetView, EntryView } from '../../../shared/view.ts';
+import type { AssetView, EntryView, HoldingView } from '../../../shared/view.ts';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
@@ -33,12 +33,15 @@ interface Props {
   s: Strings;
   f: Format;
   today: string;
-  // Funds held, which take a balance as cash does.
-  funds: { id: string; ticker: string; price: number }[];
+  held: HoldingView[];
+  // What the balance form opens on, when a holding sent the user here.
+  balanceFor: string;
   onChange: () => void;
 }
 
-export function Transactions({ lang, s, f, today, funds, onChange }: Props) {
+export function Transactions({ lang, s, f, today, held, balanceFor, onChange }: Props) {
+  // Funds take a balance as cash does.
+  const funds = held.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker, price: h.bid[h.quote] }));
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [error, setError] = useState('');
 
@@ -67,8 +70,8 @@ export function Transactions({ lang, s, f, today, funds, onChange }: Props) {
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
-      <BalanceForm s={s} f={f} today={today} funds={funds} onSet={changed} />
-      <EntryForm lang={lang} s={s} today={today} onAdded={changed} />
+      <BalanceForm s={s} f={f} today={today} funds={funds} initial={balanceFor} onSet={changed} />
+      <EntryForm lang={lang} s={s} f={f} today={today} held={held} onAdded={changed} />
       <Card>
         <CardHeader>
           <CardTitle>{s.tx.all}</CardTitle>
@@ -155,8 +158,8 @@ function describe(e: EntryView, f: Format, s: Strings) {
   }
 }
 
-function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; today: string; funds: Props['funds']; onSet: () => void }) {
-  const [what, setWhat] = useState('');
+function BalanceForm({ s, f, today, funds, initial, onSet }: { s: Strings; f: Format; today: string; funds: { id: string; ticker: string; price: number }[]; initial: string; onSet: () => void }) {
+  const [what, setWhat] = useState(initial);
   const [by, setBy] = useState<'amount' | 'units'>('amount');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
@@ -244,7 +247,7 @@ function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; tod
   );
 }
 
-function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today: string; onAdded: () => void }) {
+function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: Strings; f: Format; today: string; held: HoldingView[]; onAdded: () => void }) {
   const [kind, setKind] = useState<Kind>('buy');
   const [day, setDay] = useState(today);
   const [ccy, setCcy] = useState('TRY');
@@ -255,6 +258,7 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
   const [saving, setSaving] = useState(false);
   const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
   const fields = FIELDS[kind];
+  const worth = fields.includes('price') ? Number((values.qty ?? '').replace(',', '.')) * Number((values.price ?? '').replace(',', '.')) : 0;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -327,6 +331,11 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
                     setAsset(a);
                     if (a) {
                       setCcy(a.quote);
+                      // Something already held starts from its latest price, which the user can overwrite.
+                      const price = held.find((h) => h.id === a.id)?.bid[a.quote];
+                      if (price && !values.price) {
+                        set('price', String(Number(price.toFixed(6))));
+                      }
                     }
                   }}
                 />
@@ -360,6 +369,7 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
             <Button type="submit" disabled={saving || (fields.includes('asset') && !asset)}>
               {s.tx.save}
             </Button>
+            {worth > 0 && <p className="text-sm text-muted-foreground tabular-nums">{s.tx.total(f.money(worth, ccy, 2))}</p>}
             {error && <p className="text-sm text-loss">{error}</p>}
             {done && (
               <p role="status" className="text-sm text-muted-foreground">

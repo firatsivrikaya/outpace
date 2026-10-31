@@ -60,8 +60,20 @@ function usePage() {
 }
 
 const params = new URLSearchParams(location.search);
+const stored = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const remember = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+};
 const pick = <T extends string>(key: string, options: readonly T[], fallback: T) =>
-  options.find((o) => o === params.get(key)) ?? fallback;
+  options.find((o) => o === params.get(key)) ?? options.find((o) => o === stored(key)) ?? fallback;
 
 function savedTheme(): Theme {
   try {
@@ -76,13 +88,23 @@ export function App() {
   const [period, setPeriod] = useState<Period>(pick('period', PERIODS, 'all'));
   const [show, setShow] = useState<Show>(pick('show', ['ret', 'real'] as const, 'ret'));
   // The view decides which currencies exist; a choice it doesn't offer falls back to home.
-  const [chosen, setCcy] = useState<Ccy | null>(params.get('ccy'));
+  const [chosen, setCcy] = useState<Ccy | null>(params.get('ccy') ?? stored('ccy'));
+  const [balanceFor, setBalanceFor] = useState('');
   const [open, setOpen] = useState(params.get('open') ?? '');
   const [theme, setTheme] = useTheme(savedTheme());
   const s = STRINGS[lang];
   const f = useMemo(() => formatter(lang), [lang]);
   const { view, down, now, reload } = useView();
   const [page, go] = usePage();
+
+  useEffect(() => {
+    remember('lang', lang);
+    remember('period', period);
+    remember('show', show);
+    if (chosen) {
+      remember('ccy', chosen);
+    }
+  }, [lang, period, show, chosen]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -145,11 +167,11 @@ export function App() {
         </p>
       )}
       {page === '/transactions' ? (
-        <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} funds={view?.holdings.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker, price: h.bid[view.home] })) ?? []} onChange={() => void reload()} />
+        <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} held={view?.holdings ?? []} balanceFor={balanceFor} onChange={() => void reload()} />
       ) : page === '/assets' ? (
         <Assets lang={lang} s={s} />
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} />
+        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} onBalance={(what) => { setBalanceFor(what); go('/transactions'); }} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}
@@ -203,9 +225,10 @@ interface OverviewProps {
   open: string;
   setOpen: (id: string) => void;
   go: (to: string) => void;
+  onBalance: (what: string) => void;
 }
 
-function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go }: OverviewProps) {
+function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onBalance }: OverviewProps) {
   const s = STRINGS[lang];
   const f = useMemo(() => formatter(lang), [lang]);
   const tot = view.periods[period];
@@ -287,7 +310,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         </Alert>
       )}
 
-      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} />
+      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onBalance={onBalance} />
 
       <footer className="space-y-2">
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">

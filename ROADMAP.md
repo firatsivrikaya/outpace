@@ -12,7 +12,6 @@ Agreed next steps, in order. Tick them off here as they land.
 ## Ideas, not agreed
 
 - **Fair benchmark comparison:** "ahead" and "behind" could ignore money that arrived in the last days. Today's figures are correct but pulled toward zero by recent money.
-- **Remember language, period and column** across reloads. Only the theme is remembered today.
 - **Interest on cash:** a yearly rate and tax on a cash balance, editable from a date because rates move, with interest added daily. Worth building for balances in a daily-interest account. Lira in a money market fund doesn't need it, because the fund's TEFAS price already carries the rate, and Set balance would need to record its correction as interest.
 - **Edit an entry:** the ledger already supports corrections, so this only needs a screen.
 - **Realized gains:** a list of what each sale made, as tickr has.

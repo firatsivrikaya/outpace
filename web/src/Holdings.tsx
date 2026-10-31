@@ -28,6 +28,7 @@ interface Props {
   onShow: (s: Show) => void;
   open: string;
   onOpen: (id: string) => void;
+  onBalance: (what: string) => void;
 }
 
 // On a phone only the chosen return column shows; the others hide below the md breakpoint.
@@ -49,7 +50,7 @@ function MoveButtons({ up, down, label, s }: { up?: () => void; down?: () => voi
   );
 }
 
-export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen }: Props) {
+export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen, onBalance }: Props) {
   const [order, setOrder] = useState<Order>(view.order);
   const [reordering, setReordering] = useState(false);
   useEffect(() => setOrder(view.order), [view.order]);
@@ -152,6 +153,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       f={f}
                       show={show}
                       onOpen={onOpen}
+                      onBalance={onBalance}
                     />
                   ))}
                 </Fragment>
@@ -164,7 +166,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
   );
 }
 
-type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpen'> & {
+type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpen' | 'onBalance'> & {
   h: HoldingView;
   src: SourceView | undefined;
   returns: View['periods'][Period]['returns'];
@@ -173,7 +175,7 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   reorder?: { up?: () => void; down?: () => void };
 };
 
-function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen }: RowProps) {
+function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onBalance }: RowProps) {
   const cash = h.unit === 'cash' && h.cls !== 'deposit';
   // Foreign cash shows its pair rate; lira cash and deposits have no price to show.
   const [bid, ask] = h.pair
@@ -276,6 +278,11 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
               </div>
             )}
             {hasSpread && <p className="mt-3 text-xs text-muted-foreground">{s.detail.valuedAt}</p>}
+            {(cash || h.cls === 'fund') && (
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => onBalance(cash ? h.quote : h.id)}>
+                {s.tx.balance.save}
+              </Button>
+            )}
           </TableCell>
         </TableRow>
       )}
