@@ -273,6 +273,15 @@ describe('the overview', () => {
     expect(await spx.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('turns a line on and off from its name beside the chart', async () => {
+    await page.goto(`${app.url}/?sample`);
+    const gold = page.getByRole('button', { name: 'Gold' });
+    await gold.waitFor();
+    expect(await gold.getAttribute('aria-pressed')).toBe('false');
+    await page.locator('svg text', { hasText: 'Gold' }).click();
+    expect(await gold.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('turns a line off by clicking it, and remembers', async () => {
     await page.goto(`${app.url}/?sample`);
     const nasdaq = page.getByRole('button', { name: 'Nasdaq 100' });

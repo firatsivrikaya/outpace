@@ -68,9 +68,11 @@ function spread(wanted: number[]) {
   for (let k = 1; k < order.length; k++) {
     order[k].y = Math.max(order[k].y, order[k - 1].y + LINE_HEIGHT);
   }
+  // Pushed down past the plot, the whole stack moves back up.
+  const over = Math.max(0, order.at(-1)!.y - (HEIGHT - BOTTOM));
   const placed: number[] = [];
   for (const { y, i } of order) {
-    placed[i] = y;
+    placed[i] = y - over;
   }
   return placed;
 }
@@ -124,7 +126,7 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
   const pathOf = (points: number[]) => points.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const short = (v: number) => new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
   const dates = [0, Math.round(last / 3), Math.round((2 * last) / 3), last];
-  const ends = spread(lit.map((l) => y(l.points[last])));
+  const ends = spread(lines.map((l) => y(l.points[last])));
 
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const left = e.currentTarget.getBoundingClientRect().left;
@@ -212,8 +214,17 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
               />
             ))}
             {labelled &&
-              lit.map((l, i) => (
-                <text key={l.id} x={right + 8} y={ends[i] + 4} className={l.strong ? 'fill-foreground text-[11px] font-medium' : 'fill-muted-foreground text-[11px]'}>
+              lines.map((l, i) => (
+                <text
+                  key={l.id}
+                  x={right + 8}
+                  y={ends[i] + 4}
+                  opacity={off.has(l.id) ? 0.5 : fade(l)}
+                  className={`cursor-pointer text-[11px] ${l.strong ? 'fill-foreground font-medium' : 'fill-muted-foreground'}`}
+                  onPointerEnter={() => setFocus(l.id)}
+                  onPointerLeave={() => setFocus(null)}
+                  onClick={() => toggle(l.id)}
+                >
                   {l.name}
                 </text>
               ))}
