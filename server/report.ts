@@ -23,6 +23,7 @@ export interface Market {
   splits?: Splits;
   fx: FxSeries;
   cpi: Series;
+  usCpi?: Series;
 }
 
 export interface Measured {
@@ -152,7 +153,14 @@ export function buildReport(
       }
       return period === 'all' ? measured : { ...measured, ret: timeWeighted(scope, ccy, s) };
     };
-    return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated } };
+    const us = market.usCpi;
+    const firstDay = txns.reduce((min, t) => (t.day < min ? t.day : min), t0);
+    return {
+      home: measure(home, FLAT),
+      usd: measure('USD', FLAT),
+      real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated },
+      realUsd: us && us.points.length > 1 && us.points[0].day <= firstDay ? { ...measure('USD', us), estimated: at(us, t1).estimated } : { ret: null, gain: 0, estimated: true },
+    };
   };
 
   const all: Scope = { kind: 'all' };

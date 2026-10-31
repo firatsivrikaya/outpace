@@ -12,7 +12,7 @@ About 5k lines of TypeScript plus 105 tests, in three parts:
 - **Web app** (`web/`): React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
 - **Wire types** (`shared/view.ts`): the one module both sides import.
 
-Outside sources: TEFAS, İş Yatırım, Binance, TCMB (rates and TÜFE) and Alpaca. Only Alpaca needs keys. The ledger never goes to any of them. Alpaca and Binance receive tickers, never quantities or amounts.
+Outside sources: TEFAS, İş Yatırım, Binance, TCMB (rates and TÜFE), BLS (US CPI) and Alpaca. Only Alpaca needs keys. The ledger never goes to any of them. Alpaca and Binance receive tickers, never quantities or amounts.
 
 ## Runtime topology
 
@@ -49,7 +49,8 @@ A yardstick is a currency plus a series:
 |---|---|---|
 | TRY return | home (TRY) | flat |
 | USD return | USD | flat |
-| Real return | home | TÜFE |
+| TRY after inflation | home | TÜFE |
+| USD after inflation | USD | US CPI |
 | S&P 500 | USD | SPY total return |
 | Nasdaq 100 | USD | QQQ total return |
 
@@ -182,7 +183,7 @@ Switching period, currency or column needs no request.
 | `crypto.ts` | `crypto` | Binance daily USDT pairs. |
 | `gold.ts` | `binance` | PAXG ounce. `goldSeries()` and `PURE_GRAMS` derive each product. |
 | `tcmb.ts` | `tcmb` | `today.xml` plus the daily archive for past days, which skips days with no rate. |
-| `cpi.ts` | `cpi` | Chains TCMB's monthly table into an index. Each month's change lands on the 1st of the next month. |
+| `cpi.ts` | `cpi`, `uscpi` | TCMB's monthly table chained into an index, and BLS's CPI-U index. Each month's level lands on the 1st of the next month. |
 | `alpaca.ts` | `alpaca`, `catalog`, `quotes` | Closes, dividends and splits; the whole asset list; and the latest trade. `feedsAt()` and `latestPrice()` are tickr's rule. |
 
 `PRICES` in `server/app.ts` says how each asset's series is assembled and which source's age it shows. A US stock is its closes up to yesterday, then the latest trade.

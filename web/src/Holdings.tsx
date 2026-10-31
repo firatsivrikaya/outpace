@@ -12,8 +12,8 @@ import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
 
-export type Show = 'home' | 'usd' | 'real';
-const RETURNS: Show[] = ['home', 'usd', 'real'];
+export type Show = 'ret' | 'real';
+const RETURNS: Show[] = ['ret', 'real'];
 const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
 
 interface Props {
@@ -79,7 +79,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
           <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show} className="md:hidden">
             {RETURNS.map((k) => (
               <ToggleGroupItem key={k} value={k} className="px-2">
-                {k === 'home' ? s.ccyCol(view.home) : k === 'real' ? s.cols.realShort : s.cols[k]}
+                {s.cols[k]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -97,7 +97,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
               {RETURNS.map((k) => (
                 <TableHead key={k} className={retClass(k, show, reordering)}>
-                  {k === 'home' ? s.ccyCol(view.home) : s.cols[k]}
+                  {s.cols[k]}
                 </TableHead>
               ))}
             </TableRow>
@@ -189,6 +189,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
   const ageLabel = !src ? '' : src.state === 'live' || !src.asOf ? (age === null ? '' : s.ago(age)) : s.priceOf(f.shortDate(src.asOf));
   const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : cash ? f.num(h.qty, 2) : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
+  const measured = (k: Show) => (k === 'ret' ? (ccy === 'USD' ? r.usd : r.home) : ccy === 'USD' ? r.realUsd : r.real);
   return (
     <>
       <TableRow
@@ -221,7 +222,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
         <TableCell className={cn('text-right font-medium', reorder && 'pr-6 md:pr-2')}>{f.money(value, ccy)}</TableCell>
         {RETURNS.map((k) => (
           <TableCell key={k} className={retClass(k, show, !!reorder)}>
-            {cash && h.quote === home && k === 'home' ? '—' : <Signed value={r[k].ret ?? 0} text={f.pct(r[k].ret)} />}
+            {cash && h.quote === ccy && k === 'ret' ? '—' : <Signed value={measured(k).ret ?? 0} text={f.pct(measured(k).ret)} />}
           </TableCell>
         ))}
       </TableRow>

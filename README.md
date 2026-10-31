@@ -1,6 +1,6 @@
 # Outpace
 
-A self-hosted portfolio tracker for Turkish investors. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira, in dollars and after TÜFE inflation. It answers two questions: did the money beat inflation, and did it beat the S&P 500 and the Nasdaq 100?
+A self-hosted portfolio tracker for Turkish investors. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira or in dollars, before and after inflation. It answers two questions: did the money beat inflation, and did it beat the S&P 500 and the Nasdaq 100?
 
 How it's built: [architecture](docs/architecture.md). What it can't do and why: [limits](docs/limits.md). What's next: [roadmap](ROADMAP.md).
 
@@ -27,22 +27,22 @@ Everything else works with no keys.
 
 ## Overview
 
-The first page leads with the total value and what it cost. One row below it gives your three returns (lira, dollars, and lira after inflation) and how you stand against Turkish CPI, the S&P 500 and the Nasdaq 100. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period, and **₺ TRY** and **$ USD** switch the currency amounts are shown in. The page refreshes itself every minute.
+The first page leads with the total value and what it cost. One row below it gives your return, your return after inflation, and how you stand against the S&P 500 and the Nasdaq 100. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
 
 Each benchmark answers: if the same money had gone in on the same days, what would it be worth? The S&P 500 and Nasdaq 100 are measured with SPY and QQQ, dividends reinvested, in dollars.
 
-**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value and its returns in TRY, in USD, and in TRY after inflation. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
+**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value, its return and its return after inflation, in the chosen currency. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
 
 A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width.
 
 ## How returns work
 
-- **Since purchase, one holding:** what you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. A position you sold out of is forgotten. The dollar figure uses each lot's cost at that day's rate, and the real figure uses the TÜFE level on that day.
+- **Since purchase, one holding:** what you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. A position you sold out of is forgotten. The dollar figure uses each lot's cost at that day's rate, and the after-inflation figures use the inflation level on that day.
 - **Other periods, one holding or the total:** only what you actually held counts, day by day. The return is chained between the days money moved, so a large deposit or a sale doesn't water it down.
 - **Since purchase, the total, and the benchmarks:** compared with a shadow, the same money replayed into the yardstick from the day it arrived. Money that arrived recently pulls these figures toward zero. See [limits](docs/limits.md#returns).
 - **Cash:** over a period it shows what its currency did. Since purchase it uses its own lots, so dollars against dollars read 0%. Lira shows no return in the TRY column.
 - **Gain in money:** the total's gain is value now minus what the money would be worth at a flat yardstick. A holding's unrealized P&L is value minus cost basis.
-- **Real:** TÜFE is monthly, so daily values are spread evenly across each month. See [limits](docs/limits.md#inflation).
+- **After inflation:** lira against TÜFE, dollars against US CPI. Both are monthly, so daily values are spread evenly across each month. See [limits](docs/limits.md#inflation).
 
 ## Transactions
 
@@ -73,6 +73,7 @@ Gold comes as grams, çeyrek, yarım, tam, Cumhuriyet and Ata coins, and 22-cara
 | Gold | PAXG on Binance × central bank dollar rate | Hourly |
 | USD and EUR | TCMB, the central bank (bid and ask) | Every 30 minutes, published on business days |
 | TÜFE | TCMB's consumer prices table | Every 6 hours, published monthly |
+| US CPI | BLS, the US statistics office | Every 6 hours, published monthly |
 
 Gold is valued at the pure gold it contains: ounce price in dollars × USD/TRY ÷ 31.1035 × grams of pure gold. That's a market value with no dealer or bank spread, so a bank or a jeweller will quote a different number.
 

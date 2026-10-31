@@ -20,7 +20,7 @@ Outpace is a portfolio tracker that answers the question a nominal gain can't: d
 
 ## Positioning
 
-Every holding and the total are shown three ways from the same numbers: return in TRY, return in USD, and real return after TÜİK CPI. The portfolio also answers two yes/no questions: did it beat TÜFE, and did it beat the S&P 500 and the Nasdaq 100? Each benchmark is a "shadow" of the same deposits, made on the same days. Each yardstick is measured once, in its own currency, so the TRY/USD display switch changes money amounts but never a percentage. See docs/architecture.md. Turkish asset classes are first-class: TEFAS funds, BIST stocks, gram gold and physical coins (çeyrek, yarım, tam, Cumhuriyet) and 22-carat bracelets, each with buy and sell prices.
+Every holding and the total are shown in TRY or USD, before and after inflation: TÜFE for lira, US CPI for dollars. The portfolio also answers two yes/no questions: did it beat TÜFE, and did it beat the S&P 500 and the Nasdaq 100? Each benchmark is a "shadow" of the same deposits, made on the same days. Each yardstick is measured once, in its own currency, so the TRY/USD display switch changes money amounts but never a percentage. See docs/architecture.md. Turkish asset classes are first-class: TEFAS funds, BIST stocks, gram gold and physical coins (çeyrek, yarım, tam, Cumhuriyet) and 22-carat bracelets, each with buy and sell prices.
 
 ## Operating Context
 
@@ -55,7 +55,7 @@ Every holding and the total are shown three ways from the same numbers: return i
 
 ## Product Principles
 
-1. The three returns are equal citizens. Never show a TRY gain without a way to see it in USD and in real terms.
+1. Lira and dollars are equal citizens. One switch shows either, before and after that currency's own inflation.
 2. Honest about data. Every price carries its age, and a stale or failed source is visible, never hidden.
 3. Turkish markets are native. TEFAS, BIST, gram gold, coins and Turkish units work as well as US stocks do, not as add-ons.
 4. Readable without the jargon. An expert reads it fast; a newcomer can still follow it.

@@ -3,7 +3,7 @@ import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, cashOf, parseCcy, parseDay, parse
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
 import { alpaca, catalog, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
-import { cpi, CPI_SERIES } from './feeds/cpi.ts';
+import { cpi, US_CPI_SERIES, usCpi, CPI_SERIES } from './feeds/cpi.ts';
 import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
@@ -14,7 +14,7 @@ import type { AssetView, ClassId, EntryView, HoldingView, Order, View } from '..
 import { converter, type FxSeries } from './money.ts';
 import { at, FLAT, series, totalReturn, type Series } from './series.ts';
 
-export const FEEDS: Feed[] = [tefas, tcmb, binance, cpi, alpaca, bist, crypto];
+export const FEEDS: Feed[] = [tefas, tcmb, binance, cpi, usCpi, alpaca, bist, crypto];
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
@@ -100,12 +100,14 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   ];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));
+  const usCpiSeries = series('cpi', store.points(US_CPI_SERIES));
   const splits = new Map(assets.map((a) => [a.id, splitsFor(store, a.market, a.symbol)]));
   const market = {
     prices: new Map(assets.map((a) => [a.id, pricing(a).build(store, fx, a.priceSeries)])),
     splits,
     fx,
     cpi: cpiSeries,
+    usCpi: usCpiSeries,
   };
   for (const t of deposits) {
     market.prices.set(depositAsset(t).id, series('step', accrual(t)));
@@ -117,6 +119,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   };
   const benchmarks: Benchmark[] = [
     { id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries },
+    ...(usCpiSeries.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD', series: usCpiSeries }] : []),
     ...index('spx', 'S&P 500', 'S&P 500', 'SPY'),
     ...index('ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),
   ];

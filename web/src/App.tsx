@@ -74,7 +74,7 @@ function savedTheme(): Theme {
 export function App() {
   const [lang, setLang] = useState<Lang>(pick('lang', ['en', 'tr'] as const, 'en'));
   const [period, setPeriod] = useState<Period>(pick('period', PERIODS, 'all'));
-  const [show, setShow] = useState<Show>(pick('show', ['home', 'usd', 'real'] as const, 'home'));
+  const [show, setShow] = useState<Show>(pick('show', ['ret', 'real'] as const, 'ret'));
   // The view decides which currencies exist; a choice it doesn't offer falls back to home.
   const [chosen, setCcy] = useState<Ccy | null>(params.get('ccy'));
   const [open, setOpen] = useState(params.get('open') ?? '');
@@ -211,17 +211,15 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const tot = view.periods[period];
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
   const other = view.display.find((c) => c !== ccy);
-  const cpi = tot.benchmarks.find((b) => b.id === 'cpi');
   // Waiting for an evening publication is normal. Only a source that is really behind, and prices something held, warns.
   const troubled = view.sources.filter((x) => (x.state === 'stale' || x.state === 'failed') && view.holdings.some((h) => h.source === x.id));
   if (view.holdings.length === 0 && view.unpriced.length === 0) {
     return <Empty s={s} go={go} />;
   }
-  const summary = [
-    { label: s.homeRet(view.home), short: undefined, ret: tot.returns.home.ret, sub: f.gain(tot.returns.home.gain, view.home) },
-    { label: s.usdRet, short: undefined, ret: tot.returns.usd.ret, sub: f.gain(tot.returns.usd.gain, 'USD') },
-    { label: s.realRet, short: s.cols.realShort, ret: tot.returns.real.ret, sub: cpi ? s.cpi(f.pct(cpi.ret[view.home], false)) : '' },
-  ];
+  const dollars = ccy === 'USD';
+  const ret = dollars ? tot.returns.usd : tot.returns.home;
+  const real = dollars ? tot.returns.realUsd : tot.returns.real;
+  const inflation = tot.benchmarks.find((b) => b.id === (dollars ? 'uscpi' : 'cpi'));
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -248,18 +246,18 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         </div>
       </header>
 
-      <section className="grid grid-cols-3 gap-x-4 lg:grid-cols-6">
-        {summary.map((c) => (
-          <div key={c.label} className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-            <p className="truncate text-xs text-muted-foreground">
-              <span className="sm:hidden">{c.short ?? c.label}</span>
-              <span className="hidden sm:inline">{c.label}</span>
-            </p>
-            <Signed value={c.ret ?? 0} text={f.pct(c.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
-            <p className="truncate text-xs text-muted-foreground">{c.sub}</p>
-          </div>
-        ))}
-        {tot.benchmarks.map((b) => {
+      <section className="grid grid-cols-2 gap-x-4 lg:grid-cols-4">
+        <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
+          <p className="truncate text-xs text-muted-foreground">{s.cols.ret}</p>
+          <Signed value={ret.ret ?? 0} text={f.pct(ret.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
+          <p className="truncate text-xs text-muted-foreground">{f.gain(ret.gain, ccy)}</p>
+        </div>
+        <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
+          <p className="truncate text-xs text-muted-foreground">{s.cols.real}</p>
+          <Signed value={real.ret ?? 0} text={f.pct(real.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
+          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, f.pct(inflation.ret[ccy], false)) : ''}</p>
+        </div>
+        {tot.benchmarks.filter((b) => b.id !== 'cpi' && b.id !== 'uscpi').map((b) => {
           const amount = f.pct(b.ahead === null ? null : Math.abs(b.ahead), false);
           return (
             <div key={b.id} className="min-w-0 border-t py-3 pr-2 sm:pr-4">

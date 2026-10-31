@@ -189,12 +189,12 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 
 A centered column, max 1280px (max-w-7xl), with 16px side padding on phones and 24px from 640px up. Sections stack with 32px between them.
 
-Order on the page: top bar, the total with the currency and period toggles, one hairline row of three returns and three benchmark verdicts, a warning only when a source is behind, holdings at full width, then a footer with the sources and a footnote.
+Order on the page: top bar, the total with the currency and period toggles, one hairline row of the return, the return after inflation and two benchmark verdicts, a warning only when a source is behind, holdings at full width, then a footer with the sources and a footnote.
 
 **Breakpoints** (Tailwind defaults):
 - **sm (640px):** period toggle shows full labels (Today, 1W, ... Since purchase) and sits to the right of the title; below it, the toggle is a six-column grid under the title with short labels. Card insets grow from 12px to 24px; card gap from 12px to 16px.
-- **md (768px):** the nav moves from the bottom bar into the top bar. The holdings table shows all three return columns, and the return toggle hides.
-- **lg (1024px):** the summary row goes from three across on two lines to six across, and the toggles sit to the right of the total.
+- **md (768px):** the nav moves from the bottom bar into the top bar. The holdings table shows both return columns, and the return toggle hides.
+- **lg (1024px):** the summary row goes from two across on two lines to four across, and the toggles sit to the right of the total.
 - **xl (1280px):** the opened row's detail grid goes to six columns (two on phones, three from sm).
 
 ### Named Rules
@@ -202,7 +202,7 @@ Order on the page: top bar, the total with the currency and period toggles, one 
 
 **The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding; the page gets 80px bottom padding so it never covers content.
 
-**The One Return Column Rule.** Below md, the holdings table shows Asset, Value and one return column. A TRY / USD / Real toggle in the Holdings card header picks which one.
+**The One Return Column Rule.** Below md, the holdings table shows Asset, Value and one return column. A Return / After inflation toggle in the Holdings card header picks which one.
 
 ## Elevation & Depth
 
@@ -243,7 +243,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Holdings table
 - Grouped by asset class. Each group starts with a muted row giving the class name, its share of the portfolio and its total.
 - **Asset cell (ticker headline, name and specs as subtitle):** the ticker leads in 500 weight: THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text: the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), the quantity on screens below lg, then the freshness dot and age. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
-- **Columns:** Asset, Value, TRY, USD, Real. Quantity and price live in the opened row, so the list stays scannable.
+- **Columns:** Asset, Value, Return, After inflation, all in the chosen currency. Quantity and price live in the opened row, so the list stays scannable.
 - **Opening a row:** the whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
 - **Detail row:** quantity, price, cost basis, unrealized P&L, average cost, first purchase and source, then the trades. Gold and currencies show Bid, Ask and Spread in place of Price when their source gives a spread.
 

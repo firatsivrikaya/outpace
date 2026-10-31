@@ -5,7 +5,7 @@ import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { parseBist } from './feeds/bist.ts';
 import { feedsAt, latestPrice, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
-import { cpi, parseCpi } from './feeds/cpi.ts';
+import { cpi, parseCpi, parseUsCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { goldSeries, parseKlines } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
@@ -250,5 +250,21 @@ describe('the US stock list', () => {
       { symbol: 'ZZZ', name: 'Off market', exchange: 'OTC', class: 'us_equity' },
     ]);
     expect(list.map((a) => a.id)).toEqual(['NYSEARCA:SPY']);
+  });
+});
+
+describe('US CPI', () => {
+  const row = (year: string, period: string, value: string) => ({ year, period, value });
+
+  it('puts each month on the 1st of the next, oldest first, and skips the month BLS never collected', () => {
+    const body = { Results: { series: [{ data: [row('2025', 'M11', '325.0'), row('2025', 'M10', '-'), row('2025', 'M09', '324.8'), row('2025', 'M13', '320.0')] }] } };
+    expect(parseUsCpi(body)).toEqual([
+      { day: '2025-10-01', bid: 324.8 },
+      { day: '2025-12-01', bid: 325 },
+    ]);
+  });
+
+  it('refuses an answer with no rows', () => {
+    expect(() => parseUsCpi({ status: 'REQUEST_NOT_PROCESSED' })).toThrow('no CPI rows');
   });
 });

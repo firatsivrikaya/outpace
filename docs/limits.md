@@ -17,9 +17,9 @@ What Outpace can't do, and why. Most limits come from the free data sources it u
 
 ## Inflation
 
-TÜİK publishes TÜFE once a month, so a daily value doesn't exist. Outpace spreads each month's rise evenly across its days, compounding. The month not yet published is a guess: it assumes the latest monthly rise continues, and the published figure replaces it on release.
+TÜİK and BLS each publish once a month, so a daily value doesn't exist. Outpace spreads each month's rise evenly across its days, compounding. The month not yet published is a guess: it assumes the latest monthly rise continues, and the published figure replaces it on release.
 
-So the **Real** column over Today and 1W is mostly the lira move minus a small fixed amount. Trust it from 1M upward, and most of all over periods that end on a published month.
+So **After inflation** over Today and 1W is mostly the plain return minus a small fixed amount. Trust it from 1M upward, and most of all over periods that end on a published month.
 
 ## Returns
 
@@ -35,6 +35,7 @@ So the **Real** column over Today and 1W is mostly the lira move minus a small f
 | Works on this computer only, with no phone access yet | There's no login, so opening it to a network would open the ledger to anyone on it. |
 | One user | The data model allows more, one file per user, but there are no accounts. |
 | Home currency is lira | TCMB is the only currency source, so another home currency has no rates. |
+| After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty. |
 | Shows TRY and USD only | Euros can be held and valued, and show up in lira and dollars. |
 | Entries can't be edited, only deleted and added again | The ledger supports corrections, but no screen does yet. |
 | Not installable as an app, and doesn't work offline | Neither the install support nor the offline copy has been built. |

@@ -36,3 +36,35 @@ export const cpi: Feed = {
     return points.at(-1)!.day;
   },
 };
+
+export const US_CPI_SERIES = 'CPI:US';
+const BLS_URL = 'https://api.bls.gov/publicAPI/v1/timeseries/data/';
+
+// A month's level lands on the 1st of the next month, as with TÜFE. BLS skips months it never collected: October
+// 2025 reads "-".
+export function parseUsCpi(body: unknown): Point[] {
+  const data = (body as { Results?: { series?: { data?: { year: string; period: string; value: string }[] }[] } }).Results?.series?.[0]?.data ?? [];
+  const points = data
+    .filter((r) => /^M(0[1-9]|1[0-2])$/.test(r.period) && Number(r.value) > 0)
+    .map((r) => ({ day: addMonths(parseDay(`${r.year}-${r.period.slice(1)}-01`), 1), bid: Number(r.value) }))
+    .sort((a, b) => (a.day < b.day ? -1 : 1));
+  if (points.length === 0) {
+    throw new Error('BLS answered with no CPI rows');
+  }
+  return points;
+}
+
+export const usCpi: Feed = {
+  id: 'uscpi',
+  names: { en: 'US CPI (BLS)', tr: 'ABD TÜFE (BLS)' },
+  ttl: 6 * 60 * 60_000,
+  lag: 45,
+  async pull({ store, fetch, need }) {
+    // The keyless API answers at most ten years at a time, and the store keeps what it already has.
+    const year = Number(need.today.slice(0, 4));
+    const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seriesid: ['CUUR0000SA0'], startyear: String(year - 9), endyear: String(year) }) };
+    const points = parseUsCpi(await (await fetchOk(fetch, BLS_URL, init)).json());
+    store.putPoints(US_CPI_SERIES, points);
+    return points.at(-1)!.day;
+  },
+};

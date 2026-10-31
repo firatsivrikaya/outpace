@@ -43,4 +43,5 @@ Agreed next steps, in order. Tick them off here as they land.
 - [x] Set cash balance, and a sale can't exceed what was held.
 - [x] Reordering classes and holdings, saved on the server.
 - [x] Daily backups, 14 days kept.
+- [x] One currency toggle for the whole page, with after-inflation figures in lira against TÜFE and in dollars against US CPI.
 - [x] English and Turkish, light and dark, desktop and phone layouts, with the form and layouts checked in a real browser.

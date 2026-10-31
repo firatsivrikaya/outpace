@@ -21,11 +21,12 @@ export interface Measured {
   gain: number;
 }
 
-// Against flat home currency, flat dollars, and home CPI.
+// Against flat home currency, flat dollars, home CPI, and US CPI. `realUsd` is empty until US CPI has arrived.
 export interface Returns {
   home: Measured;
   usd: Measured;
   real: Measured & { estimated: boolean };
+  realUsd: Measured & { estimated: boolean };
 }
 
 export interface BenchmarkView {

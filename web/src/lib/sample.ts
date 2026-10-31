@@ -54,6 +54,7 @@ const YEARS: Record<Exclude<Period, 'all'>, number> = { d: 1 / 252, w: 1 / 52, m
 const ANNUAL = { USD: 0.19, EUR: 0.22, CPI: 0.3 };
 const fxOver = (q: Quote, years: number) => (q === 'TRY' ? 0 : (1 + ANNUAL[q]) ** years - 1);
 const cpiOver = (years: number) => (1 + ANNUAL.CPI) ** years - 1;
+const US_CPI = 0.03;
 
 const SOURCES: Source[] = [
   { id: 'tcmb', name: 'TCMB + canlı kur', en: { name: 'TCMB + live rate' }, state: 'live', age: 1 },
@@ -146,6 +147,7 @@ interface Growth {
   try: number;
   usd: number;
   real: number;
+  realUsd: number;
   // Gain in lira over the window.
   gain: number;
 }
@@ -169,13 +171,13 @@ function returnsOf(h: Holding, p: Period): Growth {
   const usdRet = (1 + tryRet) / (1 + fxOver('USD', years)) - 1;
   const realRet = (1 + tryRet) / (1 + cpiOver(years)) - 1;
   const v = valueOf(h);
-  return { try: tryRet, usd: usdRet, real: realRet, gain: v - v / (1 + tryRet) };
+  return { try: tryRet, usd: usdRet, real: realRet, realUsd: (1 + usdRet) / (1 + US_CPI) ** years - 1, gain: v - v / (1 + tryRet) };
 }
 
 // What the same money would be worth had it gone into each benchmark on the same days. Inflation is one of them:
 // beating TÜFE is the real return. The backend will hold each as a dated series; here each grows at a fixed rate.
 interface Benchmark {
-  id: 'cpi' | 'spx' | 'ndx';
+  id: 'cpi' | 'uscpi' | 'spx' | 'ndx';
   name: string;
   en?: { name?: string };
   quote: Quote;
@@ -184,6 +186,7 @@ interface Benchmark {
 
 const BENCHMARKS: Benchmark[] = [
   { id: 'cpi', name: 'TÜFE', en: { name: 'Turkish CPI' }, quote: 'TRY', annual: ANNUAL.CPI },
+  { id: 'uscpi', name: 'ABD TÜFE', en: { name: 'US CPI' }, quote: 'USD', annual: US_CPI },
   { id: 'spx', name: 'S&P 500', quote: 'USD', annual: 0.15 },
   { id: 'ndx', name: 'Nasdaq 100', quote: 'USD', annual: 0.2 },
 ];
@@ -221,7 +224,7 @@ function totalOf(list: Holding[], p: Period) {
   return {
     value: now,
     usd: nowUsd,
-    returns: { try: now / start - 1, usd: nowUsd / startUsd - 1, real: now / shadow.get('cpi')! - 1, gain: now - start },
+    returns: { try: now / start - 1, usd: nowUsd / startUsd - 1, real: now / shadow.get('cpi')! - 1, realUsd: nowUsd / shadowUsd.get('uscpi')! - 1, gain: now - start },
     gainUsd: nowUsd - startUsd,
     benchmarks,
   };
@@ -241,6 +244,7 @@ function measuredOf(h: Holding, p: Period): Returns {
     home: { ret: r.try, gain: r.gain },
     usd: { ret: r.usd, gain: usd - usd / (1 + r.usd) },
     real: { ret: r.real, gain: v - v / (1 + r.real), estimated: true },
+    realUsd: { ret: r.realUsd, gain: usd - usd / (1 + r.realUsd), estimated: true },
   };
 }
 
@@ -291,13 +295,14 @@ export function sampleView(now = Date.now()): View {
         home: { ret: t.returns.try, gain: t.returns.gain },
         usd: { ret: t.returns.usd, gain: t.gainUsd },
         real: { ret: t.returns.real, gain: t.value - cpi.worth, estimated: true },
+        realUsd: { ret: t.returns.realUsd, gain: t.usd - t.usd / (1 + t.returns.realUsd), estimated: true },
       },
       benchmarks: t.benchmarks.map((b) => ({
         id: b.id,
         names: { tr: b.name, en: b.en?.name ?? b.name },
         ret: { TRY: b.ret, USD: b.retUsd },
         ahead: b.ahead,
-        estimated: b.id === 'cpi',
+        estimated: b.id === 'cpi' || b.id === 'uscpi',
       })),
       holdings: Object.fromEntries(HOLDINGS.map((h) => [h.id, measuredOf(h, p)])),
     };

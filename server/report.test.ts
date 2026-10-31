@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { converter } from './money.ts';
 import { buildReport, positions, type Benchmark, type Market } from './report.ts';
-import { FLAT, series, type Point } from './series.ts';
+import { at, FLAT, series, type Point } from './series.ts';
 
 const d = (s: string) => s as Day;
 const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
@@ -295,5 +295,24 @@ describe('a position traded in and out', () => {
     const y = buildReport([stock], txns, market, [], 'y', d('2025-06-02'), TR).holdings[0].returns;
     expect(y.real.ret).toBeGreaterThan(0.93);
     expect(y.real.ret).toBeLessThan(0.97);
+  });
+});
+
+describe('after inflation, in dollars', () => {
+  const stock: Asset = { ...asset('NASDAQ:ABC', 'share'), quote: 'USD', priceSeries: 'ABC' };
+  const fx = { USD: series('step', pts([['2025-01-01', 40]])), EUR: flatEur };
+  const prices = new Map([[stock.id, series('step', pts([['2025-01-02', 100], ['2026-01-02', 110]]))]]);
+  const cpi = series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 130], ['2026-02-01', 133]]));
+  const usCpi = series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 103], ['2026-02-01', 103.3]]));
+  const buy: Txn = { ...txn('NASDAQ:ABC', '2025-01-02', 'buy', 1, 100), ccy: 'USD' };
+
+  it('measures dollars against US inflation: +10% over +3% is +6.8%', () => {
+    const r = buildReport([stock], [buy], { prices, fx, cpi, usCpi }, [], 'all', '2026-01-02' as Day, TR);
+    expect(r.holdings[0].returns.realUsd.ret).toBeCloseTo(1.1 / (at(usCpi, '2026-01-02' as Day).bid / at(usCpi, '2025-01-02' as Day).bid) - 1, 9);
+  });
+
+  it('stays empty until US inflation has arrived', () => {
+    const r = buildReport([stock], [buy], { prices, fx, cpi }, [], 'all', '2026-01-02' as Day, TR);
+    expect(r.returns.realUsd.ret).toBeNull();
   });
 });
