@@ -275,13 +275,19 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
     .flatMap((t) => expand(t).map((p) => ({ ...p, earned: t.kind === 'interest' })))
     .filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:') && p.day <= until && p.qty !== 0)
     .sort((a, b) => (a.day === b.day ? Math.sign(b.qty) - Math.sign(a.qty) : a.day < b.day ? -1 : 1));
+  // A balance can dip below zero, and the next arrival fills that hole before it becomes a lot.
+  const overdrawn = new Map<AssetId, number>();
   for (const p of cash) {
     const id = (p.account as { of: AssetId }).of;
     const held = open.get(id) ?? { trades: [], lots: [] };
     if (p.qty > 0) {
+      const filled = Math.min(p.qty, overdrawn.get(id) ?? 0);
+      overdrawn.set(id, (overdrawn.get(id) ?? 0) - filled);
       // Interest cost nothing, so what it adds shows as a return.
       const unit = p.earned ? 0 : p.amount / p.qty;
-      held.lots.push({ qty: p.qty, day: p.day, cost: unit, shown: inEach(display, (c) => convert(unit, p.ccy, c, p.day)) });
+      if (p.qty - filled > LOT_DUST) {
+        held.lots.push({ qty: p.qty - filled, day: p.day, cost: unit, shown: inEach(display, (c) => convert(unit, p.ccy, c, p.day)) });
+      }
     } else {
       let left = -p.qty;
       while (left > LOT_DUST && held.lots.length > 0) {
@@ -292,6 +298,9 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
         if (lot.qty <= LOT_DUST) {
           held.lots.shift();
         }
+      }
+      if (left > LOT_DUST) {
+        overdrawn.set(id, (overdrawn.get(id) ?? 0) + left);
       }
     }
     open.set(id, held);

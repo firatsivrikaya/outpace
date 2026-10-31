@@ -234,6 +234,12 @@ describe('lots', () => {
     const p = of([buy('2025-01-02', 10, 100), sell('2025-02-03', 10, 200), buy('2025-02-03', 5, 190)]);
     expect(p.avgCost.amount).toBeCloseTo(190, 9);
   });
+
+  it('lets a deposit fill an overdrawn balance first: $30 out then $100 in leaves a $70 lot, so dollars never lose against dollars', () => {
+    const money = (id: string, day: string, kind: 'deposit' | 'withdraw', amount: number): Txn => ({ id, day, broker: 'b', ccy: 'USD', kind, amount });
+    const held = positions([stock], [money('a', '2025-01-02', 'withdraw', 30), money('b', '2025-01-03', 'deposit', 100)], converter(fx, 'TRY'), ['TRY', 'USD']);
+    expect(held.get('CASH:USD' as AssetId)!.lots.map((lot) => lot.qty)).toEqual([70]);
+  });
 });
 
 describe('a large deposit on the last day', () => {
