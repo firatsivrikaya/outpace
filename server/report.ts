@@ -1,5 +1,5 @@
 import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
-import { depositAsset, expand, inside, type Scope } from './ledger.ts';
+import { depositAsset, expand, inside, type Posting, type Scope } from './ledger.ts';
 import type { Measured, Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { capitalAtWork, shadow, type Flow } from './outpace.ts';
@@ -69,17 +69,41 @@ export function buildReport(
   const firstDay = t0 > firstMoney ? t0 : firstMoney;
   const reaches = (s: Series | undefined): s is Series => s !== undefined && s.points.length > (s.mode === 'cpi' ? 1 : 0) && s.points[0].day <= firstDay;
 
-  const qtyOn = (id: AssetId, day: Day) =>
-    postings.reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === id ? q + p.qty * grownBy(market.splits?.get(id), p.day, day) : q), 0);
+  // A report asks for the same quantities and values thousands of times over, so each is worked out once.
+  const byHolding = new Map<AssetId, Posting[]>();
+  for (const p of postings) {
+    if (p.account.kind === 'holding') {
+      const list = byHolding.get(p.account.of) ?? [];
+      list.push(p);
+      byHolding.set(p.account.of, list);
+    }
+  }
+  const remembered = <T>(work: (key: string) => T) => {
+    const known = new Map<string, T>();
+    return (key: string) => {
+      if (!known.has(key)) {
+        known.set(key, work(key));
+      }
+      return known.get(key)!;
+    };
+  };
+  const qtyOnDay = remembered((key) => {
+    const [id, day] = key.split('|') as [AssetId, Day];
+    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + p.qty * grownBy(market.splits?.get(id), p.day, day) : q), 0);
+  });
+  const qtyOn = (id: AssetId, day: Day) => qtyOnDay(`${id}|${day}`);
 
-  const valueOf = (scope: Scope, day: Day, ccy: Ccy) =>
-    assets.reduce((sum, a) => {
-      if (scope.kind === 'asset' && scope.id !== a.id) {
+  const valueOnDay = remembered((key) => {
+    const [scopeId, day, ccy] = key.split('|') as [string, Day, Ccy];
+    return assets.reduce((sum, a) => {
+      if (scopeId !== '' && scopeId !== a.id) {
         return sum;
       }
       const q = qtyOn(a.id, day);
       return Math.abs(q) < DUST || !hasPrice(a, day) ? sum : sum + convert(q * quote(a, day).bid, a.quote, ccy, day);
     }, 0);
+  });
+  const valueOf = (scope: Scope, day: Day, ccy: Ccy) => valueOnDay(`${scope.kind === 'asset' ? scope.id : ''}|${day}|${ccy}`);
 
   // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
   // against one series.
