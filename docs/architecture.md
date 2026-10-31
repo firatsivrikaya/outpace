@@ -170,6 +170,10 @@ Switching period, currency or column needs no request.
 
 ## Subsystems
 
+### Server modules
+
+`entries.ts` holds every rule for changing the ledger. `pricing.ts` says how each asset gets its price. `schedule.ts` runs the feeds. `view.ts` builds the screen document and only reads. `search.ts` finds assets, and `index.ts` is the HTTP layer.
+
 ### Ledger (`server/ledger.ts`, `server/domain.ts`)
 
 `expand()` is one exhaustive switch. Legs may carry their own day, which is how a term deposit posts its payout on maturity from a single entry. `accrual()` values a deposit each day: simple interest on actual/365, after tax.
@@ -190,7 +194,7 @@ Switching period, currency or column needs no request.
 | `cpi.ts` | `cpi`, `uscpi` | TCMB's monthly table chained into an index, and BLS's CPI-U index. Each month's level lands on the 1st of the next month. |
 | `alpaca.ts` | `alpaca`, `catalog`, `quotes` | Closes, dividends and splits; the whole asset list; and the latest trade. `feedsAt()` and `latestPrice()` are tickr's rule. |
 
-`PRICES` in `server/app.ts` says how each asset's series is assembled and which source's age it shows. A US stock is its closes up to yesterday, then the latest trade.
+`PRICES` in `server/pricing.ts` says how each asset's series is assembled and which source's age it shows. A US stock is its closes up to yesterday, then the latest trade.
 
 ### Storage (`server/db.ts`)
 
@@ -222,8 +226,9 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 |---|---|
 | A transaction kind | `TXN_KINDS` and `Txn` in `server/domain.ts`, then `expand()` |
 | How a return is measured | `buildReport()` in `server/report.ts` |
-| A price source | `server/feeds/`, then `FEEDS` and `PRICES` in `server/app.ts` |
+| A price source | `server/feeds/`, then `FEEDS` in `server/schedule.ts` and `PRICES` in `server/pricing.ts` |
+| What an entry must satisfy | `checkEntry()` in `server/entries.ts` |
 | A built-in asset | `BUILT_IN_ASSETS` in `server/domain.ts`, and `PURE_GRAMS` for gold |
-| What the screens receive | `shared/view.ts`, then `view()` in `server/app.ts` |
+| What the screens receive | `shared/view.ts`, then `view()` in `server/view.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |

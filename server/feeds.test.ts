@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { needOf, searchAssets, tick } from './app.ts';
+import { needOf, tick } from './schedule.ts';
+import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { parseBist } from './feeds/bist.ts';

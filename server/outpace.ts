@@ -27,6 +27,3 @@ export function capitalAtWork(flows: Flow[], v0: number, t0: Day, t1: Day, s: Se
   const opening = v0 === 0 ? 0 : (v0 * end) / at(s, t0).bid;
   return flows.reduce((sum, f) => sum + ((f.amount * end) / at(s, f.day).bid) * Math.min(1, ((msOfDay(t1) - msOfDay(f.day)) / 86_400_000 + 1) / span), opening);
 }
-
-export const outpace = (flows: Flow[], v0: number, t0: Day, v1: number, t1: Day, s: Series) =>
-  v1 / shadow(flows, v0, t0, t1, s) - 1;

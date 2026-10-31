@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, clearPrice, editEntry, removeEntry, setBalance, setPrice } from './app.ts';
+import { addEntry, clearPrice, editEntry, removeEntry, setBalance, setPrice } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';

@@ -31,6 +31,9 @@ export const US_MARKETS = ['NASDAQ', 'NYSE', 'NYSEARCA', 'AMEX', 'BATS'];
 export const cashOf = (ccy: Ccy) => `CASH:${ccy}` as AssetId;
 
 // Cash is held like any other asset, at a price of 1 in its own currency.
+// Funds and BIST stocks have no list here, so a code becomes an asset the first time it's used.
+export const CREATED_ON_USE = ['TEFAS', 'BIST'];
+
 export const CASH_ASSETS: Asset[] = (
   [
     ['TRY', 'Turkish lira', 'Türk lirası'],

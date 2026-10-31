@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderOf, setBalance, setOrder } from './app.ts';
+import { orderOf, setBalance, setOrder } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { accrual, depositAsset, expand } from './ledger.ts';

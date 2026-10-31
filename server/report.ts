@@ -1,6 +1,6 @@
 import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { depositAsset, expand, inside, type Scope } from './ledger.ts';
-import type { Money, Names, TradeView } from '../shared/view.ts';
+import type { Measured, Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { capitalAtWork, shadow, type Flow } from './outpace.ts';
 import { at, FLAT, type Point, type Series } from './series.ts';
@@ -24,11 +24,6 @@ export interface Market {
   fx: FxSeries;
   cpi: Series;
   usCpi?: Series;
-}
-
-export interface Measured {
-  ret: number | null;
-  gain: number;
 }
 
 export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1: Day } {

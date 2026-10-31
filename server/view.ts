@@ -1,0 +1,147 @@
+import type { Ledger, MarketDb } from './db.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
+import { closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
+import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
+import { stateOf } from './feeds/feed.ts';
+import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
+import { accrual, depositAsset } from './ledger.ts';
+import { converter, type FxSeries } from './money.ts';
+import { fundSeries, priceEditsOf, pricing, splitsFor } from './pricing.ts';
+import { buildReport, inEach, positions, type Benchmark } from './report.ts';
+import { orderOf } from './entries.ts';
+import { FEEDS } from './schedule.ts';
+import { at, series, totalReturn } from './series.ts';
+import type { ClassId, HoldingView, View } from '../shared/view.ts';
+
+// A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
+function lostAsset(id: AssetId): Asset[] {
+  const [market, symbol] = id.split(':');
+  return CREATED_ON_USE.includes(market) ? [{ id, market, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: id }] : [];
+}
+
+const CLASS_OF: Record<string, ClassId> = {
+  TEFAS: 'fund',
+  BIST: 'bist',
+  GOLD: 'gold',
+  CASH: 'fx',
+  DEPOSIT: 'deposit',
+  CRYPTO: 'crypto',
+  NASDAQ: 'us',
+  NYSE: 'us',
+  NYSEARCA: 'us',
+  AMEX: 'us',
+  BATS: 'us',
+};
+
+// Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
+export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
+  const { home, display } = profile;
+  const txns = ledger.transactions();
+  const today = todayIn(now);
+  // Only what the ledger touches: the catalog holds thousands of stocks nobody here owns.
+  const touched = new Set(txns.flatMap((t) => ('asset' in t && t.asset ? [t.asset] : [])));
+  const deposits = txns.filter((t) => t.kind === 'depositOpen');
+  const assets = [
+    ...BUILT_IN_ASSETS,
+    ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? lostAsset(id)))),
+    ...deposits.map(depositAsset),
+  ];
+  const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
+  const cpiSeries = series('cpi', store.points(CPI_SERIES));
+  const usCpiSeries = series('cpi', store.points(US_CPI_SERIES));
+  const splits = new Map(assets.map((a) => [a.id, splitsFor(store, a.market, a.symbol)]));
+  const market = {
+    prices: new Map(assets.map((a) => [a.id, pricing(a).build(store, fx, a.priceSeries)])),
+    splits,
+    fx,
+    cpi: cpiSeries,
+    usCpi: usCpiSeries,
+  };
+  for (const t of deposits) {
+    market.prices.set(depositAsset(t).id, series('step', accrual(t)));
+  }
+  const edits = priceEditsOf(ledger);
+  for (const id of Object.keys(edits)) {
+    if (market.prices.has(id as AssetId)) {
+      market.prices.set(id as AssetId, fundSeries(store, ledger, id as AssetId));
+    }
+  }
+  // Each benchmark is measured in its own currency. An index whose prices have not arrived yet is left out.
+  const index = (id: string, en: string, tr: string, symbol: string): Benchmark[] => {
+    const closes = store.points(closesOf(symbol));
+    return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(closes, store.points(dividendsOf(symbol)), store.points(splitsOf(symbol))) }];
+  };
+  const benchmarks: Benchmark[] = [
+    { id: 'cpi', names: { en: 'Turkish CPI', tr: 'TÜFE' }, ccy: home, series: cpiSeries },
+    ...(usCpiSeries.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD', series: usCpiSeries }] : []),
+    ...index('spx', 'S&P 500', 'S&P 500', 'SPY'),
+    ...index('ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),
+  ];
+  const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
+  const convert = converter(fx, home);
+  const held = positions(assets, txns, convert, display, splits, today);
+  const byId = new Map(assets.map((a) => [a.id, a]));
+  const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
+  const rate = (ccy: string) => {
+    const { bid, ask } = at(fx[ccy], today);
+    return { bid, ask };
+  };
+  const latest = reports[0];
+  const periods = {} as View['periods'];
+  for (const r of reports) {
+    periods[r.period] = { t0: r.t0, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
+  }
+
+  const editedDay = (id: AssetId) => {
+    const day = market.prices.get(id)?.points.filter((p) => p.day <= today).at(-1)?.day;
+    const all = Object.entries(edits[id] ?? {}).map(([d, price]) => ({ day: d, price })).sort((a, b) => (a.day < b.day ? 1 : -1));
+    return all.length === 0 ? {} : { priceEdits: all, ...(day && edits[id]?.[day] !== undefined ? { priceEdit: day } : {}) };
+  };
+  const holdings: HoldingView[] = latest.holdings.map((h) => {
+      const a = byId.get(h.assetId)!;
+      const p = held.get(a.id);
+      const money = (v: number) => inEach(display, (c) => convert(v, a.quote, c, today));
+      return {
+        id: a.id,
+        // Cash keeps the pair ticker people know it by.
+        ticker: foreignCash(a) ? `${a.quote}${home}` : a.symbol,
+        ...(a.market === 'DEPOSIT' ? { label: { en: a.names.en.split(' · ')[0], tr: a.names.tr.split(' · ')[0] } } : {}),
+        names: a.market === 'DEPOSIT' ? { en: a.names.en.split(' · ').slice(1).join(' · '), tr: a.names.tr.split(' · ').slice(1).join(' · ') } : a.names,
+        cls: CLASS_OF[a.market] ?? 'fx',
+        unit: a.unit,
+        quote: a.quote,
+        qty: h.qty,
+        bid: money(h.bid),
+        ask: money(h.ask),
+        ...(foreignCash(a) ? { pair: rate(a.quote) } : {}),
+        value: h.value,
+        costBasis: a.market === 'CASH' ? null : (p?.costBasis ?? null),
+        avgCost: a.market === 'DEPOSIT' || a.market === 'CASH' ? null : (p?.avgCost ?? null),
+        firstBought: a.market === 'CASH' ? null : (p?.firstBought ?? null),
+        // Foreign cash moves with the TCMB rate that prices it.
+        source: a.market === 'CASH' ? (foreignCash(a) ? tcmb.id : null) : pricing(a).source,
+        ...editedDay(a.id),
+        trades: p?.trades ?? [],
+      };
+    });
+
+  return {
+    today,
+    sample: false,
+    home,
+    display,
+    fx: Object.fromEntries(Object.keys(fx).map((c) => [c, rate(c)])),
+    value: latest.value,
+    costBasis: inEach(display, (c) => holdings.reduce((t, h) => t + (h.costBasis ?? h.value)[c], 0)),
+    holdings,
+    order: orderOf(ledger),
+    unpriced: latest.unpriced,
+    periods,
+    sources: [...FEEDS, quotes].map((f) => {
+      const { id, names, state, asOf, fetchedAt, error } = stateOf(f, store.source(f.id), now, today);
+      return { id, names, state, asOf, fetchedAt, error };
+    }),
+  };
+}
+
+// Lowercases by Turkish rules and drops accents, so "yollari" finds "Yolları" and "is" finds "İş".
