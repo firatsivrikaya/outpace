@@ -7,7 +7,6 @@ What's done, what's next, and what's parked. Each item says why it waits, so it 
 Agreed next steps, in order. Tick them off here as they land.
 
 - [ ] **Finish the design review.** The impeccable finish reviewer hasn't run, and the detector's scan of the running page gave no result.
-- [ ] **Phone access:** a login, then Tailscale, which tickr's README already describes. The app stays reachable only while it's running on this computer.
 - [ ] **An off-machine backup,** when the owner picks where. Today's copies are on the one disk, and the ledger doesn't leave this computer without that choice. A USB drive is the simplest answer.
 
 ## Ideas, not agreed
@@ -43,5 +42,6 @@ Agreed next steps, in order. Tick them off here as they land.
 - [x] Set cash balance, and a sale can't exceed what was held.
 - [x] Reordering classes and holdings, saved on the server.
 - [x] Daily backups, 14 days kept.
+- [x] Phone access through Tailscale, on the owner's own devices only.
 - [x] One currency toggle for the whole page, with after-inflation figures in lira against TÜFE and in dollars against US CPI.
 - [x] English and Turkish, light and dark, desktop and phone layouts, with the form and layouts checked in a real browser.

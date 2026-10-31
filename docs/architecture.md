@@ -113,7 +113,7 @@ Each file has one writer: only the scheduler writes market prices, and only API 
 
 ## Trust boundary
 
-The server binds to `127.0.0.1` because there is no login. Anything that can reach the port can read and change the ledger. Opening it to a network needs a login first.
+The server binds to `127.0.0.1` because there is no login. Anything that can reach the port can read and change the ledger. Phones reach it through `tailscale serve`, which stays inside the owner's tailnet. Opening it to anyone else needs a login first.
 
 External input is parsed at the edge: `parseTxn`, `parseDay` and `parseCcy` for requests, and one parser per feed for responses. Inside those, code trusts its types. Static files are served only from `dist/`.
 

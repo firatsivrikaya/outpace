@@ -13,6 +13,8 @@ npm start            # builds, then serves http://localhost:8790; Ctrl+C stops i
 
 There's one process, and you start it yourself. It only updates prices and takes backups while it runs, and catches up the next time it starts. Closing the terminal stops it. It listens on this computer only, because it has no login.
 
+To open it on your phone, share it with your own devices through [Tailscale](https://tailscale.com): run `tailscale serve --bg --https=8443 8790` once, and it's at `https://<machine>.<tailnet>.ts.net:8443`, reachable only from your tailnet. Don't use `tailscale funnel`, and don't invite others to your tailnet, because anyone who can reach the app can read and change the ledger.
+
 `npm run dev` runs the API with hot reload on port 5317, for working on the code. Run one or the other. Add `?sample` to the address to see a made-up portfolio.
 
 US stocks need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Put the keys in `.env.local`:

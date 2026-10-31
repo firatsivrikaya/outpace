@@ -32,7 +32,7 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 
 | Limit | Why |
 |---|---|
-| Works on this computer only, with no phone access yet | There's no login, so opening it to a network would open the ledger to anyone on it. |
+| Reachable only from this computer and your own Tailscale devices, and only while it runs here | There's no login, so anyone who can reach it can read and change the ledger. |
 | One user | The data model allows more, one file per user, but there are no accounts. |
 | Home currency is lira | TCMB is the only currency source, so another home currency has no rates. |
 | After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty. |
