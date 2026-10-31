@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,17 +74,18 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
   return (
     <Card className="gap-4">
       <CardHeader>
-        <CardTitle>{s.holdings}</CardTitle>
+        <CardTitle className="max-[380px]:sr-only">{s.holdings}</CardTitle>
         <CardAction className="flex items-center gap-2">
           <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show} className="md:hidden">
             {RETURNS.map((k) => (
-              <ToggleGroupItem key={k} value={k} className="px-3">
-                {k === 'home' ? s.ccyCol(view.home) : s.cols[k]}
+              <ToggleGroupItem key={k} value={k} className="px-2">
+                {k === 'home' ? s.ccyCol(view.home) : k === 'real' ? s.cols.realShort : s.cols[k]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Button variant={reordering ? 'secondary' : 'outline'} size="sm" aria-pressed={reordering} onClick={() => setReordering(!reordering)}>
-            {reordering ? s.reorder.done : s.reorder.start}
+          <Button variant={reordering ? 'secondary' : 'outline'} size="sm" aria-pressed={reordering} aria-label={s.reorder.start} onClick={() => setReordering(!reordering)}>
+            <ArrowUpDown className="size-4 sm:hidden" />
+            <span className={reordering ? '' : 'hidden sm:inline'}>{reordering ? s.reorder.done : s.reorder.start}</span>
           </Button>
         </CardAction>
       </CardHeader>

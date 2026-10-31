@@ -27,11 +27,11 @@ Everything else works with no keys.
 
 ## Overview
 
-The first page leads with the total value and what it cost. One row below it gives your three returns (lira, dollars, real) and how you stand against Turkish CPI, the S&P 500 and the Nasdaq 100. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period, and **₺ TRY** and **$ USD** switch the currency amounts are shown in. The page refreshes itself every minute.
+The first page leads with the total value and what it cost. One row below it gives your three returns (lira, dollars, and lira after inflation) and how you stand against Turkish CPI, the S&P 500 and the Nasdaq 100. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period, and **₺ TRY** and **$ USD** switch the currency amounts are shown in. The page refreshes itself every minute.
 
 Each benchmark answers: if the same money had gone in on the same days, what would it be worth? The S&P 500 and Nasdaq 100 are measured with SPY and QQQ, dividends reinvested, in dollars.
 
-**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value and its returns in TRY, USD and Real. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
+**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its value and its returns in TRY, in USD, and in TRY after inflation. Open a row to see the quantity, price, cost basis, unrealized P&L, average cost, first purchase date, price source and every buy and sell. Gold and currencies show bid, ask and spread instead of a single price when their source gives a spread. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
 
 A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width.
 

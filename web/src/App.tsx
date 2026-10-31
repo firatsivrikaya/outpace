@@ -218,9 +218,9 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
     return <Empty s={s} go={go} />;
   }
   const summary = [
-    { label: s.homeRet(view.home), ret: tot.returns.home.ret, sub: f.gain(tot.returns.home.gain, view.home) },
-    { label: s.usdRet, ret: tot.returns.usd.ret, sub: f.gain(tot.returns.usd.gain, 'USD') },
-    { label: s.realRet, ret: tot.returns.real.ret, sub: cpi ? s.cpi(f.pct(cpi.ret[view.home], false)) : '' },
+    { label: s.homeRet(view.home), short: undefined, ret: tot.returns.home.ret, sub: f.gain(tot.returns.home.gain, view.home) },
+    { label: s.usdRet, short: undefined, ret: tot.returns.usd.ret, sub: f.gain(tot.returns.usd.gain, 'USD') },
+    { label: s.realRet, short: s.cols.realShort, ret: tot.returns.real.ret, sub: cpi ? s.cpi(f.pct(cpi.ret[view.home], false)) : '' },
   ];
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
@@ -250,8 +250,11 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
 
       <section className="grid grid-cols-3 gap-x-4 lg:grid-cols-6">
         {summary.map((c) => (
-          <div key={c.label} className="min-w-0 border-t py-3 pr-4">
-            <p className="truncate text-xs text-muted-foreground">{c.label}</p>
+          <div key={c.label} className="min-w-0 border-t py-3 pr-2 sm:pr-4">
+            <p className="truncate text-xs text-muted-foreground">
+              <span className="sm:hidden">{c.short ?? c.label}</span>
+              <span className="hidden sm:inline">{c.label}</span>
+            </p>
             <Signed value={c.ret ?? 0} text={f.pct(c.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
             <p className="truncate text-xs text-muted-foreground">{c.sub}</p>
           </div>
@@ -259,7 +262,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         {tot.benchmarks.map((b) => {
           const amount = f.pct(b.ahead === null ? null : Math.abs(b.ahead), false);
           return (
-            <div key={b.id} className="min-w-0 border-t py-3 pr-4">
+            <div key={b.id} className="min-w-0 border-t py-3 pr-2 sm:pr-4">
               <p className="truncate text-xs text-muted-foreground">{b.names[lang]}</p>
               <p className={`text-base font-medium tracking-tight sm:text-xl ${(b.ahead ?? 0) >= 0 ? 'text-gain' : 'text-loss'}`}>{b.ahead === null ? '—' : b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}</p>
               <p className="truncate text-xs text-muted-foreground">{f.pct(b.ret[ccy])}</p>

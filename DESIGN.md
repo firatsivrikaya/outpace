@@ -176,7 +176,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 **Character:** One neutral grotesque at a few weights. Hierarchy comes from size and weight (400, 500, 600), with slight negative tracking on the large figures. `font-feature-settings: 'tnum'` is set on the body, so every figure is tabular.
 
 ### Hierarchy
-- **Display** (600, 1.875rem, tight tracking): the big figures in the stat cards. Drops to 1.5rem (total) and 1.125rem (returns) on phones.
+- **Display** (600, 1.875rem, tight tracking): the summary row's figures, 1.25rem on phones. The total itself is 3.75rem, 2.25rem on phones.
 - **Headline** (600, 1.5rem, tight tracking): the page title.
 - **Title** (600, 1rem, line-height 1): card titles (Holdings, Benchmarks, Price sources) and the wordmark.
 - **Body** (400 or 500, 0.875rem): table cells, descriptions, alert text. Holding names and values use 500.
@@ -193,7 +193,7 @@ Order on the page: top bar, the total with the currency and period toggles, one 
 
 **Breakpoints** (Tailwind defaults):
 - **sm (640px):** period toggle shows full labels (Today, 1W, ... Since purchase) and sits to the right of the title; below it, the toggle is a six-column grid under the title with short labels. Card insets grow from 12px to 24px; card gap from 12px to 16px.
-- **md (768px):** the nav moves from the bottom bar into the top bar. The holdings table shows the Price column and all three return columns, and the return toggle hides.
+- **md (768px):** the nav moves from the bottom bar into the top bar. The holdings table shows all three return columns, and the return toggle hides.
 - **lg (1024px):** the summary row goes from three across on two lines to six across, and the toggles sit to the right of the total.
 - **xl (1280px):** the opened row's detail grid goes to six columns (two on phones, three from sm).
 
@@ -230,7 +230,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - **Uses:** language (EN / TR), period, and the phone return-column switch.
 
 ### Badges
-- **Outline badge:** "Sample data" in the muted color; benchmark verdicts ("2.4% ahead", "2.8% behind") with green or red text on a neutral outline.
+- **Outline badge:** "Sample data" in the muted color.
 
 ### Cards
 - **Corner Style:** 14px.
@@ -245,7 +245,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - **Asset cell (ticker headline, name and specs as subtitle):** the ticker leads in 500 weight: THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text: the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), the quantity on screens below lg, then the freshness dot and age. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
 - **Columns:** Asset, Value, TRY, USD, Real. Quantity and price live in the opened row, so the list stays scannable.
 - **Opening a row:** the whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
-- **Detail row:** Bid, Ask and Spread appear only when the holding has a dealer spread (gold, cash, stocks, crypto). Funds and plain lira show no spread; on phones they show Price here instead, since the Price column is hidden. Then cost, purchase date, gain and source with its age.
+- **Detail row:** quantity, price, cost basis, unrealized P&L, average cost, first purchase and source, then the trades. Gold and currencies show Bid, Ask and Spread in place of Price when their source gives a spread.
 
 ### Reorder mode
 - An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
