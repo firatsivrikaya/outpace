@@ -56,7 +56,7 @@ The ledger is the only source of truth. Holdings and returns are always worked o
 
 A **term deposit** is one entry: amount, yearly rate, withholding tax and maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
 
-The list shows every entry, and the bin deletes one after asking. To change an entry, delete it and add it again. Stock splits and BIST bonus issues are applied automatically, so you enter the quantities you actually traded.
+The list shows every entry. The pencil opens one in the form to change it, and the bin deletes one after asking. An edit is refused if a later sale would be left with too little to sell. When you sell something you hold, **Sell all** fills in the whole quantity. Stock splits and BIST bonus issues are applied automatically, so you enter the quantities you actually traded.
 
 ## Assets
 

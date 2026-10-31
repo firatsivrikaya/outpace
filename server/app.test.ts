@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, setBalance, setPrice } from './app.ts';
+import { addEntry, editEntry, setBalance, setPrice } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';
@@ -107,5 +107,40 @@ describe('correcting a fund\'s price', () => {
     const s = setup();
     expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 0 })).toThrow('above zero');
     expect(() => setPrice(s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', price: 5 })).toThrow('fund');
+  });
+});
+
+describe('editing an entry', () => {
+  const setup = () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(stock);
+    addEntry(market, ledger, trade('buy', '2026-01-05', 10), 'a');
+    addEntry(market, ledger, trade('sell', '2026-02-02', 6), 'b');
+    return { market, ledger };
+  };
+
+  it('replaces the entry, keeping its broker', () => {
+    const { market, ledger } = setup();
+    editEntry(market, ledger, 'a', trade('buy', '2026-01-05', 12), 'c');
+    expect(ledger.transactions().map((t) => t.id)).toEqual(['c', 'b']);
+    expect(ledger.transactions()[0]).toMatchObject({ qty: 12, broker: 'manual' });
+  });
+
+  it('lets a sale be edited up to what was held, not counting its old self', () => {
+    const { market, ledger } = setup();
+    editEntry(market, ledger, 'b', trade('sell', '2026-02-02', 10), 'c');
+    expect(ledger.transactions()[1]).toMatchObject({ id: 'c', qty: 10 });
+  });
+
+  it('refuses a smaller buy that would leave a later sale with too little, and changes nothing', () => {
+    const { market, ledger } = setup();
+    expect(() => editEntry(market, ledger, 'a', trade('buy', '2026-01-05', 4), 'c')).toThrow('too little to sell');
+    expect(ledger.transactions().map((t) => t.id)).toEqual(['a', 'b']);
+  });
+
+  it('says so when the entry is gone', () => {
+    const { market, ledger } = setup();
+    expect(() => editEntry(market, ledger, 'x', trade('buy', '2026-01-05', 4), 'c')).toThrow('no longer exists');
   });
 });

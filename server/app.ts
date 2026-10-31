@@ -268,17 +268,15 @@ export function setPrice(ledger: Ledger, body: Record<string, unknown>) {
 }
 
 // Units held at the end of a day, grown through any splits.
-function heldOn(market: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
+function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
   const [m, symbol] = asset.split(':');
   const splits = splitsFor(market, m, symbol);
-  return ledger
-    .transactions()
+  return txns
     .flatMap(expand)
     .reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === asset ? q + p.qty * grownBy(splits, p.day, day) : q), 0);
 }
 
-export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
-  const t = parseTxn({ ...body, id, broker: 'manual' });
+function checkEntry(market: MarketDb, t: Txn, txns: Txn[]) {
   if ('asset' in t && t.asset && !BUILT_IN_ASSETS.some((a) => a.id === t.asset) && !market.asset(t.asset)) {
     const [m, symbol] = t.asset.split(':');
     if (m !== 'TEFAS' && m !== 'BIST') {
@@ -287,12 +285,42 @@ export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, 
     market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
   }
   if (t.kind === 'sell') {
-    const held = heldOn(market, ledger, t.asset, t.day);
+    const held = heldOn(market, txns, t.asset, t.day);
     if (t.qty > held + 1e-9) {
       throw new Error(`You held ${Number(held.toFixed(6))} ${t.asset.split(':')[1]} on that day, so you can't sell ${t.qty}`);
     }
   }
+}
+
+export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
+  const t = parseTxn({ ...body, id, broker: 'manual' });
+  checkEntry(market, t, ledger.transactions());
   ledger.record(t);
+  return t;
+}
+
+// An edit supersedes the entry, so it keeps its broker and the old version stays in the file. What it changes can
+// reach later sales, which must still have had something to sell.
+export function editEntry(market: MarketDb, ledger: Ledger, oldId: string, body: Record<string, unknown>, id: string) {
+  const txns = ledger.transactions();
+  const old = txns.find((x) => x.id === oldId);
+  if (!old) {
+    throw new Error('That entry no longer exists');
+  }
+  const t = parseTxn({ ...body, id, broker: old.broker });
+  const others = txns.filter((x) => x.id !== oldId);
+  checkEntry(market, t, others);
+  const after = [...others, t];
+  for (const x of [old, t]) {
+    if ('asset' in x && x.asset && !x.asset.startsWith('CASH:')) {
+      for (const sale of after.filter((y) => y.kind === 'sell' && y.asset === x.asset)) {
+        if (heldOn(market, after, x.asset, sale.day) < -1e-9) {
+          throw new Error(`That would leave your ${sale.day} sale of ${x.asset.split(':')[1]} with too little to sell`);
+        }
+      }
+    }
+  }
+  ledger.record(t, oldId);
   return t;
 }
 
@@ -321,7 +349,7 @@ export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string
       throw new Error('Only funds and cash take a balance');
     }
     const { bid: price } = at(fundSeries(market, ledger, asset), day);
-    const difference = (body.units === undefined ? target / price : target) - heldOn(market, ledger, asset, day);
+    const difference = (body.units === undefined ? target / price : target) - heldOn(market, ledger.transactions(), asset, day);
     if (Math.abs(difference * price) < 0.005) {
       return null;
     }
@@ -330,7 +358,7 @@ export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string
     return t;
   }
   const ccy = parseCcy(String(body.ccy));
-  const difference = target - heldOn(market, ledger, cashOf(ccy), day);
+  const difference = target - heldOn(market, ledger.transactions(), cashOf(ccy), day);
   if (Math.abs(difference) < 0.005) {
     return null;
   }

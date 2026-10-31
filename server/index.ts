@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, entriesOf, searchAssets, priceOn, setBalance, setOrder, setPrice, tick, view } from './app.ts';
+import { addEntry, editEntry, entriesOf, searchAssets, priceOn, setBalance, setOrder, setPrice, tick, view } from './app.ts';
 import { backUp } from './backup.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn } from './domain.ts';
@@ -135,6 +135,12 @@ createServer(async (req, res) => {
     if (route === 'PUT /api/v1/order') {
       setOrder(ledger, JSON.parse(await bodyOf(req)));
       return send(res, 200, {});
+    }
+    if (req.method === 'PUT' && url.pathname.startsWith('/api/v1/entries/')) {
+      const old = decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length));
+      const t = editEntry(market, ledger, old, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
+      void schedule();
+      return send(res, 200, t);
     }
     if (req.method === 'DELETE' && url.pathname.startsWith('/api/v1/entries/')) {
       ledger.remove(decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));

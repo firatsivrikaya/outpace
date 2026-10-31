@@ -95,7 +95,7 @@ Each file has one writer: only the scheduler writes market prices, and only API 
 ## Consistency and failure
 
 - **Balance is enforced at write time.** `record()` runs `expand()`, which refuses an entry whose postings don't sum to zero. No ledger can hold an unbalanced entry.
-- **Entries are immutable.** A correction would supersede the old row. A removal is a tombstone row with body `null`. Both queries and history stay simple, and an entry can come back.
+- **Entries are immutable.** An edit supersedes the old row. A removal is a tombstone row with body `null`. Both queries and history stay simple, and an entry can come back.
 - **Holdings are derived.** Nothing computed is stored, so a fixed calculation corrects every past figure at once.
 - **Writes are keyed by `(series, day)`,** so a repeated or crashed fetch is harmless.
 - **A failed fetch only logs.** The last good value stays, and the source shows as failed. Parsers reject values that aren't positive, and rates whose ask is below the bid. There's no check for an implausible jump.
@@ -200,6 +200,7 @@ Switching period, currency or column needs no request.
 | `GET /api/v1/view` | The overview document, with ETag |
 | `GET /api/v1/assets?q=` | Search, folded with Turkish rules: SQLite's own folding doesn't map ı to i |
 | `GET`, `POST /api/v1/entries` | List and add entries |
+| `PUT /api/v1/entries/:id` | Supersede an entry with an edited one |
 | `DELETE /api/v1/entries/:id` | Tombstone an entry |
 | `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal for cash, and as a buy or sell with outside money for a fund |
 | `PUT /api/v1/order` | Saves the overview order |

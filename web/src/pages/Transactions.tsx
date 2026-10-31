@@ -1,5 +1,5 @@
-import { Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -43,6 +43,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   const funds = held.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker }));
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState<EntryView | null>(null);
 
   const load = useCallback(() => {
     api
@@ -70,7 +71,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
       <BalanceForm s={s} f={f} today={today} funds={funds} onSet={changed} />
-      <EntryForm lang={lang} s={s} f={f} today={today} held={held} onAdded={changed} />
+      <EntryForm lang={lang} s={s} f={f} today={today} held={held} editing={editing} onCancel={() => setEditing(null)} onAdded={() => { setEditing(null); changed(); }} />
       <Card>
         <CardHeader>
           <CardTitle>{s.tx.all}</CardTitle>
@@ -107,7 +108,10 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                     <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">{describe(e, f, s)}</TableCell>
                     <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
-                    <TableCell className="pr-4 text-right sm:pr-6">
+                    <TableCell className="pr-4 text-right whitespace-nowrap sm:pr-6">
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.edit} onClick={() => setEditing(e)}>
+                        <Pencil className="size-4 text-muted-foreground" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => void remove(e)}>
                         <Trash2 className="size-4 text-muted-foreground" />
                       </Button>
@@ -244,7 +248,38 @@ function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; tod
   );
 }
 
-function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: Strings; f: Format; today: string; held: HoldingView[]; onAdded: () => void }) {
+interface EntryFormProps {
+  lang: Lang;
+  s: Strings;
+  f: Format;
+  today: string;
+  held: HoldingView[];
+  editing: EntryView | null;
+  onCancel: () => void;
+  onAdded: () => void;
+}
+
+// The form's text for an entry, with a deposit's rate and tax back in percent.
+function valuesOf(e: EntryView) {
+  const percent = (v: number | undefined) => (v === undefined ? undefined : String(Number((v * 100).toFixed(6))));
+  const text = (v: number | undefined) => (v === undefined ? undefined : String(v));
+  return {
+    funding: e.funding ?? 'cash',
+    from: e.from ?? 'USD',
+    qty: text(e.qty),
+    price: text(e.price),
+    fee: text(e.fee) ?? '0',
+    amount: text(e.amount),
+    sold: text(e.sold),
+    bought: text(e.bought),
+    gross: text(e.gross),
+    tax: (e.kind === 'depositOpen' ? percent(e.tax) : text(e.tax)) ?? '0',
+    rate: percent(e.rate),
+    matures: e.matures,
+  };
+}
+
+function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded }: EntryFormProps) {
   const [kind, setKind] = useState<Kind>('buy');
   const [day, setDay] = useState(today);
   const [ccy, setCcy] = useState('TRY');
@@ -253,8 +288,37 @@ function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: String
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  const blank = () => {
+    setValues((x) => ({ funding: x.funding, from: x.from, fee: '0', tax: '0' }));
+    setAsset(null);
+  };
+
+  useEffect(() => {
+    setError('');
+    if (!editing) {
+      // Leaving an edit must not carry its date or settings into the next entry.
+      setKind('buy');
+      setDay(today);
+      setCcy('TRY');
+      setValues({ funding: 'cash', from: 'USD', fee: '0', tax: '0' });
+      setAsset(null);
+      return;
+    }
+    setDone('');
+    setKind(editing.kind);
+    setDay(editing.day);
+    setCcy(editing.ccy);
+    setValues(valuesOf(editing));
+    const id = editing.asset ?? '';
+    const [market, symbol] = id.split(':');
+    const h = held.find((x) => x.id === id);
+    setAsset(id ? { id, market, symbol, quote: editing.ccy, names: h?.names ?? { en: symbol, tr: symbol } } : null);
+    top.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [editing]);
   const fields = FIELDS[kind];
+  const holding = held.find((h) => h.id === asset?.id);
   const worth = fields.includes('price') ? Number((values.qty ?? '').replace(',', '.')) * Number((values.price ?? '').replace(',', '.')) : 0;
 
   const submit = async (e: FormEvent) => {
@@ -280,10 +344,9 @@ function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: String
       body.asset = null;
     }
     try {
-      await api.addEntry(body);
-      setValues((x) => ({ funding: x.funding, from: x.from, fee: '0', tax: '0' }));
-      setAsset(null);
-      setDone(s.tx.saved);
+      await (editing ? api.editEntry(editing.id, body) : api.addEntry(body));
+      blank();
+      setDone(editing ? s.tx.changed : s.tx.saved);
       onAdded();
     } catch (err) {
       setError((err as Error).message);
@@ -292,9 +355,9 @@ function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: String
   };
 
   return (
-    <Card>
+    <Card ref={top}>
       <CardHeader>
-        <CardTitle>{s.tx.add}</CardTitle>
+        <CardTitle>{editing ? s.tx.editTitle : s.tx.add}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -359,6 +422,11 @@ function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: String
             ) : (
               <Labelled key={k} label={s.tx.fields[k]}>
                 <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
+                {k === 'qty' && kind === 'sell' && holding && (
+                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', String(holding.qty))}>
+                    {s.tx.sellAll}
+                  </button>
+                )}
               </Labelled>
             ),
           )}
@@ -366,6 +434,11 @@ function EntryForm({ lang, s, f, today, held, onAdded }: { lang: Lang; s: String
             <Button type="submit" disabled={saving || (fields.includes('asset') && !asset)}>
               {s.tx.save}
             </Button>
+            {editing && (
+              <Button type="button" variant="ghost" onClick={onCancel}>
+                {s.tx.cancel}
+              </Button>
+            )}
             {worth > 0 && <p className="text-sm text-muted-foreground tabular-nums">{s.tx.total(f.money(worth, ccy, 2))}</p>}
             {error && <p className="text-sm text-loss">{error}</p>}
             {done && (

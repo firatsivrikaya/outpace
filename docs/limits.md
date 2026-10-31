@@ -37,7 +37,6 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 | Home currency is lira | TCMB is the only currency source, so another home currency has no rates. |
 | After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty. |
 | Shows TRY and USD only | Euros can be held and valued, and show up in lira and dollars. |
-| Entries can't be edited, only deleted and added again | The ledger supports corrections, but no screen does yet. |
 | Not installable as an app, and doesn't work offline | Neither the install support nor the offline copy has been built. |
 | Prices stop while the app is off | You start it by hand, and it catches up on the next start. |
 | Backups are on the same disk | They cover mistakes and corrupt files, not a dead disk. The ledger doesn't leave this computer unless you choose to copy it. |
