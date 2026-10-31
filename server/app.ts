@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, cashOf, parseCcy, parseDay, parseTxn, todayIn, type Asset, type Day, type Profile, type Txn } from './domain.ts';
+import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type Asset, type AssetId, type Day, type Profile, type Txn } from './domain.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
 import { alpaca, catalog, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
@@ -221,6 +221,16 @@ export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse(
 
 // A manual entry. The server gives it its id, and a TEFAS or BIST code it hasn't seen joins the catalog: there is
 // no list of either to check against, so the price feed finds out whether the code is real.
+// Units held at the end of a day, grown through any splits.
+function heldOn(market: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
+  const [m, symbol] = asset.split(':');
+  const splits = splitsFor(market, m, symbol);
+  return ledger
+    .transactions()
+    .flatMap(expand)
+    .reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === asset ? q + p.qty * grownBy(splits, p.day, day) : q), 0);
+}
+
 export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
   const t = parseTxn({ ...body, id, broker: 'manual' });
   if ('asset' in t && t.asset && !BUILT_IN_ASSETS.some((a) => a.id === t.asset) && !market.asset(t.asset)) {
@@ -231,14 +241,9 @@ export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, 
     market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
   }
   if (t.kind === 'sell') {
-    const [m, symbol] = t.asset.split(':');
-    const splits = splitsFor(market, m, symbol);
-    const held = ledger
-      .transactions()
-      .flatMap(expand)
-      .reduce((q, p) => (p.day <= t.day && p.account.kind === 'holding' && p.account.of === t.asset ? q + p.qty * grownBy(splits, p.day, t.day) : q), 0);
+    const held = heldOn(market, ledger, t.asset, t.day);
     if (t.qty > held + 1e-9) {
-      throw new Error(`You held ${Number(held.toFixed(6))} ${symbol} on that day, so you can't sell ${t.qty}`);
+      throw new Error(`You held ${Number(held.toFixed(6))} ${t.asset.split(':')[1]} on that day, so you can't sell ${t.qty}`);
     }
   }
   ledger.record(t);
@@ -256,20 +261,30 @@ export function setOrder(ledger: Ledger, body: unknown) {
   ledger.setPref('order', { classes, holdings });
 }
 
-// "I have this much": the difference from the ledger's balance becomes money in or out on that day.
-export function setBalance(ledger: Ledger, body: Record<string, unknown>, id: string) {
-  const ccy = parseCcy(String(body.ccy));
+// "I have this much": the difference from the ledger becomes money in or out on that day, never a gain or loss. A
+// fund works the same way, for money that sits in one until it's spent, at the day's price.
+export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
   const day = parseDay(String(body.day));
   const target = Number(body.amount);
   if (!Number.isFinite(target) || target < 0) {
     throw new Error('A balance is zero or more');
   }
-  const cash = cashOf(ccy);
-  const balance = ledger
-    .transactions()
-    .flatMap(expand)
-    .reduce((sum, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === cash ? sum + p.qty : sum), 0);
-  const difference = target - balance;
+  if (typeof body.asset === 'string') {
+    const asset = parseAssetId(body.asset);
+    if (!asset.startsWith('TEFAS:')) {
+      throw new Error('Only funds and cash take a balance');
+    }
+    const { bid: price } = at(series('step', market.points(asset)), day);
+    const difference = target / price - heldOn(market, ledger, asset, day);
+    if (Math.abs(difference * price) < 0.005) {
+      return null;
+    }
+    const t = parseTxn({ id, day, broker: 'manual', kind: difference > 0 ? 'buy' : 'sell', ccy: 'TRY', asset, qty: Math.abs(difference), price, fee: 0, funding: 'external' });
+    ledger.record(t);
+    return t;
+  }
+  const ccy = parseCcy(String(body.ccy));
+  const difference = target - heldOn(market, ledger, cashOf(ccy), day);
   if (Math.abs(difference) < 0.005) {
     return null;
   }

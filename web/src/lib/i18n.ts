@@ -12,7 +12,7 @@ const tr = {
   noPrice: (list: string) => `Henüz fiyatı olmayan varlıklar toplamlara dahil değil: ${list}.`,
   tx: {
     title: 'İşlemler',
-    balance: { title: 'Nakit bakiyesini ayarla', note: 'Elinizdeki tutarı yazın. Fark, o tarihte giren veya çıkan para olarak kaydedilir.', amount: 'Elinizdeki tutar', save: 'Bakiyeyi ayarla', done: 'Bakiye ayarlandı.', same: 'Bakiye zaten bu tutardaydı.' },
+    balance: { title: 'Bakiyeyi ayarla', note: 'Nakit veya fon için elinizdeki tutarı yazın. Fark, o tarihte giren veya çıkan para olarak kaydedilir.', amount: 'Elinizdeki tutar', save: 'Bakiyeyi ayarla', done: 'Bakiye ayarlandı.', same: 'Bakiye zaten bu tutardaydı.' },
     add: 'İşlem ekle',
     all: 'Tüm işlemler',
     count: (n: number) => `${n} işlem`,
@@ -112,7 +112,7 @@ const en: typeof tr = {
   noPrice: (list: string) => `No price yet, so not in the totals: ${list}.`,
   tx: {
     title: 'Transactions',
-    balance: { title: 'Set cash balance', note: 'Type what you hold. The difference is recorded as money in or out on that date.', amount: 'You hold', save: 'Set balance', done: 'Balance set.', same: 'The balance was already this amount.' },
+    balance: { title: 'Set balance', note: 'Type what you hold in cash or a fund. The difference is recorded as money in or out on that date.', amount: 'You hold', save: 'Set balance', done: 'Balance set.', same: 'The balance was already this amount.' },
     add: 'Add a transaction',
     all: 'All transactions',
     count: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`,

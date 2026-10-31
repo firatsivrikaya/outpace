@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orderOf, setBalance, setOrder } from './app.ts';
-import { openLedger } from './db.ts';
+import { openLedger, openMarket } from './db.ts';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { accrual, depositAsset, expand } from './ledger.ts';
 import { buildReport, type Market } from './report.ts';
@@ -236,7 +236,7 @@ describe('setting a cash balance', () => {
     ledger.record({ id: 'a', day: d('2025-01-01'), broker: 'midas', kind: 'deposit', ccy: 'USD', amount: 300 });
     return ledger;
   };
-  const set = (ledger: ReturnType<typeof openLedger>, amount: number, day = '2025-06-01') => setBalance(ledger, { ccy: 'USD', amount, day }, 'b');
+  const set = (ledger: ReturnType<typeof openLedger>, amount: number, day = '2025-06-01') => setBalance(openMarket(':memory:'), ledger, { ccy: 'USD', amount, day }, 'b');
 
   it('records the rise as money in: $300 set to $1,000 is $700 in', () => {
     expect(set(start(), 1000)).toMatchObject({ kind: 'deposit', amount: 700, ccy: 'USD', day: '2025-06-01' });

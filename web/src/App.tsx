@@ -145,7 +145,7 @@ export function App() {
         </p>
       )}
       {page === '/transactions' ? (
-        <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} onChange={() => void reload()} />
+        <Transactions key={view ? 'ready' : 'loading'} lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} funds={view?.holdings.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker })) ?? []} onChange={() => void reload()} />
       ) : page === '/assets' ? (
         <Assets lang={lang} s={s} />
       ) : view ? (

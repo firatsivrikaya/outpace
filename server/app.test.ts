@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry } from './app.ts';
+import { addEntry, setBalance } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';
@@ -38,5 +38,37 @@ describe('adding a sale', () => {
     market.putPoints(splitsOf('ABC'), [{ day: '2026-01-20' as never, bid: 10 }]);
     addEntry(market, ledger, trade('sell', '2026-02-02', 20), 'b');
     expect(ledger.transactions()).toHaveLength(2);
+  });
+});
+
+describe('setting a fund\'s balance', () => {
+  const fund: Asset = { id: 'TEFAS:GTL' as AssetId, market: 'TEFAS', symbol: 'GTL', quote: 'TRY', unit: 'share', names: { en: 'GTL', tr: 'GTL' }, priceSeries: 'TEFAS:GTL' };
+  const setup = () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(fund);
+    market.putPoints('TEFAS:GTL', [{ day: '2026-01-05' as never, bid: 2 }, { day: '2026-01-06' as never, bid: 2.5 }]);
+    addEntry(market, ledger, { kind: 'buy', day: '2026-01-05', ccy: 'TRY', asset: fund.id, qty: 100, price: 2, fee: 0, funding: 'external' }, 'a');
+    return { market, ledger };
+  };
+  const set = ({ market, ledger }: ReturnType<typeof setup>, amount: number) => setBalance(market, ledger, { asset: fund.id, day: '2026-01-06', amount }, 'b');
+
+  it('takes spending out at the day\'s price, as money leaving: ₺250 held, set to ₺200, sells 20 units', () => {
+    expect(set(setup(), 200)).toMatchObject({ kind: 'sell', qty: 20, price: 2.5, funding: 'external' });
+  });
+
+  it('adds new money as outside money: ₺250 held, set to ₺300, buys 20 units', () => {
+    expect(set(setup(), 300)).toMatchObject({ kind: 'buy', qty: 20, funding: 'external' });
+  });
+
+  it('records nothing when the balance already matches', () => {
+    const s = setup();
+    expect(set(s, 250)).toBeNull();
+    expect(s.ledger.transactions()).toHaveLength(1);
+  });
+
+  it('refuses anything but a fund', () => {
+    const s = setup();
+    expect(() => setBalance(s.market, s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', amount: 5 }, 'b')).toThrow('Only funds and cash');
   });
 });

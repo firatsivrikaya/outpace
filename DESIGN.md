@@ -251,7 +251,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
 
 ### Transaction forms
-- **Set cash balance** comes first, an outline-button card: currency, what you hold, date. **Add a transaction** follows, with fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
+- **Set balance** comes first, an outline-button card: fund or currency, what you hold, date. **Add a transaction** follows, with fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
 
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.

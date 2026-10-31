@@ -33,10 +33,12 @@ interface Props {
   s: Strings;
   f: Format;
   today: string;
+  // Funds held, which take a balance as cash does.
+  funds: { id: string; ticker: string }[];
   onChange: () => void;
 }
 
-export function Transactions({ lang, s, f, today, onChange }: Props) {
+export function Transactions({ lang, s, f, today, funds, onChange }: Props) {
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [error, setError] = useState('');
 
@@ -65,7 +67,7 @@ export function Transactions({ lang, s, f, today, onChange }: Props) {
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
-      <BalanceForm s={s} today={today} onSet={changed} />
+      <BalanceForm s={s} today={today} funds={funds} onSet={changed} />
       <EntryForm lang={lang} s={s} today={today} onAdded={changed} />
       <Card>
         <CardHeader>
@@ -153,8 +155,8 @@ function describe(e: EntryView, f: Format, s: Strings) {
   }
 }
 
-function BalanceForm({ s, today, onSet }: { s: Strings; today: string; onSet: () => void }) {
-  const [ccy, setCcy] = useState('TRY');
+function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; funds: Props['funds']; onSet: () => void }) {
+  const [what, setWhat] = useState(funds[0]?.id ?? 'TRY');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const [error, setError] = useState('');
@@ -167,7 +169,8 @@ function BalanceForm({ s, today, onSet }: { s: Strings; today: string; onSet: ()
     setError('');
     setDone('');
     try {
-      const { entry } = await api.setBalance({ ccy, day, amount: Number(amount.replace(',', '.')) });
+      const held = funds.some((x) => x.id === what) ? { asset: what } : { ccy: what };
+      const { entry } = await api.setBalance({ ...held, day, amount: Number(amount.replace(',', '.')) });
       setDone(entry ? s.tx.balance.done : s.tx.balance.same);
       setAmount('');
       onSet();
@@ -185,8 +188,13 @@ function BalanceForm({ s, today, onSet }: { s: Strings; today: string; onSet: ()
       </CardHeader>
       <CardContent>
         <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Labelled label={s.tx.fields.ccy}>
-            <NativeSelect value={ccy} onChange={(e) => setCcy(e.target.value)}>
+          <Labelled label={s.tx.fields.asset}>
+            <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)}>
+              {funds.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.ticker}
+                </option>
+              ))}
               {CCYS.map((c) => (
                 <option key={c}>{c}</option>
               ))}

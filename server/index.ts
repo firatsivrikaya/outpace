@@ -120,7 +120,7 @@ createServer(async (req, res) => {
       return send(res, 201, t);
     }
     if (route === 'POST /api/v1/balance') {
-      const t = setBalance(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
+      const t = setBalance(market, ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
       void schedule();
       return send(res, 200, { entry: t });
     }

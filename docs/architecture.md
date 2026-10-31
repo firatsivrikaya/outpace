@@ -201,7 +201,7 @@ Switching period, currency or column needs no request.
 | `GET /api/v1/assets?q=` | Search, folded with Turkish rules: SQLite's own folding doesn't map ı to i |
 | `GET`, `POST /api/v1/entries` | List and add entries |
 | `DELETE /api/v1/entries/:id` | Tombstone an entry |
-| `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal |
+| `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal for cash, and as a buy or sell with outside money for a fund |
 | `PUT /api/v1/order` | Saves the overview order |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
