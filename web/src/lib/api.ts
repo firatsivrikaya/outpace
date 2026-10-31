@@ -20,6 +20,7 @@ export const api = {
   priceOn: (asset: string, day: string) => call<{ price: number | null }>(`/price?asset=${encodeURIComponent(asset)}&day=${day}`),
   setPrice: (price: { asset: string; day: string; price: number }) => call('/price', { method: 'PUT', body: JSON.stringify(price) }),
   clearPrice: (asset: string, day: string) => call(`/price?asset=${encodeURIComponent(asset)}&day=${day}`, { method: 'DELETE' }),
+  setUi: (ui: Record<string, string>) => call('/ui', { method: 'PUT', body: JSON.stringify(ui) }),
   setLimits: (limits: Limits) => call('/limits', { method: 'PUT', body: JSON.stringify(limits) }),
   setOrder: (order: Order) => call('/order', { method: 'PUT', body: JSON.stringify(order) }),
   removeEntry: (id: string) => call(`/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }),

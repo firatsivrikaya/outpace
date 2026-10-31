@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, clearPrice, editEntry, entriesOf, removeEntry, setBalance, setLimits, setOrder, setPrice } from './entries.ts';
+import { addEntry, clearPrice, editEntry, entriesOf, removeEntry, setBalance, setLimits, setOrder, setPrice, setUi } from './entries.ts';
 import { priceOn } from './pricing.ts';
 import { fetchPrices, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
@@ -154,6 +154,10 @@ createServer(async (req, res) => {
     }
     if (route === 'PUT /api/v1/price') {
       setPrice(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
+      return send(res, 200, {});
+    }
+    if (route === 'PUT /api/v1/ui') {
+      setUi(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
       return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/limits') {

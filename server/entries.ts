@@ -159,6 +159,15 @@ export function setLimits(ledger: Ledger, body: Record<string, unknown>) {
   ledger.setPref('limits', { holding, cls, currency });
 }
 
+const UI_KEYS = ['lang', 'theme', 'period', 'show', 'ccy'];
+
+export const uiOf = (ledger: Ledger) => ledger.pref<Record<string, string>>('ui', {});
+
+export function setUi(ledger: Ledger, body: Record<string, unknown>) {
+  const kept = Object.entries(body).filter(([k, v]) => UI_KEYS.includes(k) && typeof v === 'string' && v.length <= 8);
+  ledger.setPref('ui', { ...uiOf(ledger), ...Object.fromEntries(kept) });
+}
+
 export const orderOf = (ledger: Ledger) => ledger.pref<Order>('order', { classes: [], holdings: [] });
 
 export function setOrder(ledger: Ledger, body: unknown) {

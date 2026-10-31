@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun, TriangleAlert } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
+import { api } from './lib/api.ts';
 import { Realized } from './Realized.tsx';
 import { LimitsForm, Risks } from './Risks.tsx';
 import { Holdings, minutesSince, sourceAge, type Show } from './Holdings.tsx';
@@ -100,6 +101,9 @@ export function App() {
   const { view, down, now, reload } = useView();
   const [page, go] = usePage();
 
+  // Choices follow the owner between devices. This browser's copy shows them at once, then the server's wins once it
+  // answers, unless the address asks for something.
+  const synced = useRef(false);
   useEffect(() => {
     remember('lang', lang);
     remember('period', period);
@@ -107,7 +111,32 @@ export function App() {
     if (chosen) {
       remember('ccy', chosen);
     }
-  }, [lang, period, show, chosen]);
+    if (synced.current) {
+      void api.setUi({ lang, period, show, theme, ...(chosen ? { ccy: chosen } : {}) }).catch(() => {});
+    }
+  }, [lang, period, show, chosen, theme]);
+
+  useEffect(() => {
+    if (!view || view.sample || synced.current) {
+      return;
+    }
+    const { ui } = view;
+    const free = (key: string) => (params.has(key) ? undefined : ui[key]);
+    const fromServer = <T extends string>(key: string, options: readonly T[], apply: (v: T) => void) => {
+      const found = options.find((o) => o === free(key));
+      if (found) {
+        apply(found);
+      }
+    };
+    fromServer('lang', ['en', 'tr'] as const, setLang);
+    fromServer('period', PERIODS, setPeriod);
+    fromServer('show', ['ret', 'real'] as const, setShow);
+    fromServer('theme', ['light', 'dark', 'system'] as const, setTheme);
+    if (free('ccy')) {
+      setCcy(free('ccy')!);
+    }
+    synced.current = true;
+  }, [view]);
 
   useEffect(() => {
     document.documentElement.lang = lang;

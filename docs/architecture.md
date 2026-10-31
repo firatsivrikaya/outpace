@@ -213,13 +213,14 @@ Switching period, currency or column needs no request.
 | `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal for cash, and as a buy or sell with outside money for a fund |
 | `PUT /api/v1/order` | Saves the overview order |
 | `PUT /api/v1/limits` | Saves the warning limits |
+| `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
 | `GET`, `PUT /api/v1/price` | Reads a fund's price on a day, and sets or clears a correction to it |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
 
 ### Web app (`web/src/`)
 
-`App.tsx` holds routing and the overview, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Chart.tsx` the value chart, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio. Theme, language, period, column and currency are kept in `localStorage`, and the address can override them with `?lang=`, `?period=`, `?show=` or `?ccy=`.
+`App.tsx` holds routing and the overview, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Chart.tsx` the value chart, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio. Theme, language, period, column and currency are kept in `localStorage` so they show at once, and on the server so they follow the owner between devices. The address can override them with `?lang=`, `?period=`, `?show=` or `?ccy=`.
 
 ## Where things live
 

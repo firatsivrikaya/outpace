@@ -200,6 +200,8 @@ export interface View {
   order: Order;
   risks: RiskView[];
   limits: Limits;
+  // The screen choices last made on any device: language, theme, period, column and currency.
+  ui: Record<string, string>;
   // Held but with no price yet, so missing from every total.
   unpriced: string[];
   periods: Record<Period, PeriodView>;

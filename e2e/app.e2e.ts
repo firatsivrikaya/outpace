@@ -294,6 +294,19 @@ describe('the overview', () => {
     await expect.poll(() => page.getByText(/of your money is in lira/).count()).toBe(0);
   });
 
+  it('carries choices to another device', async () => {
+    await page.goto(app.url);
+    await page.getByRole('radio', { name: '$ USD' }).click();
+    await page.getByRole('radio', { name: 'YTD' }).click();
+    await page.getByRole('radio', { name: 'TR', exact: true }).click();
+    await page.waitForTimeout(300);
+    const phone = await browser.newPage();
+    await phone.goto(app.url);
+    await expect.poll(() => phone.evaluate('document.documentElement.lang')).toBe('tr');
+    await expect.poll(() => phone.getByRole('radio', { name: /\$ USD/ }).getAttribute('aria-checked')).toBe('true');
+    await phone.close();
+  });
+
   it('keeps a new order after a reload', async () => {
     await page.goto(app.url);
     await page.getByRole('button', { name: 'Reorder' }).click();

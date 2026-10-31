@@ -41,7 +41,7 @@ Each benchmark answers: if the same money had gone in on the same days, what wou
 
 **Realized P&L** lists what your sales made by asset and by year, including positions you no longer hold. Each sale is set against the oldest lots it closed, at each day's rate, with fees left out. Open a row to see every sale.
 
-A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width.
+A warning appears only when a source is really behind or failing, and a holding priced by it shows the date of its last price. Waiting for an evening publication isn't a warning. The foot of the page lists every source and how fresh it is. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width. Everything lives on the server, so your phone and computer show the same ledger, order, limits and screen choices.
 
 ## How returns work
 
