@@ -247,6 +247,12 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - **Opening a row:** the whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
 - **Detail row:** Bid, Ask and Spread appear only when the holding has a dealer spread (gold, cash, stocks, crypto). Funds and plain lira show no spread; on phones they show Price here instead, since the Price column is hidden. Then cost, purchase date, gain and source with its age.
 
+### Reorder mode
+- An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
+
+### Transaction forms
+- **Set cash balance** comes first, an outline-button card: currency, what you hold, date. **Add a transaction** follows, with fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
+
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.
 

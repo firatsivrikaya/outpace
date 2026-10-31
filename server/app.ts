@@ -8,7 +8,7 @@ import { refresh, stateOf, type Feed, type Need } from './feeds/feed.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
-import { buildReport, inEach, positions, windowOf, type Benchmark } from './report.ts';
+import { buildReport, grownBy, inEach, positions, windowOf, type Benchmark } from './report.ts';
 import { accrual, depositAsset, expand } from './ledger.ts';
 import type { AssetView, ClassId, EntryView, HoldingView, Order, View } from '../shared/view.ts';
 import { converter, type FxSeries } from './money.ts';
@@ -82,6 +82,9 @@ const CLASS_OF: Record<string, ClassId> = {
   BATS: 'us',
 };
 
+const splitsFor = (store: MarketDb, market: string, symbol: string) =>
+  US_MARKETS.includes(market) ? store.points(splitsOf(symbol)) : market === 'BIST' ? store.points(bistSplitsOf(symbol)) : [];
+
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
 export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
   const { home, display } = profile;
@@ -97,7 +100,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   ];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
   const cpiSeries = series('cpi', store.points(CPI_SERIES));
-  const splits = new Map(assets.map((a) => [a.id, US_MARKETS.includes(a.market) ? store.points(splitsOf(a.symbol)) : a.market === 'BIST' ? store.points(bistSplitsOf(a.symbol)) : []]));
+  const splits = new Map(assets.map((a) => [a.id, splitsFor(store, a.market, a.symbol)]));
   const market = {
     prices: new Map(assets.map((a) => [a.id, pricing(a).build(store, fx, a.priceSeries)])),
     splits,
@@ -223,6 +226,17 @@ export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, 
       throw new Error(`Unknown asset ${t.asset}`);
     }
     market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
+  }
+  if (t.kind === 'sell') {
+    const [m, symbol] = t.asset.split(':');
+    const splits = splitsFor(market, m, symbol);
+    const held = ledger
+      .transactions()
+      .flatMap(expand)
+      .reduce((q, p) => (p.day <= t.day && p.account.kind === 'holding' && p.account.of === t.asset ? q + p.qty * grownBy(splits, p.day, t.day) : q), 0);
+    if (t.qty > held + 1e-9) {
+      throw new Error(`You held ${Number(held.toFixed(6))} ${symbol} on that day, so you can't sell ${t.qty}`);
+    }
   }
   ledger.record(t);
   return t;

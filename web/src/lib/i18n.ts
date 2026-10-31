@@ -22,9 +22,11 @@ const tr = {
     remove: 'Sil',
     confirmRemove: 'Bu işlem silinsin mi? Getiriler yeniden hesaplanır.',
     save: 'Kaydet',
+    saved: 'Eklendi.',
     kinds: { buy: 'Alış', sell: 'Satış', deposit: 'Para yatırma', withdraw: 'Para çekme', convert: 'Döviz çevirme', dividend: 'Temettü', interest: 'Faiz', fee: 'Ücret', depositOpen: 'Vadeli mevduat' },
     fields: { ccy: 'Para birimi', asset: 'Varlık', qty: 'Miktar', price: 'Birim fiyat', fee: 'Komisyon', funding: 'Para nereden geldi', amount: 'Tutar', from: 'Satılan para birimi', sold: 'Satılan tutar', bought: 'Alınan tutar', gross: 'Brüt tutar', tax: 'Stopaj', rate: 'Yıllık faiz %', matures: 'Vade tarihi' },
     funding: { cash: 'Portföydeki nakit', external: 'Dışarıdan yeni para' },
+    proceeds: { label: 'Para nereye gitti', cash: 'Portföyde nakit olarak kaldı', external: 'Portföyden çıktı' },
   },
   assets: {
     title: 'Varlıklar',
@@ -131,9 +133,11 @@ const en: typeof tr = {
     remove: 'Remove',
     confirmRemove: 'Remove this transaction? Returns will be recalculated.',
     save: 'Save',
+    saved: 'Added.',
     kinds: { buy: 'Buy', sell: 'Sell', deposit: 'Deposit', withdraw: 'Withdrawal', convert: 'Conversion', dividend: 'Dividend', interest: 'Interest', fee: 'Fee', depositOpen: 'Term deposit' },
     fields: { ccy: 'Currency', asset: 'Asset', qty: 'Quantity', price: 'Unit price', fee: 'Fee', funding: 'Where the money came from', amount: 'Amount', from: 'Currency sold', sold: 'Amount sold', bought: 'Amount bought', gross: 'Gross amount', tax: 'Tax withheld', rate: 'Rate a year %', matures: 'Matures' },
     funding: { cash: 'Cash in the portfolio', external: 'New money from outside' },
+    proceeds: { label: 'Where the money went', cash: 'Stayed in the portfolio as cash', external: 'Left the portfolio' },
   },
   assets: {
     title: 'Assets',

@@ -15,7 +15,7 @@ export interface Benchmark {
 // New shares per old on each ex-date. Entries keep the quantities traded and prices stay raw, so the holding
 // grows here on the day the price drops.
 export type Splits = Map<AssetId, Point[]>;
-const grownBy = (splits: Point[] | undefined, from: Day, to: Day) =>
+export const grownBy = (splits: Point[] | undefined, from: Day, to: Day) =>
   (splits ?? []).reduce((k, s) => (s.day > from && s.day <= to ? k * s.bid : k), 1);
 
 export interface Market {

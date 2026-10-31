@@ -222,6 +222,7 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
   const [values, setValues] = useState<Partial<Record<Field, string>>>({ funding: 'cash', from: 'USD', fee: '0', tax: '0' });
   const [asset, setAsset] = useState<AssetView | null>(null);
   const [error, setError] = useState('');
+  const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
   const fields = FIELDS[kind];
@@ -230,6 +231,7 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
     e.preventDefault();
     setSaving(true);
     setError('');
+    setDone('');
     const body: Record<string, unknown> = { kind, day, ccy };
     for (const k of fields) {
       if (k === 'asset') {
@@ -251,6 +253,7 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
       await api.addEntry(body);
       setValues((x) => ({ funding: x.funding, from: x.from, fee: '0', tax: '0' }));
       setAsset(null);
+      setDone(s.tx.saved);
       onAdded();
     } catch (err) {
       setError((err as Error).message);
@@ -300,10 +303,10 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
                 />
               </Labelled>
             ) : k === 'funding' ? (
-              <Labelled key={k} label={s.tx.fields.funding} className="col-span-2">
+              <Labelled key={k} label={kind === 'sell' ? s.tx.proceeds.label : s.tx.fields.funding} className="col-span-2">
                 <NativeSelect value={values.funding} onChange={(e) => set('funding', e.target.value)}>
-                  <option value="cash">{s.tx.funding.cash}</option>
-                  <option value="external">{s.tx.funding.external}</option>
+                  <option value="cash">{kind === 'sell' ? s.tx.proceeds.cash : s.tx.funding.cash}</option>
+                  <option value="external">{kind === 'sell' ? s.tx.proceeds.external : s.tx.funding.external}</option>
                 </NativeSelect>
               </Labelled>
             ) : k === 'matures' ? (
@@ -329,6 +332,11 @@ function EntryForm({ lang, s, today, onAdded }: { lang: Lang; s: Strings; today:
               {s.tx.save}
             </Button>
             {error && <p className="text-sm text-loss">{error}</p>}
+            {done && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {done}
+              </p>
+            )}
           </div>
         </form>
       </CardContent>
