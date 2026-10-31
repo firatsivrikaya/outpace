@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, editEntry, entriesOf, searchAssets, priceOn, setBalance, setOrder, setPrice, tick, view } from './app.ts';
+import { addEntry, clearPrice, editEntry, entriesOf, searchAssets, priceOn, removeEntry, setBalance, setOrder, setPrice, tick, view } from './app.ts';
 import { backUp } from './backup.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn } from './domain.ts';
@@ -91,10 +91,18 @@ function serveWeb(path: string, res: ServerResponse) {
   createReadStream(file).pipe(res);
 }
 
+// With no login, what stops another site in the same browser is that it can't pose as this one. Tailscale serves
+// the app under a *.ts.net name.
+const HOSTS = /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.[\w-]+\.ts\.net)(:\d+)?$/;
+const fromHere = ({ host, origin }: IncomingMessage['headers']) => HOSTS.test(host ?? '') && (origin === undefined || new URL(origin).host === host);
+
 createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const route = `${req.method} ${url.pathname}`;
   try {
+    const url = new URL(`http://localhost${req.url ?? '/'}`);
+    const route = `${req.method} ${url.pathname}`;
+    if (!fromHere(req.headers)) {
+      return send(res, 403, { error: 'Not allowed from this address' });
+    }
     if (route === 'GET /api/v1/assets') {
       return send(res, 200, searchAssets(market, url.searchParams.get('q') ?? ''));
     }
@@ -128,6 +136,10 @@ createServer(async (req, res) => {
       const asset = parseAssetId(url.searchParams.get('asset') ?? '');
       return send(res, 200, { price: priceOn(market, ledger, asset, parseDay(url.searchParams.get('day') ?? '')) });
     }
+    if (route === 'DELETE /api/v1/price') {
+      clearPrice(ledger, { asset: url.searchParams.get('asset'), day: url.searchParams.get('day') });
+      return send(res, 200, {});
+    }
     if (route === 'PUT /api/v1/price') {
       setPrice(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
       return send(res, 200, {});
@@ -143,7 +155,7 @@ createServer(async (req, res) => {
       return send(res, 200, t);
     }
     if (req.method === 'DELETE' && url.pathname.startsWith('/api/v1/entries/')) {
-      ledger.remove(decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));
+      removeEntry(market, ledger, decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));
       return send(res, 200, {});
     }
     if (url.pathname.startsWith('/api/')) {

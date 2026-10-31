@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, PERIODS, US_MARKETS, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type Asset, type AssetId, type Day, type Profile, type Txn } from './domain.ts';
+import { BUILT_IN_ASSETS, CASH_ASSETS, PERIODS, US_MARKETS, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type Asset, type AssetId, type Day, type Profile, type Txn } from './domain.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
 import { alpaca, catalog, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
@@ -247,23 +247,31 @@ export function priceOn(market: MarketDb, ledger: Ledger, asset: AssetId, day: D
   return known.points.some((p) => p.day <= day) ? at(known, day).bid : null;
 }
 
-export function setPrice(ledger: Ledger, body: Record<string, unknown>) {
+const fundOf = (body: Record<string, unknown>) => {
   const asset = parseAssetId(String(body.asset));
   const day = parseDay(String(body.day));
+  checkDay(day);
   if (!asset.startsWith('TEFAS:')) {
     throw new Error('Only a fund\'s price can be corrected');
   }
+  return { asset, day };
+};
+
+export function setPrice(ledger: Ledger, body: Record<string, unknown>) {
+  const { asset, day } = fundOf(body);
+  const { price } = body;
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
+    throw new Error('A price is above zero');
+  }
+  const edits = priceEditsOf(ledger);
+  ledger.setPref('prices', { ...edits, [asset]: { ...edits[asset], [day]: price } });
+}
+
+export function clearPrice(ledger: Ledger, body: Record<string, unknown>) {
+  const { asset, day } = fundOf(body);
   const edits = priceEditsOf(ledger);
   const days = { ...edits[asset] };
-  if (body.price === null) {
-    delete days[day];
-  } else {
-    const price = Number(body.price);
-    if (!(price > 0)) {
-      throw new Error('A price is above zero');
-    }
-    days[day] = price;
-  }
+  delete days[day];
   ledger.setPref('prices', { ...edits, [asset]: days });
 }
 
@@ -276,31 +284,82 @@ function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
     .reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === asset ? q + p.qty * grownBy(splits, p.day, day) : q), 0);
 }
 
-function checkEntry(market: MarketDb, t: Txn, txns: Txn[]) {
-  if ('asset' in t && t.asset && !BUILT_IN_ASSETS.some((a) => a.id === t.asset) && !market.asset(t.asset)) {
-    const [m, symbol] = t.asset.split(':');
-    if (m !== 'TEFAS' && m !== 'BIST') {
-      throw new Error(`Unknown asset ${t.asset}`);
+const OLDEST = '2005-01-01';
+const CREATED_ON_USE = ['TEFAS', 'BIST'];
+// Fractional shares add up to a little float noise.
+const UNITS_SLACK = 1e-6;
+const CURRENCIES = CASH_ASSETS.map((a) => a.quote);
+
+// No rates or inflation reach further back, and nothing can have happened after today.
+function checkDay(day: Day) {
+  if (day < OLDEST || day > todayIn()) {
+    throw new Error(`A date has to be between ${OLDEST} and today`);
+  }
+}
+
+function checkCcy(ccy: string) {
+  if (!CURRENCIES.includes(ccy)) {
+    throw new Error(`${ccy} isn't a currency Outpace has rates for`);
+  }
+}
+
+// Every sale in the history must still have had something to sell. Debts of cash are allowed: they mean a deposit
+// hasn't been entered yet.
+function checkHoldings(market: MarketDb, txns: Txn[], assets: (string | null | undefined)[]) {
+  for (const asset of new Set(assets)) {
+    if (!asset || asset.startsWith('CASH:')) {
+      continue;
     }
-    market.putAsset({ id: t.asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: t.asset });
+    for (const sale of txns.filter((x) => x.kind === 'sell' && x.asset === asset)) {
+      if (heldOn(market, txns, asset as AssetId, sale.day) < -UNITS_SLACK) {
+        throw new Error(`That would leave your ${sale.day} sale of ${asset.split(':')[1]} with too little to sell`);
+      }
+    }
+  }
+}
+
+const assetOf = (t: Txn) => ('asset' in t ? t.asset : null);
+
+// What every new entry must satisfy, against the history without it. Nothing is written here.
+function checkEntry(market: MarketDb, t: Txn, others: Txn[]) {
+  checkDay(t.day);
+  checkCcy(t.ccy);
+  if (t.kind === 'convert') {
+    checkCcy(t.from);
+  }
+  const asset = assetOf(t);
+  if (asset && !isKnown(market, asset) && !CREATED_ON_USE.includes(asset.split(':')[0])) {
+    throw new Error(`Unknown asset ${asset}`);
   }
   if (t.kind === 'sell') {
-    const held = heldOn(market, txns, t.asset, t.day);
-    if (t.qty > held + 1e-9) {
+    const held = heldOn(market, others, t.asset, t.day);
+    if (t.qty > held + UNITS_SLACK) {
       throw new Error(`You held ${Number(held.toFixed(6))} ${t.asset.split(':')[1]} on that day, so you can't sell ${t.qty}`);
     }
+  }
+  checkHoldings(market, [...others, t], [asset]);
+}
+
+const isKnown = (market: MarketDb, id: AssetId) => BUILT_IN_ASSETS.some((a) => a.id === id) || market.asset(id) !== null;
+
+// Funds and BIST stocks have no list here, so a code becomes an asset the first time it's used.
+function ensureAsset(market: MarketDb, t: Txn) {
+  const asset = assetOf(t);
+  if (asset && !isKnown(market, asset)) {
+    const [m, symbol] = asset.split(':');
+    market.putAsset({ id: asset, market: m, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: asset });
   }
 }
 
 export function addEntry(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
   const t = parseTxn({ ...body, id, broker: 'manual' });
   checkEntry(market, t, ledger.transactions());
+  ensureAsset(market, t);
   ledger.record(t);
   return t;
 }
 
-// An edit supersedes the entry, so it keeps its broker and the old version stays in the file. What it changes can
-// reach later sales, which must still have had something to sell.
+// An edit supersedes the entry, so it keeps its broker and the old version stays in the file.
 export function editEntry(market: MarketDb, ledger: Ledger, oldId: string, body: Record<string, unknown>, id: string) {
   const txns = ledger.transactions();
   const old = txns.find((x) => x.id === oldId);
@@ -310,18 +369,20 @@ export function editEntry(market: MarketDb, ledger: Ledger, oldId: string, body:
   const t = parseTxn({ ...body, id, broker: old.broker });
   const others = txns.filter((x) => x.id !== oldId);
   checkEntry(market, t, others);
-  const after = [...others, t];
-  for (const x of [old, t]) {
-    if ('asset' in x && x.asset && !x.asset.startsWith('CASH:')) {
-      for (const sale of after.filter((y) => y.kind === 'sell' && y.asset === x.asset)) {
-        if (heldOn(market, after, x.asset, sale.day) < -1e-9) {
-          throw new Error(`That would leave your ${sale.day} sale of ${x.asset.split(':')[1]} with too little to sell`);
-        }
-      }
-    }
-  }
+  checkHoldings(market, [...others, t], [assetOf(old)]);
+  ensureAsset(market, t);
   ledger.record(t, oldId);
   return t;
+}
+
+export function removeEntry(market: MarketDb, ledger: Ledger, id: string) {
+  const txns = ledger.transactions();
+  const old = txns.find((x) => x.id === id);
+  if (!old) {
+    throw new Error('That entry no longer exists');
+  }
+  checkHoldings(market, txns.filter((x) => x.id !== id), [assetOf(old)]);
+  ledger.remove(id);
 }
 
 export const orderOf = (ledger: Ledger) => ledger.pref<Order>('order', { classes: [], holdings: [] });
@@ -339,30 +400,36 @@ export function setOrder(ledger: Ledger, body: unknown) {
 // fund works the same way, for money that sits in one until it's spent, at the day's price.
 export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string, unknown>, id: string) {
   const day = parseDay(String(body.day));
-  const target = Number(body.amount ?? body.units);
-  if (!Number.isFinite(target) || target < 0) {
+  checkDay(day);
+  const target = body.units ?? body.amount;
+  if (typeof target !== 'number' || !Number.isFinite(target) || target < 0) {
     throw new Error('A balance is zero or more');
   }
+  const txns = ledger.transactions();
+  const record = (fields: Record<string, unknown>) => {
+    const t = parseTxn({ id, day, broker: 'manual', ...fields });
+    checkEntry(market, t, txns);
+    ensureAsset(market, t);
+    ledger.record(t);
+    return t;
+  };
   if (typeof body.asset === 'string') {
     const asset = parseAssetId(body.asset);
     if (!asset.startsWith('TEFAS:')) {
       throw new Error('Only funds and cash take a balance');
     }
     const { bid: price } = at(fundSeries(market, ledger, asset), day);
-    const difference = (body.units === undefined ? target / price : target) - heldOn(market, ledger.transactions(), asset, day);
+    const difference = (body.units === undefined ? target / price : target) - heldOn(market, txns, asset, day);
     if (Math.abs(difference * price) < 0.005) {
       return null;
     }
-    const t = parseTxn({ id, day, broker: 'manual', kind: difference > 0 ? 'buy' : 'sell', ccy: 'TRY', asset, qty: Math.abs(difference), price, fee: 0, funding: 'external' });
-    ledger.record(t);
-    return t;
+    return record({ kind: difference > 0 ? 'buy' : 'sell', ccy: 'TRY', asset, qty: Math.abs(difference), price, fee: 0, funding: 'external' });
   }
   const ccy = parseCcy(String(body.ccy));
-  const difference = target - heldOn(market, ledger.transactions(), cashOf(ccy), day);
+  checkCcy(ccy);
+  const difference = target - heldOn(market, txns, cashOf(ccy), day);
   if (Math.abs(difference) < 0.005) {
     return null;
   }
-  const t = parseTxn({ id, day, broker: 'manual', kind: difference > 0 ? 'deposit' : 'withdraw', ccy, amount: Math.abs(difference) });
-  ledger.record(t);
-  return t;
+  return record({ kind: difference > 0 ? 'deposit' : 'withdraw', ccy, amount: Math.abs(difference) });
 }

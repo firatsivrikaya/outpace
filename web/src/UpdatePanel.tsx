@@ -10,8 +10,6 @@ import type { Strings } from './lib/i18n.ts';
 type Mode = 'hold' | 'price';
 export type Enter = 'amount' | 'units';
 
-const numberOf = (text: string) => Number(text.replace(',', '.'));
-
 // A fund's price on a day, null when there's none yet, and undefined while it loads.
 export function usePriceOn(asset: string | null, day: string, changed = 0) {
   const [price, setPrice] = useState<number | null | undefined>(undefined);
@@ -57,7 +55,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const price = usePriceOn(isFund ? h.id : null, day);
-  const typed = numberOf(value);
+  const typed = f.parse(value);
   const ccy = h.quote;
 
   const run = async (save: () => Promise<string>) => {
@@ -72,6 +70,10 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (typed === null) {
+      setError(s.update.badNumber);
+      return;
+    }
     void run(async () => {
       if (mode === 'price') {
         await api.setPrice({ asset: h.id, day, price: typed });
@@ -84,7 +86,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   };
 
   const preview =
-    !(typed > 0) || !isFund
+    typed === null || !(typed > 0) || !isFund
       ? ''
       : price === null
         ? s.update.noPrice
@@ -168,7 +170,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
                   disabled={saving}
                   onClick={() =>
                     void run(async () => {
-                      await api.setPrice({ asset: h.id, day: e.day, price: null });
+                      await api.clearPrice(h.id, e.day);
                       return s.update.undone;
                     })
                   }

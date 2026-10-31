@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, editEntry, setBalance, setPrice } from './app.ts';
+import { addEntry, clearPrice, editEntry, removeEntry, setBalance, setPrice } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';
@@ -99,13 +99,16 @@ describe('correcting a fund\'s price', () => {
   it('goes back to the source when the correction is cleared', () => {
     const s = setup();
     setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 2.5 });
-    setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: null });
+    clearPrice(s.ledger, { asset: fund.id, day: '2026-01-06' });
     expect(balance(s)).toMatchObject({ qty: 80, price: 10 });
   });
 
   it('refuses a price of zero, and anything but a fund', () => {
     const s = setup();
     expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 0 })).toThrow('above zero');
+    expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: null })).toThrow('above zero');
+    expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: Infinity })).toThrow('above zero');
+    expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: '7' })).toThrow('above zero');
     expect(() => setPrice(s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', price: 5 })).toThrow('fund');
   });
 });
@@ -142,5 +145,55 @@ describe('editing an entry', () => {
   it('says so when the entry is gone', () => {
     const { market, ledger } = setup();
     expect(() => editEntry(market, ledger, 'x', trade('buy', '2026-01-05', 4), 'c')).toThrow('no longer exists');
+  });
+});
+
+describe('keeping the history possible', () => {
+  const setup = () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(stock);
+    addEntry(market, ledger, trade('buy', '2026-01-05', 10), 'a');
+    addEntry(market, ledger, trade('sell', '2026-03-02', 10), 'b');
+    return { market, ledger };
+  };
+  const cash = (kind: string, ccy: string, day = '2026-02-02') => ({ kind, day, ccy, amount: 5 });
+
+  it('refuses a backdated sale that leaves a later sale short', () => {
+    const { market, ledger } = setup();
+    expect(() => addEntry(market, ledger, trade('sell', '2026-02-02', 5), 'c')).toThrow('too little to sell');
+  });
+
+  it('refuses to delete a buy a sale depends on, and keeps it', () => {
+    const { market, ledger } = setup();
+    expect(() => removeEntry(market, ledger, 'a')).toThrow('too little to sell');
+    expect(ledger.transactions()).toHaveLength(2);
+  });
+
+  it('says so when deleting an entry that has gone', () => {
+    const { market, ledger } = setup();
+    editEntry(market, ledger, 'a', trade('buy', '2026-01-05', 12), 'c');
+    expect(() => removeEntry(market, ledger, 'a')).toThrow('no longer exists');
+  });
+
+  it('refuses a currency with no rates, a date after today and a mistyped year', () => {
+    const { market, ledger } = setup();
+    expect(() => addEntry(market, ledger, cash('deposit', 'GBP'), 'c')).toThrow('rates for');
+    expect(() => setBalance(market, ledger, { ccy: 'XYZ', day: '2026-02-02', amount: 1 }, 'c')).toThrow('rates for');
+    expect(() => addEntry(market, ledger, cash('deposit', 'TRY', '2999-01-01'), 'c')).toThrow('between');
+    expect(() => addEntry(market, ledger, cash('deposit', 'TRY', '0202-01-05'), 'c')).toThrow('between');
+  });
+
+  it('refuses a blank or missing balance instead of reading it as zero', () => {
+    const { market, ledger } = setup();
+    for (const amount of ['', '   ', false, [], null, undefined, NaN, Infinity]) {
+      expect(() => setBalance(market, ledger, { ccy: 'TRY', day: '2026-02-02', amount }, 'c')).toThrow('zero or more');
+    }
+  });
+
+  it('leaves no asset behind when an entry is refused', () => {
+    const { market, ledger } = setup();
+    expect(() => addEntry(market, ledger, { ...trade('sell', '2026-02-02', 1), asset: 'BIST:ZZZZZ' }, 'c')).toThrow('You held 0');
+    expect(market.asset('BIST:ZZZZZ')).toBeNull();
   });
 });

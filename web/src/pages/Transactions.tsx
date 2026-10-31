@@ -172,16 +172,20 @@ function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; tod
 
   const isFund = funds.some((x) => x.id === what);
   const price = usePriceOn(isFund ? what : null, day);
-  const typed = Number(amount.replace(',', '.'));
+  const typed = f.parse(amount);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (typed === null) {
+      setError(s.update.badNumber);
+      return;
+    }
     setSaving(true);
     setError('');
     setDone('');
     try {
       const held = isFund ? { asset: what } : { ccy: what };
-      const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: Number(amount.replace(',', '.')) });
+      const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: typed });
       setDone(entry ? s.tx.balance.done : s.tx.balance.same);
       setAmount('');
       onSet();
@@ -233,7 +237,7 @@ function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; tod
               {s.tx.balance.save}
             </Button>
           </div>
-          {isFund && typed > 0 && price !== undefined && (
+          {isFund && typed !== null && typed > 0 && price !== undefined && (
             <p className="col-span-full text-sm text-muted-foreground tabular-nums">{price === null ? s.update.noPrice : holdPreview(s, f, 'TRY', by, typed, price)}</p>
           )}
           {error && <p className="col-span-full text-sm text-loss">{error}</p>}
@@ -319,29 +323,35 @@ function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded }: Entr
   }, [editing]);
   const fields = FIELDS[kind];
   const holding = held.find((h) => h.id === asset?.id);
-  const worth = fields.includes('price') ? Number((values.qty ?? '').replace(',', '.')) * Number((values.price ?? '').replace(',', '.')) : 0;
+  const worth = fields.includes('price') ? (f.parse(values.qty ?? '') ?? 0) * (f.parse(values.price ?? '') ?? 0) : 0;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setError('');
-    setDone('');
     const body: Record<string, unknown> = { kind, day, ccy };
     for (const k of fields) {
       if (k === 'asset') {
         body.asset = asset?.id;
+      } else if (NUMBERS.includes(k)) {
+        const n = f.parse(values[k] ?? '');
+        if (n === null) {
+          setError(s.update.badNumber);
+          return;
+        }
+        body[k] = n;
       } else {
-        // Numbers typed the Turkish way, with a comma, count too.
-        body[k] = NUMBERS.includes(k) ? Number((values[k] ?? '').replace(',', '.')) : values[k];
+        body[k] = values[k];
       }
     }
+    setSaving(true);
+    setError('');
+    setDone('');
     // A deposit's rate and tax are typed as percentages.
     if (kind === 'depositOpen') {
       body.rate = Number(body.rate) / 100;
       body.tax = Number(body.tax) / 100;
     }
     if (kind === 'fee') {
-      body.asset = null;
+      body.asset = editing?.asset ?? null;
     }
     try {
       await (editing ? api.editEntry(editing.id, body) : api.addEntry(body));
@@ -423,7 +433,7 @@ function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded }: Entr
               <Labelled key={k} label={s.tx.fields[k]}>
                 <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
                 {k === 'qty' && kind === 'sell' && holding && (
-                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', String(holding.qty))}>
+                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', String(holding.qty + (editing?.kind === 'sell' && editing.asset === holding.id ? (editing.qty ?? 0) : 0)))}>
                     {s.tx.sellAll}
                   </button>
                 )}

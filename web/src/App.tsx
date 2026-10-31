@@ -60,6 +60,8 @@ function usePage() {
 }
 
 const params = new URLSearchParams(location.search);
+// Dates are Istanbul's, whatever the device's clock says, as on the server.
+const istanbulToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 const stored = (key: string) => {
   try {
     return localStorage.getItem(key);
@@ -166,7 +168,11 @@ export function App() {
         </p>
       )}
       {page === '/transactions' ? (
-        <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} held={view?.holdings ?? []} onChange={() => void reload()} />
+        view?.sample ? (
+          <p className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-muted-foreground sm:px-6">{s.tx.sampleOnly}</p>
+        ) : (
+          <Transactions key={view?.today} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
+        )
       ) : page === '/assets' ? (
         <Assets lang={lang} s={s} />
       ) : view ? (

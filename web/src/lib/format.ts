@@ -1,6 +1,8 @@
 import type { Ccy } from '../../../shared/view.ts';
 import type { Lang } from './i18n.ts';
 
+import { parseNumber } from './number.ts';
+
 const minus = (s: string) => s.replace('-', '−');
 const priceDigits = (v: number) => (v < 1 ? 6 : v < 10_000 ? 2 : 0);
 
@@ -42,7 +44,8 @@ export function formatter(lang: Lang) {
     new Intl.NumberFormat(locale, { style: 'currency', currency: ccy, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')
       ?.value ?? ccy;
 
-  return { num, money, price, pct, qty, gain, date, shortDate, symbol };
+  const parse = (text: string) => parseNumber(text, lang);
+  return { num, money, price, pct, qty, gain, date, shortDate, symbol, parse };
 }
 
 export type Format = ReturnType<typeof formatter>;
