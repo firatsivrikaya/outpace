@@ -1,0 +1,85 @@
+# Outpace
+
+A self-hosted portfolio tracker for Turkish investors. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira, in dollars and after TÜFE inflation. It answers two questions: did the money beat inflation, and did it beat the S&P 500 and the Nasdaq 100?
+
+How it's built: [architecture](docs/architecture.md). What it can't do and why: [limits](docs/limits.md). What's next: [roadmap](ROADMAP.md).
+
+## Run
+
+```sh
+npm install
+npm start            # builds, then serves http://localhost:8790; Ctrl+C stops it
+```
+
+There's one process, and you start it yourself. It only updates prices and takes backups while it runs, and catches up the next time it starts. Closing the terminal stops it. It listens on this computer only, because it has no login.
+
+`npm run dev` runs the API with hot reload on port 5317, for working on the code. Run one or the other. Add `?sample` to the address to see a made-up portfolio.
+
+US stocks need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Put the keys in `.env.local`:
+
+```sh
+ALPACA_KEY_ID=...
+ALPACA_SECRET_KEY=...
+OUTPACE_BACKUPS=/home/you/.local/share/outpace/backups
+```
+
+Everything else works with no keys.
+
+## Overview
+
+The first page shows the total value, what it cost, and three returns: in lira, in dollars and real (after TÜFE). **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period, and **₺ TRY** and **$ USD** switch the currency amounts are shown in. The page refreshes itself every minute.
+
+**Benchmarks** puts Turkish CPI, the S&P 500 and the Nasdaq 100 beside your return. Each one answers: if the same money had gone in on the same days, what would it be worth? The S&P 500 and Nasdaq 100 are measured with SPY and QQQ, dividends reinvested, in dollars.
+
+**Holdings** groups everything by asset class, with each class's share of the portfolio and its total. Every row shows its quantity, price, value, and returns in TRY, USD and Real. Open a row to see the cost basis, average cost, unrealized P&L, first purchase date, bid and ask where there's a spread, the price source, and every buy and sell. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
+
+Each source shows how fresh its prices are, and a warning appears when one is late or failing. The last good price stays on screen with its date. The app is in English and Turkish, follows the device's light or dark setting, and works at phone width.
+
+## How returns work
+
+- **Since purchase, one holding:** what you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. A position you sold out of is forgotten. The dollar figure uses each lot's cost at that day's rate, and the real figure uses the TÜFE level on that day.
+- **Other periods, one holding or the total:** only what you actually held counts, day by day. The return is chained between the days money moved, so a large deposit or a sale doesn't water it down.
+- **Since purchase, the total, and the benchmarks:** compared with a shadow, the same money replayed into the yardstick from the day it arrived. Money that arrived recently pulls these figures toward zero. See [limits](docs/limits.md#returns).
+- **Cash:** over a period it shows what its currency did. Since purchase it uses its own lots, so dollars against dollars read 0%. Lira shows no return in the TRY column.
+- **Gain in money:** the total's gain is value now minus what the money would be worth at a flat yardstick. A holding's unrealized P&L is value minus cost basis.
+- **Real:** TÜFE is monthly, so daily values are spread evenly across each month. See [limits](docs/limits.md#inflation).
+
+## Transactions
+
+The ledger is the only source of truth. Holdings and returns are always worked out from it, never stored.
+
+**Set cash balance** is the quick way to record cash: pick a currency, type what you hold, and the difference is recorded as money in or out on that date.
+
+**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers can be typed with a comma. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
+
+A **term deposit** is one entry: amount, yearly rate, withholding tax and maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
+
+The list shows every entry, and the bin deletes one after asking. To change an entry, delete it and add it again. Stock splits and BIST bonus issues are applied automatically, so you enter the quantities you actually traded.
+
+## Assets
+
+Searches everything the app can price: US stocks, gold, crypto, cash, and any TEFAS funds and BIST stocks you've added. Search folds Turkish letters, so `ceyrek` finds Çeyrek.
+
+Gold comes as grams, çeyrek, yarım, tam, Cumhuriyet and Ata coins, and 22-carat bracelets by the gram.
+
+## Prices
+
+| What | Source | How often |
+|---|---|---|
+| TEFAS funds | TEFAS | Hourly check, published once a day in the evening |
+| BIST stocks | İş Yatırım | Hourly check, daily closes |
+| US stocks and ETFs | Alpaca | Latest trade every minute, chosen by the same rule as tickr; closes, dividends and splits every 5 minutes |
+| Crypto | Binance USDT pairs | Every 15 minutes |
+| Gold | PAXG on Binance × central bank dollar rate | Hourly |
+| USD and EUR | TCMB, the central bank (bid and ask) | Every 30 minutes, published on business days |
+| TÜFE | TCMB's consumer prices table | Every 6 hours, published monthly |
+
+Gold is valued at the pure gold it contains: ounce price in dollars × USD/TRY ÷ 31.1035 × grams of pure gold. That's a market value with no dealer or bank spread, so a bank or a jeweller will quote a different number.
+
+## Back up
+
+After the first price pass each day, the app copies the ledger and the market data into a dated folder and keeps the last 14 days. A day the app doesn't run gets no copy. Set the folder with `OUTPACE_BACKUPS`; without it, copies go to `data-backups` next to `data`.
+
+To restore, stop the app and copy a day's `default.db` to `data/users/` and its `market.db` to `data/`.
+
+Your data is in `data/`, which is never committed: `data/users/default.db` is the ledger and `data/market.db` is the price history.

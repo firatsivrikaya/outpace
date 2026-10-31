@@ -25,7 +25,7 @@ Every holding and the total are shown three ways from the same numbers: return i
 ## Operating Context
 
 - Quick checks on the phone during the day, and longer reviews on desktop.
-- Prices come from flaky, unofficial Turkish sources (TEFAS, İş Yatırım, Kapalıçarşı quotes). When a source fails the app shows the last good value with its time, so the user always needs to see how fresh each price is.
+- Prices come from flaky, unofficial Turkish sources (TEFAS, İş Yatırım). When a source fails the app shows the last good value with its time, so the user always needs to see how fresh each price is.
 - TEFAS funds price once a day, BIST is delayed, CPI is monthly and published around the 3rd. Different holdings are fresh to different degrees at any moment.
 - History is entered as transactions: buys, sells, deposits, conversions, dividends and interest.
 
@@ -36,9 +36,9 @@ Every holding and the total are shown three ways from the same numbers: return i
 - Every asset has one standard identifier, `MARKET:SYMBOL`, and users pick assets from a search over these identifiers, never by free text. The symbol is the market's own code where one exists: `BIST:THYAO`, `TEFAS:TTE`, `NASDAQ:QQQM`, `NYSEARCA:SPY`, `FX:USDTRY`, `CRYPTO:BTC`, `CASH:TRY`, `GOLD:XAUUSD`. The market prefix is required because bare codes collide (TEFAS fund MAC and NYSE stock MAC). Where no ticker exists, Outpace defines its own codes: `GOLD:GAUTRY` for gram gold, `GOLD:CEYREK`, `GOLD:YARIM`, `GOLD:TAM`, `GOLD:CUMHURIYET`, `GOLD:ATA` and `GOLD:BILEZIK22` (per gram) for physical gold. A deposit is not a listed asset; it is a cash position with its own rate and maturity.
 - Self-hosted and single-user for now; the data model keeps a user id so accounts can come later.
 - English is the primary language; Turkish is a full translation, switchable. Numbers follow the active locale (1.234,56 ₺ in Turkish).
-- Benchmarks: TÜFE, S&P 500 and Nasdaq 100, all handled the same way, as dated series the deposits are replayed into. Beating TÜFE equals the real return. The US indices use dividend-inclusive prices (SPY and QQQ adjusted closes are the likely source, not yet verified) converted at each day's USD/TRY.
+- Benchmarks: TÜFE, S&P 500 and Nasdaq 100, all handled the same way, as dated series the deposits are replayed into. Beating TÜFE equals the real return. The US indices are SPY and QQQ with dividends reinvested, measured in dollars.
 - CPI comes from the TCMB consumer prices page, a public table of monthly and annual TÜFE changes since 2005, chained into an index. No key is needed. The current month is estimated from the last monthly rate until TÜİK publishes it.
-- Undecided: whether the main return figure is time-weighted or money-weighted.
+- Holdings since purchase show open lots against cost, as brokers do. Other periods are time-weighted. The total since purchase and the benchmarks replay the money into a shadow.
 - Undecided: for users outside Turkey, which home currency and which inflation index replace TRY and TÜFE. The benchmark model already allows any series.
 
 ## Brand Commitments
