@@ -156,7 +156,7 @@ function describe(e: EntryView, f: Format, s: Strings) {
 }
 
 function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; funds: Props['funds']; onSet: () => void }) {
-  const [what, setWhat] = useState(funds[0]?.id ?? 'TRY');
+  const [what, setWhat] = useState('');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const [error, setError] = useState('');
@@ -189,7 +189,10 @@ function BalanceForm({ s, today, funds, onSet }: { s: Strings; today: string; fu
       <CardContent>
         <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Labelled label={s.tx.fields.asset}>
-            <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)}>
+            <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)} required>
+              <option value="" disabled>
+                {s.tx.balance.pick}
+              </option>
               {funds.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.ticker}

@@ -1,4 +1,4 @@
-import { parseDay, type Day } from '../domain.ts';
+import { parseAssetId, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
 import { fetchOk, type Feed } from './feed.ts';
 
@@ -36,8 +36,15 @@ export const tefas: Feed = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
       });
-      const points = parseTefas(await res.json());
+      const body: unknown = await res.json();
+      const points = parseTefas(body);
       store.putPoints(seriesOf(fund), points);
+      // A fund is added by its code, so TEFAS supplies its name on the first fetch.
+      const asset = store.asset(parseAssetId(seriesOf(fund)));
+      const name = (body as { resultList: { fonUnvan?: unknown }[] }).resultList[0].fonUnvan;
+      if (asset && asset.names.en === fund && typeof name === 'string' && name) {
+        store.putAsset({ ...asset, names: { en: name, tr: name } });
+      }
       const last = points.reduce((max, p) => (p.day > max ? p.day : max), points[0].day);
       newest.push(last);
     }

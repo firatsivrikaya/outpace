@@ -268,3 +268,14 @@ describe('US CPI', () => {
     expect(() => parseUsCpi({ status: 'REQUEST_NOT_PROCESSED' })).toThrow('no CPI rows');
   });
 });
+
+describe('a fund added by its code', () => {
+  it('takes its name from TEFAS', async () => {
+    const store = openMarket(':memory:');
+    const id = 'TEFAS:TTE' as Asset['id'];
+    store.putAsset({ id, market: 'TEFAS', symbol: 'TTE', quote: 'TRY', unit: 'share', names: { en: 'TTE', tr: 'TTE' }, priceSeries: id });
+    const ok = (async () => new Response(fixture('tefas-tte.json'))) as unknown as typeof fetch;
+    await refresh(tefas, { store, fetch: ok, need: { today: '2026-10-31' as Day, days: [], funds: ['TTE'], stocks: [], bist: [], crypto: [] } }, 1000);
+    expect(store.asset(id)?.names.tr).toMatch(/^İŞ PORTFÖY BIST TEKNOLOJİ/);
+  });
+});
