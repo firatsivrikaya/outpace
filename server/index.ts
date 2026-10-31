@@ -36,7 +36,7 @@ async function schedule() {
   clearTimeout(timer);
   try {
     await tick(market, [ledger]);
-    backUp({ 'market.db': market, 'default.db': ledger }, BACKUPS, todayIn(Date.now()));
+    backUp({ 'default.db': ledger, 'market.db': market }, BACKUPS, todayIn(Date.now()));
   } catch (e) {
     console.error('Scheduler pass failed', e);
   }

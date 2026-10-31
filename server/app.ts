@@ -27,12 +27,12 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
     US_MARKETS.map((m) => [
       m,
       {
-        source: alpaca.id,
-        // Closes up to yesterday, then the latest trade.
+        source: quotes.id,
+        // The closes, then the latest trade once it's newer than the last of them. Quotes can stop while closes go on.
         build: (store: MarketDb, _fx: FxSeries, id: string) => {
           const live = store.points(id.replace(/:close$/, ':live')).at(-1);
           const closes = store.points(id);
-          return series('step', live ? [...closes.filter((p) => p.day < live.day), live] : closes);
+          return series('step', live && live.day >= (closes.at(-1)?.day ?? live.day) ? [...closes.filter((p) => p.day < live.day), live] : closes);
         },
       },
     ]),
@@ -54,7 +54,7 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
   const stocks = held.filter(([market]) => US_MARKETS.includes(market)).map(([, symbol]) => symbol);
   return {
     today,
-    days: [...txns.map((t) => t.day), ...PERIODS.map((p) => windowOf(p, today, txns).t0), today],
+    days: [...txns.flatMap((t) => (t.kind === 'depositOpen' ? [t.day, t.matures].filter((d) => d <= today) : [t.day])), ...PERIODS.map((p) => windowOf(p, today, txns).t0), today],
     funds: [...new Set(funds)],
     stocks: [...new Set(stocks)],
     bist: [...new Set(held.filter(([market]) => market === 'BIST').map(([, symbol]) => symbol))],
@@ -66,6 +66,12 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
 export async function tick(market: MarketDb, ledgers: Ledger[], fetchFn: typeof fetch = fetch, now = Date.now()) {
   const need = needOf(ledgers.map((l) => l.transactions()), todayIn(now));
   await Promise.all([...FEEDS, catalog, quotes].map((f) => refresh(f, { store: market, fetch: fetchFn, need }, now)));
+}
+
+// A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
+function lostAsset(id: AssetId): Asset[] {
+  const [market, symbol] = id.split(':');
+  return CREATED_ON_USE.includes(market) ? [{ id, market, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: id }] : [];
 }
 
 const CLASS_OF: Record<string, ClassId> = {
@@ -95,7 +101,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const deposits = txns.filter((t) => t.kind === 'depositOpen');
   const assets = [
     ...BUILT_IN_ASSETS,
-    ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? []))),
+    ...[...touched].flatMap((id) => (BUILT_IN_ASSETS.some((a) => a.id === id) ? [] : (store.asset(id) ?? lostAsset(id)))),
     ...deposits.map(depositAsset),
   ];
   const fx: FxSeries = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
@@ -189,7 +195,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     order: orderOf(ledger),
     unpriced: latest.unpriced,
     periods,
-    sources: FEEDS.map((f) => {
+    sources: [...FEEDS, quotes].map((f) => {
       const { id, names, state, asOf, fetchedAt, error } = stateOf(f, store.source(f.id), now, today);
       return { id, names, state, asOf, fetchedAt, error };
     }),

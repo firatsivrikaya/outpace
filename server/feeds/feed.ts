@@ -34,6 +34,8 @@ export interface Feed {
 }
 
 const RETRY_AFTER = 60_000;
+// How many days past its usual lag a working source can be before it counts as behind: long holidays fit inside this.
+const OVERDUE = 10;
 export const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 export async function fetchOk(fetchFn: typeof fetch, url: string, init: RequestInit = {}) {
@@ -63,9 +65,11 @@ export function stateOf(feed: Feed, row: SourceRow, now: number, today: Day) {
       ? 'failed'
       : now - row.fetchedAt > 3 * feed.ttl
         ? 'stale'
-        : row.asOf === null || row.asOf < addDays(today, -feed.lag)
-          ? 'pending'
-          : 'live';
+        : row.asOf !== null && row.asOf < addDays(today, -feed.lag - OVERDUE)
+          ? 'stale'
+          : row.asOf === null || row.asOf < addDays(today, -feed.lag)
+            ? 'pending'
+            : 'live';
   return {
     id: feed.id,
     names: feed.names,

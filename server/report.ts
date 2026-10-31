@@ -2,7 +2,7 @@ import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type 
 import { depositAsset, expand, inside, type Scope } from './ledger.ts';
 import type { Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
-import { shadow, type Flow } from './outpace.ts';
+import { capitalAtWork, shadow, type Flow } from './outpace.ts';
 import { at, FLAT, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
@@ -68,6 +68,12 @@ export function buildReport(
   // A stock can be held before its first price arrives. It stays out of the totals, and the view says so.
   const hasPrice = (a: Asset, day: Day) => (market.prices.get(a.id)?.points[0]?.day ?? '9999') <= day;
 
+  // A yardstick that starts after the first thing it would be compared with can't measure it. Its column stays empty
+  // rather than failing the whole view.
+  const firstMoney = txns.reduce((min, t) => (t.day < min ? t.day : min), t1);
+  const firstDay = t0 > firstMoney ? t0 : firstMoney;
+  const reaches = (s: Series | undefined): s is Series => s !== undefined && s.points.length > (s.mode === 'cpi' ? 1 : 0) && s.points[0].day <= firstDay;
+
   const qtyOn = (id: AssetId, day: Day) =>
     postings.reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === id ? q + p.qty * grownBy(market.splits?.get(id), p.day, day) : q), 0);
 
@@ -86,9 +92,11 @@ export function buildReport(
     const flows: Flow[] = postings
       .filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account))
       .map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
+    const v0 = valueOf(scope, t0, ccy);
     const v1 = valueOf(scope, t1, ccy);
-    const worth = shadow(flows, valueOf(scope, t0, ccy), t0, t1, s);
-    return { v1, worth, measured: { ret: worth > 0 ? v1 / worth - 1 : null, gain: v1 - worth } as Measured };
+    const worth = shadow(flows, v0, t0, t1, s);
+    const capital = capitalAtWork(flows, v0, t0, t1, s);
+    return { v1, worth, capital, measured: { ret: capital > 0 ? (v1 - worth) / capital : null, gain: v1 - worth } as Measured };
   };
 
   // What was invested did this, chained from one day money moved to the next. Dividing by the money still
@@ -153,14 +161,8 @@ export function buildReport(
       }
       return period === 'all' ? measured : { ...measured, ret: timeWeighted(scope, ccy, s) };
     };
-    const us = market.usCpi;
-    const firstDay = txns.reduce((min, t) => (t.day < min ? t.day : min), t0);
-    return {
-      home: measure(home, FLAT),
-      usd: measure('USD', FLAT),
-      real: { ...measure(home, market.cpi), estimated: at(market.cpi, t1).estimated },
-      realUsd: us && us.points.length > 1 && us.points[0].day <= firstDay ? { ...measure('USD', us), estimated: at(us, t1).estimated } : { ret: null, gain: 0, estimated: true },
-    };
+    const afterInflation = (ccy: Ccy, s: Series | undefined) => (reaches(s) ? { ...measure(ccy, s), estimated: at(s, t1).estimated } : { ret: null, gain: 0, estimated: true });
+    return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: afterInflation(home, market.cpi), realUsd: afterInflation('USD', market.usCpi) };
   };
 
   const all: Scope = { kind: 'all' };
@@ -188,17 +190,20 @@ export function buildReport(
     value: inEach(display, (c) => valueOf(all, t1, c)),
     returns: returnsOf(all),
     benchmarks: benchmarks.map((b) => {
-      const { v1, worth } = against(all, b.ccy, b.series);
+      if (!reaches(b.series)) {
+        return { id: b.id, names: b.names, ret: Object.fromEntries(display.map((c) => [c, null])), ahead: null, estimated: true };
+      }
+      const { worth, measured } = against(all, b.ccy, b.series);
       // The benchmark's money, valued today in a display currency, against the same money kept in that currency.
       const retIn = (ccy: Ccy) => {
-        const base = against(all, ccy, FLAT).worth;
-        return base > 0 ? convert(worth, b.ccy, ccy, t1) / base - 1 : null;
+        const { worth: base, capital } = against(all, ccy, FLAT);
+        return capital > 0 ? (convert(worth, b.ccy, ccy, t1) - base) / capital : null;
       };
       return {
         id: b.id,
         names: b.names,
         ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
-        ahead: worth > 0 ? v1 / worth - 1 : null,
+        ahead: measured.ret,
         estimated: at(b.series, t1).estimated,
       };
     }),
@@ -240,7 +245,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
       lot.shown = inEach(display, (c) => lot.shown[c] / k);
     }
   };
-  for (const t of [...txns].sort(buysFirst)) {
+  for (const t of txns.filter((x) => x.day <= until).sort(buysFirst)) {
     if (t.kind === 'depositOpen') {
       open.set(depositAsset(t).id, { trades: [], lots: [{ qty: 1, day: t.day, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)) }] });
       continue;

@@ -42,4 +42,18 @@ describe('daily backups', () => {
     expect(left[0]).toBe('2026-01-03');
     expect(left).toContain('keep-me');
   });
+
+  it('keeps the ledger copy when the market file can\'t be copied, and says so', () => {
+    const { dir, ledger } = setup();
+    const broken = { backup: () => { throw new Error('market failed'); } };
+    expect(() => backUp({ 'default.db': ledger, 'market.db': broken }, dir, day('2026-01-02'))).toThrow('market failed');
+    expect(openLedger(join(dir, '2026-01-02', 'default.db')).transactions()).toEqual([entry]);
+  });
+
+  it('clears a partial folder left by a crash on an earlier day', () => {
+    const { dir, ledger } = setup();
+    mkdirSync(join(dir, '2026-01-01.partial'), { recursive: true });
+    backUp({ 'default.db': ledger }, dir, day('2026-01-02'));
+    expect(readdirSync(dir)).toEqual(['2026-01-02']);
+  });
 });

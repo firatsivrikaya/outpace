@@ -41,7 +41,7 @@ A warning appears only when a source is really behind or failing, and a holding 
 
 - **Since purchase, one holding:** what you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. A position you sold out of is forgotten. The dollar figure uses each lot's cost at that day's rate, and the after-inflation figures use the inflation level on that day.
 - **Other periods, one holding or the total:** only what you actually held counts, day by day. The return is chained between the days money moved, so a large deposit or a sale doesn't water it down.
-- **Since purchase, the total, and the benchmarks:** compared with a shadow, the same money replayed into the yardstick from the day it arrived. Money that arrived recently pulls these figures toward zero. See [limits](docs/limits.md#returns).
+- **Since purchase, the total, and the benchmarks:** compared with a shadow, the same money replayed into the yardstick from the day it arrived. The percentage is the gain over the money at work, weighted by how long it was in, so a deposit made yesterday barely counts and money taken out can't inflate it. See [limits](docs/limits.md#returns).
 - **Cash:** over a period it shows what its currency did. Since purchase it uses its own lots, so dollars against dollars read 0%. Lira shows no return in the TRY column.
 - **Gain in money:** the total's gain is value now minus what the money would be worth at a flat yardstick. A holding's unrealized P&L is value minus cost basis.
 - **After inflation:** lira against TÜFE, dollars against US CPI. Both are monthly, so daily values are spread evenly across each month. See [limits](docs/limits.md#inflation).
@@ -52,7 +52,7 @@ The ledger is the only source of truth. Holdings and returns are always worked o
 
 **Set balance** is the quick way to record cash or a fund you dip into: pick it, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. A fund takes either an amount, counted at that day's price, or a quantity of units, which is exact.
 
-**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers can be typed with a comma. Picking something you already hold fills in its latest price, and the form shows the total as you type. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
+**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers are read the way your language writes them, so `1.234,56` works in Turkish and `1,234.56` in English, and anything else is refused. Picking something you already hold fills in its latest price, and the form shows the total as you type. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
 
 A **term deposit** is one entry: amount, yearly rate, withholding tax and maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
 

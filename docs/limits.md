@@ -23,7 +23,7 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 
 ## Returns
 
-- **Since purchase on the total, and every benchmark's "ahead" or "behind":** both divide by all the money in the portfolio, including money that only just arrived. A large recent deposit pulls these percentages toward zero. Single holdings don't have this problem, and neither does the total over the shorter periods. The portfolio's period figures are chained, so they measure only what was already invested.
+- **Since purchase on the total, and every benchmark's "ahead" or "behind":** these divide your gain by the money that was at work, weighted by how long it was in. It's a fair average, not an exact figure: if most of the money left right after a rise, it reads higher than the fund's own move. The shorter periods are chained, so they measure only what was already invested.
 - **Dates decide returns:** a holding entered with today's date and today's price shows no gain. Gold or cash whose real purchase date isn't known shows returns only from the date entered.
 - **Sold positions:** since-purchase figures cover what you still hold. Realized gains aren't listed separately.
 - **Benchmarks:** SPY and QQQ stand in for the indices, so they carry each fund's small fee and tracking gap.
@@ -35,7 +35,8 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 | Reachable only from this computer and your own Tailscale devices, and only while it runs here | There's no login, so anyone who can reach it can read and change the ledger. |
 | One user | The data model allows more, one file per user, but there are no accounts. |
 | Home currency is lira | TCMB is the only currency source, so another home currency has no rates. |
-| After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty. |
+| Entries start in 2005 | No rates or inflation reach further back. An entry can't be dated after today either. |
+| After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty, and the same goes for a benchmark that starts after your first entry. |
 | Shows TRY and USD only | Euros can be held and valued, and show up in lira and dollars. |
 | Not installable as an app, and doesn't work offline | Neither the install support nor the offline copy has been built. |
 | Prices stop while the app is off | You start it by hand, and it catches up on the next start. |

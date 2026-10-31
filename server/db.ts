@@ -52,6 +52,18 @@ function open(path: string, schema: string) {
   return db;
 }
 
+// All of it or none. A transaction left open would refuse every later write and every backup.
+function inOneGo(db: DatabaseSync, write: () => void) {
+  db.exec('BEGIN');
+  try {
+    write();
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+  db.exec('COMMIT');
+}
+
 const toAsset = (r: Row): Asset => ({
   id: parseAssetId(String(r.id)),
   market: String(r.market),
@@ -86,11 +98,11 @@ export function openMarket(path: string) {
 
     putAssets(list: Asset[]) {
       const put = db.prepare('INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-      db.exec('BEGIN');
-      for (const a of list) {
-        put.run(a.id, a.market, a.symbol, a.quote, a.unit, a.names.en, a.names.tr, a.priceSeries);
-      }
-      db.exec('COMMIT');
+      inOneGo(db, () => {
+        for (const a of list) {
+          put.run(a.id, a.market, a.symbol, a.quote, a.unit, a.names.en, a.names.tr, a.priceSeries);
+        }
+      });
     },
 
     putAsset(a: Asset) {
@@ -108,15 +120,19 @@ export function openMarket(path: string) {
     },
 
     putPoints(series: string, points: Point[]) {
-      db.exec('BEGIN');
-      for (const p of points) {
-        upsertPoint.run(series, p.day, p.bid, p.ask ?? null);
-      }
-      db.exec('COMMIT');
+      inOneGo(db, () => {
+        for (const p of points) {
+          upsertPoint.run(series, p.day, p.bid, p.ask ?? null);
+        }
+      });
     },
 
     missed(series: string, day: Day) {
       return db.prepare('SELECT 1 FROM misses WHERE series = ? AND day = ?').get(series, day) !== undefined;
+    },
+
+    forgetMiss(series: string, day: Day) {
+      db.prepare('DELETE FROM misses WHERE series = ? AND day = ?').run(series, day);
     },
 
     putMiss(series: string, day: Day) {
@@ -160,7 +176,7 @@ export function openLedger(path: string) {
       const rows = db
         .prepare(
           `SELECT body FROM entries e WHERE body != 'null' AND NOT EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id)
-           ORDER BY json_extract(body, '$.day'), id`,
+           ORDER BY json_extract(body, '$.day'), rowid`,
         )
         .all() as Row[];
       return rows.map((r) => parseTxn(JSON.parse(String(r.body))));

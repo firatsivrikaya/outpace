@@ -69,7 +69,7 @@ const MARKETS: Record<string, string> = { NASDAQ: 'NASDAQ', NYSE: 'NYSE', ARCA: 
 export function parseCatalog(body: unknown): Asset[] {
   return (body as { symbol: string; name: string; exchange: string; class: string }[]).flatMap((r) => {
     const market = MARKETS[r.exchange];
-    if (!market || r.class !== 'us_equity' || !/^[A-Z0-9.]+$/.test(r.symbol)) {
+    if (!market || r.class !== 'us_equity' || !/^[A-Z0-9.]+$/.test(r.symbol) || !r.name) {
       return [];
     }
     return [{ id: parseAssetId(`${market}:${r.symbol}`), market, symbol: r.symbol, quote: 'USD', unit: 'share' as const, names: { en: r.name, tr: r.name }, priceSeries: closesOf(r.symbol) }];

@@ -10,5 +10,5 @@ export default defineConfig({
   build: { outDir: '../dist', emptyOutDir: true },
   server: { proxy: { '/api': process.env.OUTPACE_API ?? 'http://localhost:8790' } },
   // Vite serves from web/, but the tests live in server/ as well.
-  test: { root: '.', include: ['{server,web}/**/*.test.ts'] },
+  test: { root: '.', include: ['{server,web}/**/*.test.ts'], exclude: ['.claude/**','node_modules/**'] },
 });

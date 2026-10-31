@@ -14,7 +14,10 @@ export const crypto: Feed = {
   names: { en: 'Crypto (Binance)', tr: 'Kripto (Binance)' },
   ttl: 15 * 60_000,
   lag: 1,
-  wants: ({ store, need }) => need.crypto.some((s) => store.points(cryptoSeriesOf(s)).length === 0),
+  wants: ({ store, need }) => {
+    const earliest = need.days.reduce((min, d) => (d < min ? d : min), need.today);
+    return need.crypto.some((s) => (store.points(cryptoSeriesOf(s))[0]?.day ?? '9999') > earliest && !store.missed(cryptoSeriesOf(s), need.today));
+  },
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
     const start = addDays(need.days.reduce((min, d) => (d < min ? d : min), need.today), -MARGIN);
@@ -24,6 +27,10 @@ export const crypto: Feed = {
         const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}USDT&interval=1d&startTime=${msOfDay(from)}&limit=${PAGE}`;
         const points = parseKlines(await (await fetchOk(fetch, url)).json());
         store.putPoints(cryptoSeriesOf(symbol), points);
+        // A coin that started after the ledger's first day can't go back further, so don't keep asking.
+        if ((store.points(cryptoSeriesOf(symbol))[0]?.day ?? '9999') > start) {
+          store.putMiss(cryptoSeriesOf(symbol), need.today);
+        }
         if (points.length < PAGE) {
           break;
         }

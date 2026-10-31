@@ -40,7 +40,8 @@ If the port is taken, the server exits instead of staying alive with a scheduler
 The shadow takes the same money, moved on the same days, and holds it in a series instead. `shadow()` in `server/outpace.ts` computes it:
 
 ```
-ahead = v1 / (v0 · S(t1)/S(t0) + Σ fᵢ · S(t1)/S(tᵢ)) − 1
+worth = v0 · S(t1)/S(t0) + Σ fᵢ · S(t1)/S(tᵢ)
+ahead = (v1 − worth) / capital at work
 ```
 
 A yardstick is a currency plus a series:
@@ -62,13 +63,15 @@ Each yardstick is measured once, in its own currency. The TRY/USD switch changes
 
 | Scope and period | Method | Why |
 |---|---|---|
-| Total, since purchase | Shadow ratio | Answers "did my money, moved when I moved it, beat X?" |
+| Total, since purchase | Gain against the shadow, over the money at work | Answers "did my money, moved when I moved it, beat X?" |
 | Total, shorter period | `timeWeighted` | A large deposit otherwise waters down what was already invested. |
 | Holding, since purchase | `sinceBought`: open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing: real trades gave +619.7%. |
 | Holding, shorter period | `timeWeighted` | The same reason. |
 | Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. |
 
 `timeWeighted` chains the days between flows, with marks at `day − 1` and `day`, and new money joins at the end of its day. The gain in money is always `v1 − worth`, so it's the same whichever percentage is shown.
+
+The total's percentage since purchase and every benchmark verdict divide that gain by `capitalAtWork()`: each flow counts for the share of the window it was in, grown by the yardstick. `v1 / worth − 1` was the earlier form. It divides by what's left, so taking out three quarters of a portfolio turned a true 20% into 200%, and it let a deposit made yesterday hide the gain on everything before it.
 
 ### Flows are whatever crosses the scope's boundary
 
@@ -98,14 +101,14 @@ Each file has one writer: only the scheduler writes market prices, and only API 
 - **Entries are immutable.** An edit supersedes the old row. A removal is a tombstone row with body `null`. Both queries and history stay simple, and an entry can come back.
 - **Holdings are derived.** Nothing computed is stored, so a fixed calculation corrects every past figure at once.
 - **Writes are keyed by `(series, day)`,** so a repeated or crashed fetch is harmless.
-- **A failed fetch only logs.** The last good value stays, and the source shows as failed. Parsers reject values that aren't positive, and rates whose ask is below the bid. There's no check for an implausible jump.
+- **A failed fetch only logs.** The last good value stays, and the source shows as failed. Each market write is all or nothing. Parsers reject values that aren't positive, and rates whose ask is below the bid. There's no check for an implausible jump.
 - **Freshness is computed,** by `stateOf()` in `feed.ts`:
 
 | State | Meaning |
 |---|---|
 | Live | The newest point is within the source's allowed lag. |
 | Pending | The fetch works, but the newest point is older than that, for example before an evening publication. |
-| Stale | No good fetch for three times the source's TTL. |
+| Stale | No good fetch for three times the source's TTL, or a newest point more than ten days past the allowed lag. |
 | Failed | The last attempt errored, or nothing has ever been fetched. |
 
 - **The view has no fallback.** Before the first scheduler pass it answers 503 and the client retries, and the same happens when a new entry needs a rate that hasn't arrived. When the server is down the screen says so. The made-up portfolio only appears with `?sample`.
@@ -113,7 +116,7 @@ Each file has one writer: only the scheduler writes market prices, and only API 
 
 ## Trust boundary
 
-The server binds to `127.0.0.1` because there is no login. Anything that can reach the port can read and change the ledger. Phones reach it through `tailscale serve`, which stays inside the owner's tailnet. Opening it to anyone else needs a login first.
+The server binds to `127.0.0.1` because there is no login. Anything that can reach the port can read and change the ledger, except a page in a browser: requests with another site's `Origin`, or a `Host` that isn't this machine or a `*.ts.net` name, are refused. Phones reach it through `tailscale serve`, which stays inside the owner's tailnet. Opening it to anyone else needs a login first.
 
 External input is parsed at the edge: `parseTxn`, `parseDay` and `parseCcy` for requests, and one parser per feed for responses. Inside those, code trusts its types. Static files are served only from `dist/`.
 
@@ -124,7 +127,7 @@ Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger 
 ### Adding a transaction
 
 1. The form posts to `/api/v1/entries`. Assets come from search, so the id is real.
-2. `addEntry()` parses it, creates a TEFAS or BIST asset on first use, and refuses a sale above what was held that day, splits included.
+2. `addEntry()` parses it and `checkEntry()` refuses a date outside 2005 to today, a currency with no rates, and anything that leaves a sale short, splits included. Only then is a TEFAS or BIST asset created.
 3. `record()` checks the balance and stores it.
 4. The server starts a scheduler pass at once. `needOf()` sees any new fund, stock or date, and feeds backfill what's missing.
 5. The client reloads the view, retrying on a 503 until the rates are in.
@@ -161,6 +164,7 @@ Switching period, currency or column needs no request.
 - The shadow-based figures are pulled toward zero by recent money. See [limits](limits.md#returns).
 - TEFAS, TCMB and İş Yatırım are public pages, not contracted APIs, and can change without notice. A change shows up as a failed source, not a wrong price, as long as the parser rejects the new shape.
 - There's no check for an implausible jump in a price.
+- Reads of the ledger order a day's entries by when they were recorded, so an edit moves an entry to the end of its day.
 - Backups share one disk with the live data.
 - Profiles aren't stored. `DEFAULT_PROFILE` applies, and a home other than lira has no rates to use.
 

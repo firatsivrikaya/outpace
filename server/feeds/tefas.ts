@@ -27,7 +27,7 @@ export const tefas: Feed = {
   names: { en: 'TEFAS', tr: 'TEFAS' },
   ttl: 60 * 60_000,
   lag: 1,
-  wants: ({ store, need }) => need.funds.some((f) => store.points(seriesOf(f)).length === 0),
+  wants: ({ store, need }) => need.funds.some((f) => store.points(seriesOf(f)).length === 0 && !store.missed(seriesOf(f), need.today)),
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
     for (const fund of need.funds) {
@@ -37,6 +37,11 @@ export const tefas: Feed = {
         body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
       });
       const body: unknown = await res.json();
+      // A mistyped or closed fund answers with nothing. It shows as unpriced, and the others still update.
+      if (((body as { resultList?: unknown[] | null }).resultList ?? []).length === 0) {
+        store.putMiss(seriesOf(fund), need.today);
+        continue;
+      }
       const points = parseTefas(body);
       store.putPoints(seriesOf(fund), points);
       // A fund is added by its code, so TEFAS supplies its name on the first fetch.

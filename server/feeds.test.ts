@@ -5,7 +5,7 @@ import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { parseBist } from './feeds/bist.ts';
 import { feedsAt, latestPrice, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
-import { cpi, parseCpi, parseUsCpi } from './feeds/cpi.ts';
+import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { goldSeries, parseKlines } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
@@ -76,9 +76,12 @@ describe('BIST', () => {
     expect(parseBist({ value: [row('03-06-2024', 100, 97), row('04-06-2024', 100, 100)] }).splits).toEqual([]);
   });
 
-  it('refuses a missing list or a bad price', () => {
+  it('refuses a missing list', () => {
     expect(() => parseBist({ value: null })).toThrow();
-    expect(() => parseBist({ value: [row('03-06-2024', 0, 0)] })).toThrow();
+  });
+
+  it('skips a day with no trade and keeps the rows around it', () => {
+    expect(parseBist({ value: [row('03-06-2024', 0, 0), row('04-06-2024', 10, 10)] }).closes).toEqual([{ day: '2024-06-04', bid: 10 }]);
   });
 });
 
@@ -277,5 +280,67 @@ describe('a fund added by its code', () => {
     const ok = (async () => new Response(fixture('tefas-tte.json'))) as unknown as typeof fetch;
     await refresh(tefas, { store, fetch: ok, need: { today: '2026-10-31' as Day, days: [], funds: ['TTE'], stocks: [], bist: [], crypto: [] } }, 1000);
     expect(store.asset(id)?.names.tr).toMatch(/^İŞ PORTFÖY BIST TEKNOLOJİ/);
+  });
+});
+
+describe('a source that goes wrong', () => {
+  const need: Need = { today: d('2026-10-31'), days: [], funds: ['BAD', 'AAA'], stocks: [], bist: [], crypto: [] };
+
+  it('one bad row rolls back, so later writes and backups still work', () => {
+    const store = openMarket(':memory:');
+    expect(() => store.putPoints('X', [{ day: d('2026-01-01'), bid: 1 }, { day: d('2026-01-02'), bid: NaN }])).toThrow();
+    expect(store.points('X')).toEqual([]);
+    store.putPoints('X', [{ day: d('2026-01-01'), bid: 1 }]);
+    expect(store.points('X')).toHaveLength(1);
+  });
+
+  it('a fund code TEFAS doesn\'t know leaves the other funds updating, and isn\'t asked for every minute', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (_url: string, init: RequestInit) =>
+      new Response(String(init.body).includes('BAD') ? '{"resultList":[]}' : fixture('tefas-tte.json'))) as unknown as typeof fetch;
+    await refresh(tefas, { store, fetch: fetchFn, need }, 1000);
+    expect(store.source('tefas').error).toBeNull();
+    expect(store.points('TEFAS:AAA').length).toBeGreaterThan(0);
+    expect(tefas.wants?.({ store, fetch: fetchFn, need: { ...need, funds: ['BAD'] } })).toBe(false);
+  });
+
+  it('a shorter TÜFE table keeps the stored levels', async () => {
+    const store = openMarket(':memory:');
+    store.putPoints(CPI_SERIES, [{ day: d('2026-09-01'), bid: 500 }]);
+    const fetchFn = (async () => new Response(fixture('tcmb-cpi.html'))) as unknown as typeof fetch;
+    await refresh(cpi, { store, fetch: fetchFn, need }, 1000);
+    expect(store.points(CPI_SERIES).find((p) => p.day === '2026-09-01')?.bid).toBeCloseTo(500, 6);
+    expect(store.points(CPI_SERIES).at(-1)!.bid).not.toBeCloseTo(100, 0);
+  });
+
+  it('a TÜFE cell that isn\'t a number is refused', () => {
+    expect(() => parseCpi(fixture('tcmb-cpi.html').replace(/1\.84/, '.'))).toThrow();
+  });
+
+  it('a working source that has fallen far behind reads as stale, not pending', () => {
+    const row = { id: 'tefas', fetchedAt: 1000, asOf: d('2026-09-02'), attemptedAt: 1000, error: null };
+    expect(stateOf(tefas, row, 2000, d('2026-10-31')).state).toBe('stale');
+    expect(stateOf(tefas, { ...row, asOf: d('2026-10-29') }, 2000, d('2026-10-31')).state).toBe('pending');
+  });
+});
+
+describe('a weekday TCMB has no bulletin for', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-28')], funds: [], stocks: [], bist: [], crypto: [] };
+  const today = '<Tarih_Date Tarih="30.10.2026" Date="10/30/2026"><Currency Kod="USD" CurrencyCode="USD"><ForexBuying>45</ForexBuying><ForexSelling>45.1</ForexSelling></Currency><Currency Kod="EUR" CurrencyCode="EUR"><ForexBuying>50</ForexBuying><ForexSelling>50.1</ForexSelling></Currency></Tarih_Date>';
+
+  it('is asked again on the next pull, in case the archive was only late', async () => {
+    const store = openMarket(':memory:');
+    let asked = 0;
+    const fetchFn = (async (url: string) => {
+      if (url.includes('today.xml')) {
+        return new Response(today);
+      }
+      asked += url.includes('202610/28102026') ? 1 : 0;
+      return new Response('', { status: 404 });
+    }) as unknown as typeof fetch;
+    await refresh(tcmb, { store, fetch: fetchFn, need }, 1000);
+    expect(tcmb.wants?.({ store, fetch: fetchFn, need })).toBe(false);
+    await refresh(tcmb, { store, fetch: fetchFn, need }, 1000 + tcmb.ttl);
+    expect(asked).toBe(2);
   });
 });

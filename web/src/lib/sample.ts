@@ -240,6 +240,12 @@ function measuredOf(h: Holding, p: Period): Returns {
   const r = returnsOf(h, p);
   const v = valueOf(h);
   const usd = valueIn(h, 'USD');
+  // Since purchase is value against cost, so the row, its cost basis and its P&L agree.
+  if (p === 'all' && h.unit !== 'cash') {
+    r.try = v / paidIn(h, 'TRY') - 1;
+    r.usd = usd / paidIn(h, 'USD') - 1;
+    r.gain = v - paidIn(h, 'TRY');
+  }
   return {
     home: { ret: r.try, gain: r.gain },
     usd: { ret: r.usd, gain: usd - usd / (1 + r.usd) },

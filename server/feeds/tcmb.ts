@@ -1,5 +1,5 @@
 import type { MarketDb } from '../db.ts';
-import { addDays, parseDay, type Day } from '../domain.ts';
+import { addDays, msOfDay, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
 import { fetchOk, UA, type Feed } from './feed.ts';
 
@@ -58,6 +58,9 @@ function unknownFor(s: MarketDb, known: Set<string>, day: Day) {
   return null;
 }
 
+const SETTLED = 10;
+const isWeekend = (d: Day) => [0, 6].includes(new Date(msOfDay(d)).getUTCDay());
+
 const pastDays = (days: Day[], today: Day) => [...new Set(days)].filter((d) => d < today).sort();
 
 export const tcmb: Feed = {
@@ -72,6 +75,13 @@ export const tcmb: Feed = {
   async pull({ store: s, fetch, need }) {
     const latest = parseTcmb(await (await fetchOk(fetch, 'https://www.tcmb.gov.tr/kurlar/today.xml')).text());
     store(s, latest);
+    // A recent weekday with no bulletin may be a holiday, or an archive that hasn't caught up. Each pull asks again.
+    for (let i = 1; i <= SETTLED; i++) {
+      const d = addDays(need.today, -i);
+      if (!isWeekend(d)) {
+        s.forgetMiss(FX_SERIES.USD, d);
+      }
+    }
     const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
     for (const day of pastDays(need.days, need.today)) {
       for (let d = unknownFor(s, known, day); d !== null; d = unknownFor(s, known, day)) {

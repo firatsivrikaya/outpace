@@ -98,13 +98,18 @@ describe('two buys and a partial sell', () => {
     expect(report('all').value.TRY).toBe(1800);
   });
 
-  it('TRY: ₺1,800 / (1,005 + 600 - 897) - 1 = 1800 / 708 - 1', () => {
-    expect(report('all').returns.home.ret).toBeCloseTo(1800 / 708 - 1, 12);
+  // Each flow counts for the share of the 274-day window it was in. The price doubled, and this says about 99%. Dividing
+  // by what's left would say +154%.
+  const april = 184 / 274;
+  const july = 93 / 274;
+
+  it('TRY: gain ₺1,092 over the money at work, 1,005 + 600 × 184/274 - 897 × 93/274', () => {
+    expect(report('all').returns.home.ret).toBeCloseTo(1092 / (1005 + 600 * april - 897 * july), 12);
     expect(report('all').returns.home.gain).toBeCloseTo(1092, 9);
   });
 
-  it('real: 1800 / (1005 × 132/100 + 600 × 132/110 - 897 × 132/120) - 1 = 1800 / 1059.9 - 1', () => {
-    expect(report('all').returns.real.ret).toBeCloseTo(1800 / 1059.9 - 1, 12);
+  it('real: the gain over TÜFE, over the same money grown by TÜFE', () => {
+    expect(report('all').returns.real.ret).toBeCloseTo((1800 - 1059.9) / (1005 * 1.32 + 600 * 1.2 * april - 897 * 1.1 * july), 9);
   });
 
   it('cost basis: the sale takes 600 of the oldest lot, leaving 400 at ₺1 and 500 at ₺1.20: ₺1,000, ₺1.11 each', () => {
@@ -131,7 +136,8 @@ describe('two buys and a partial sell', () => {
 
 describe('a benchmark verdict', () => {
   // ₺3,000 at 30 and ₺4,000 at 40 are $100 each; the index goes 100 → 110 → 120 and the holding ends at ₺12,000
-  // at 50, which is $240. The dollar shadow is 100 × 120/100 + 100 × 120/110 = 2520/11, so it is 22/21 - 1 ahead.
+  // at 50, which is $240. The dollar shadow is 100 × 120/100 + 100 × 120/110 = 2520/11. The second buy was in for
+  // 215 of the window's 366 days.
   const fund = asset('TEFAS:TTE', 'share');
   const days = ['2025-01-02', '2025-06-02', '2026-01-02'];
   const usdtry = [30, 40, 50];
@@ -147,18 +153,20 @@ describe('a benchmark verdict', () => {
   const [usd] = buildReport([fund], txns, market, [inUsd], 'all', d(days[2]), TR).benchmarks;
   const [lira] = buildReport([fund], txns, market, [inTry], 'all', d(days[2]), TR).benchmarks;
 
-  it('is 22/21 - 1 ahead measured in dollars, with flows at each day’s rate', () => {
-    expect(usd.ahead).toBeCloseTo(22 / 21 - 1, 9);
+  const part = 215 / 366;
+
+  it('is the gain over the shadow, over the money at work grown by the index, with flows at each day’s rate', () => {
+    expect(usd.ahead).toBeCloseTo((240 - 2520 / 11) / (120 + (1200 / 11) * part), 9);
   });
 
   it('is the same measured in lira against the index converted at each day’s rate', () => {
-    expect(lira.ahead).toBeCloseTo(22 / 21 - 1, 9);
+    expect(lira.ahead).toBeCloseTo(usd.ahead!, 9);
   });
 
   it('holds although the plain TRY and USD returns differ', () => {
     const r = buildReport([fund], txns, market, [], 'all', d(days[2]), TR);
-    expect(r.returns.home.ret).toBeCloseTo(12_000 / 7000 - 1, 9);
-    expect(r.returns.usd.ret).toBeCloseTo(240 / 200 - 1, 9);
+    expect(r.returns.home.ret).toBeCloseTo(5000 / (3000 + 4000 * part), 9);
+    expect(r.returns.usd.ret).toBeCloseTo(40 / (100 + 100 * part), 9);
   });
 });
 
@@ -314,5 +322,41 @@ describe('after inflation, in dollars', () => {
   it('stays empty until US inflation has arrived', () => {
     const r = buildReport([stock], [buy], { prices, fx, cpi }, [], 'all', '2026-01-02' as Day, TR);
     expect(r.returns.realUsd.ret).toBeNull();
+  });
+});
+
+describe('money taken out', () => {
+  const fund = asset('TEFAS:TTE', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2025-01-01', 1], ['2025-12-01', 1.2], ['2026-01-01', 1.2]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2024-12-01', 100], ['2026-01-01', 100]])),
+  };
+  const txns = [txn('TEFAS:TTE', '2025-01-01', 'buy', 100_000, 1), { ...txn('TEFAS:TTE', '2025-12-01', 'sell', 75_000, 1.2), funding: 'external' as const }];
+
+  it('leaves a true 20% near 20%, where dividing by what is left said 200%', () => {
+    const r = buildReport([fund], txns, market, [], 'all', d('2026-01-01'), TR);
+    expect(r.returns.home.gain).toBeCloseTo(20_000, 6);
+    expect(r.returns.home.ret).toBeCloseTo(20_000 / (100_000 - 90_000 * (32 / 366)), 9);
+  });
+});
+
+describe('a yardstick that starts after the first entry', () => {
+  const fund = asset('TEFAS:TTE', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2020-01-01', 1], ['2026-01-01', 2]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 110]])),
+    usCpi: series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 103]])),
+  };
+  const spy: Benchmark = { id: 'spx', names: { en: 'S&P 500', tr: 'S&P 500' }, ccy: 'USD', series: series('step', pts([['2025-01-01', 100]])) };
+  const r = buildReport([fund], [txn('TEFAS:TTE', '2020-01-01', 'buy', 10, 1)], market, [spy], 'all', d('2026-01-01'), TR);
+
+  it('empties only what it can\'t measure', () => {
+    expect(r.value.TRY).toBe(20);
+    expect(r.returns.home.ret).toBeCloseTo(1, 9);
+    expect(r.returns.real.ret).toBeNull();
+    expect(r.returns.realUsd.ret).toBeNull();
+    expect(r.benchmarks[0]).toMatchObject({ ahead: null, ret: { TRY: null, USD: null } });
   });
 });

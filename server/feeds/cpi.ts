@@ -16,12 +16,30 @@ export function parseCpi(html: string): Point[] {
   }
   const points: Point[] = [{ day: rows[0].month, bid: 100 }];
   for (const [i, r] of rows.entries()) {
+    if (!Number.isFinite(r.monthly)) {
+      throw new Error(`TCMB CPI has no figure for ${r.month}`);
+    }
     if (i > 0 && addMonths(rows[i - 1].month, 1) !== r.month) {
       throw new Error(`TCMB CPI table skips from ${rows[i - 1].month} to ${r.month}`);
     }
     points.push({ day: addMonths(r.month, 1), bid: points[i].bid * (1 + r.monthly / 100) });
   }
   return points;
+}
+
+// The index starts at 100 on the table's first row, so a table that starts later is on another base. Keeping what
+// is stored means scaling the new points to meet it.
+function onSameBase(points: Point[], stored: Point[]) {
+  if (stored.length === 0) {
+    return points;
+  }
+  const levels = new Map(stored.map((p) => [p.day, p.bid]));
+  const shared = points.find((p) => levels.has(p.day));
+  if (!shared) {
+    throw new Error('The CPI table shares no month with the stored index');
+  }
+  const scale = levels.get(shared.day)! / shared.bid;
+  return points.map((p) => ({ ...p, bid: p.bid * scale }));
 }
 
 export const cpi: Feed = {
@@ -31,7 +49,7 @@ export const cpi: Feed = {
   // September's figure lands on 3 October as the level for 1 October, so it is current until early November.
   lag: 36,
   async pull({ store, fetch }) {
-    const points = parseCpi(await (await fetchOk(fetch, URL)).text());
+    const points = onSameBase(parseCpi(await (await fetchOk(fetch, URL)).text()), store.points(CPI_SERIES));
     store.putPoints(CPI_SERIES, points);
     return points.at(-1)!.day;
   },

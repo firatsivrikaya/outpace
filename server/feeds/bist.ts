@@ -1,6 +1,6 @@
 import { addDays, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { fetchOk, type Feed, type Need } from './feed.ts';
 
 export const bistSeriesOf = (symbol: string) => `BIST:${symbol}`;
 export const bistSplitsOf = (symbol: string) => `BIST:${symbol}:split`;
@@ -30,8 +30,9 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[] } {
   for (const r of rows) {
     const bid = Number(r.HG_KAPANIS);
     const adjusted = Number(r.HGDG_KAPANIS);
+    // A day with no trade reads null. It isn't a price, and the rows around it still are.
     if (!(bid > 0 && adjusted > 0)) {
-      throw new Error(`İş Yatırım close ${String(r.HG_KAPANIS)} on ${String(r.HGDG_TARIH)}`);
+      continue;
     }
     const day = isoOf(String(r.HGDG_TARIH));
     closes.push({ day, bid });
@@ -45,6 +46,8 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[] } {
 }
 
 const startOf = (days: Day[]) => addDays(days.reduce((min, d) => (d < min ? d : min)), -MARGIN);
+// A buy dated before the stored history needs its price now, not on the next hourly pull.
+const earliest = (need: Need) => need.days.reduce((min, d) => (d < min ? d : min), need.today);
 
 export const bist: Feed = {
   id: 'bist',
@@ -52,7 +55,7 @@ export const bist: Feed = {
   ttl: 60 * 60_000,
   // Closes publish after the session and skip weekends and holidays.
   lag: 4,
-  wants: ({ store, need }) => need.bist.some((s) => store.points(bistSeriesOf(s)).length === 0 && !store.missed(bistSeriesOf(s), need.today)),
+  wants: ({ store, need }) => need.bist.some((s) => (store.points(bistSeriesOf(s))[0]?.day ?? '9999') > earliest(need) && !store.missed(bistSeriesOf(s), need.today)),
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
     const start = localOf(startOf([...need.days, need.today]));
