@@ -9,22 +9,19 @@ Agreed next steps, in order. Tick them off here as they land.
 - [ ] **Finish the design review.** The impeccable finish reviewer hasn't run, and the detector's scan of the running page gave no result.
 - [ ] **An off-machine backup,** when the owner picks where. Today's copies are on the one disk, and the ledger doesn't leave this computer without that choice. A USB drive is the simplest answer.
 
-## Ideas, not agreed
+## To evaluate
 
-From looking at other trackers, 2026-10-31. Ordered by what they'd add here.
+From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a decision on whether it earns its place.
 
-- **Chart of value over time** against money invested and each benchmark. Portfolio Performance charts against an index, and tickr already has a version.
-- **Risk warnings:** plain rules on top of the Overview, such as one holding above a set share, or too much in one currency. Ghostfolio's X-ray does this with thresholds you set.
-- **Yearly money-weighted return (IRR):** Portfolio Performance shows it beside the time-weighted figure. It would read as "+X% a year" and could replace the money-at-work percentage on Since purchase.
+- **Risk warnings:** plain sentences on the Overview, such as one holding above a set share, or too much in one currency. Ghostfolio's X-ray does this with thresholds you set.
 - **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
-
-- **Fair benchmark comparison:** "ahead" and "behind" could ignore money that arrived in the last days. Today's figures are correct but pulled toward zero by recent money.
-- **Interest on cash:** a yearly rate and tax on a cash balance, editable from a date because rates move, with interest added daily. Worth building for balances in a daily-interest account. Lira in a money market fund doesn't need it, because the fund's TEFAS price already carries the rate, and Set balance would need to record its correction as interest.
 - **Realized gains:** a list of what each sale made, as tickr has.
+- **Fair benchmark comparison over short periods:** "ahead" and "behind" over a week or a month still use the money at work, not a chained return.
+- **Bad-price check and interest on cash:** both are under Parked with their details.
 - **Install as an app** on phone and desktop, and an offline copy. `PRODUCT.md` promises both.
-- **Annualized returns** for periods over a year.
+- **Annualized returns on holdings:** the total has them now, and single holdings don't.
 - **Price alerts,** only if tickr can't cover them.
 
 ## Parked
@@ -50,6 +47,7 @@ From looking at other trackers, 2026-10-31. Ordered by what they'd add here.
 - [x] Set cash balance, and a sale can't exceed what was held.
 - [x] Reordering classes and holdings, saved on the server.
 - [x] Daily backups, 14 days kept.
+- [x] Chart of value over time, and yearly returns on the total.
 - [x] Edit an entry, and Sell all.
 - [x] Browser tests that run every form against the real app on made-up data.
 - [x] Phone access through Tailscale, on the owner's own devices only.

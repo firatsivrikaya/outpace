@@ -250,6 +250,9 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Reorder mode
 - An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
 
+### Value chart
+- Hand-drawn SVG between the summary row and the warnings. The portfolio is the one heavy line in the foreground color, money put in is gray, and inflation and the two indices take the three chart colors. A legend always shows, and names sit at the line ends from 620px wide. A crosshair and tooltip follow the pointer, and arrow keys step through days.
+
 ### Update panel
 - A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**; cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
 

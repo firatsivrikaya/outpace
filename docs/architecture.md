@@ -71,7 +71,7 @@ Each yardstick is measured once, in its own currency. The TRY/USD switch changes
 
 `timeWeighted` chains the days between flows, with marks at `day − 1` and `day`, and new money joins at the end of its day. The gain in money is always `v1 − worth`, so it's the same whichever percentage is shown.
 
-The total's percentage since purchase and every benchmark verdict divide that gain by `capitalAtWork()`: each flow counts for the share of the window it was in, grown by the yardstick. `v1 / worth − 1` was the earlier form. It divides by what's left, so taking out three quarters of a portfolio turned a true 20% into 200%, and it let a deposit made yesterday hide the gain on everything before it.
+With a year of history, the total since purchase and its benchmark verdicts are `yearlyReturn()`, the IRR of the flows, each grown by the yardstick first. Otherwise those figures divide the gain by `capitalAtWork()`: each flow counts for the share of the window it was in, grown by the yardstick. `v1 / worth − 1` was the earlier form. It divides by what's left, so taking out three quarters of a portfolio turned a true 20% into 200%, and it let a deposit made yesterday hide the gain on everything before it.
 
 ### Flows are whatever crosses the scope's boundary
 
@@ -228,6 +228,7 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 | How a return is measured | `buildReport()` in `server/report.ts` |
 | A price source | `server/feeds/`, then `FEEDS` in `server/schedule.ts` and `PRICES` in `server/pricing.ts` |
 | What an entry must satisfy | `checkEntry()` in `server/entries.ts` |
+| The chart's lines | `chartOf()` in `buildReport()`, then `web/src/Chart.tsx` |
 | A built-in asset | `BUILT_IN_ASSETS` in `server/domain.ts`, and `PURE_GRAMS` for gold |
 | What the screens receive | `shared/view.ts`, then `view()` in `server/view.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |

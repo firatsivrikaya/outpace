@@ -1,8 +1,8 @@
 import { addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { depositAsset, expand, inside, type Posting, type Scope } from './ledger.ts';
-import type { Measured, Money, Names, TradeView } from '../shared/view.ts';
+import type { ChartLines, ChartView, Measured, Money, Names, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
-import { capitalAtWork, shadow, type Flow } from './outpace.ts';
+import { capitalAtWork, shadow, yearlyReturn, type Flow } from './outpace.ts';
 import { at, FLAT, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
@@ -67,6 +67,8 @@ export function buildReport(
   // rather than failing the whole view.
   const firstMoney = txns.reduce((min, t) => (t.day < min ? t.day : min), t1);
   const firstDay = t0 > firstMoney ? t0 : firstMoney;
+  // A yearly rate from less than a year of history would be a guess at the rest of it.
+  const yearLong = addMonths(firstMoney, 12) <= t1;
   const reaches = (s: Series | undefined): s is Series => s !== undefined && s.points.length > (s.mode === 'cpi' ? 1 : 0) && s.points[0].day <= firstDay;
 
   // A report asks for the same quantities and values thousands of times over, so each is worked out once.
@@ -107,10 +109,11 @@ export function buildReport(
 
   // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
   // against one series.
+  const flowsOf = (scope: Scope, ccy: Ccy): Flow[] =>
+    postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account)).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
+
   const against = (scope: Scope, ccy: Ccy, s: Series) => {
-    const flows: Flow[] = postings
-      .filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account))
-      .map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
+    const flows = flowsOf(scope, ccy);
     const v0 = valueOf(scope, t0, ccy);
     const v1 = valueOf(scope, t1, ccy);
     const worth = shadow(flows, v0, t0, t1, s);
@@ -178,7 +181,10 @@ export function buildReport(
       if (scope.kind === 'asset') {
         return { ...measured, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) };
       }
-      return period === 'all' ? measured : { ...measured, ret: timeWeighted(scope, ccy, s) };
+      if (period !== 'all') {
+        return { ...measured, ret: timeWeighted(scope, ccy, s) };
+      }
+      return yearLong ? { ...measured, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) } : measured;
     };
     const afterInflation = (ccy: Ccy, s: Series | undefined) => (reaches(s) ? { ...measure(ccy, s), estimated: at(s, t1).estimated } : { ret: null, gain: 0, estimated: true });
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: afterInflation(home, market.cpi), realUsd: afterInflation('USD', market.usCpi) };
@@ -202,10 +208,49 @@ export function buildReport(
       };
     });
 
+  // Each benchmark's shadow as units of it: buying at each flow's price, so the running worth is one pass, not a sum per day.
+  const chartOf = (): ChartView | undefined => {
+    if (period === 'd') {
+      return undefined;
+    }
+    const step = period === 'w' || period === 'm' ? 1 : 7;
+    const days: Day[] = [];
+    for (let day = t1; day >= firstDay; day = addDays(day, -step)) {
+      days.unshift(day);
+    }
+    if (days[0] !== firstDay) {
+      days.unshift(firstDay);
+    }
+    const running = (flows: Flow[], start: number, each: (day: Day) => number) => {
+      const sorted = [...flows].sort((a, b) => (a.day < b.day ? -1 : 1));
+      let held = start;
+      let next = 0;
+      return days.map((day) => {
+        for (; next < sorted.length && sorted[next].day <= day; next++) {
+          held += sorted[next].amount / each(sorted[next].day);
+        }
+        return held * each(day);
+      });
+    };
+    const cents = (list: number[]) => list.map((v) => Math.round(v * 100) / 100);
+    const lines = (ccy: Ccy): ChartLines => ({
+      value: cents(days.map((day) => valueOf(all, day, ccy))),
+      invested: cents(running(flowsOf(all, ccy), valueOf(all, t0, ccy), () => 1)),
+      benchmarks: Object.fromEntries(
+        benchmarks.filter((b) => reaches(b.series)).map((b) => {
+          const worth = running(flowsOf(all, b.ccy), valueOf(all, t0, b.ccy) === 0 ? 0 : valueOf(all, t0, b.ccy) / at(b.series, t0).bid, (day) => at(b.series, day).bid);
+          return [b.id, cents(worth.map((v, i) => convert(v, b.ccy, ccy, days[i])))];
+        }),
+      ),
+    });
+    return days.length < 2 ? undefined : { days, lines: Object.fromEntries(display.map((c) => [c, lines(c)])) };
+  };
+
   return {
     period,
     t0,
     t1,
+    chart: chartOf(),
     value: inEach(display, (c) => valueOf(all, t1, c)),
     returns: returnsOf(all),
     benchmarks: benchmarks.map((b) => {
@@ -218,12 +263,20 @@ export function buildReport(
         const { worth: base, capital } = against(all, ccy, FLAT);
         return capital > 0 ? (convert(worth, b.ccy, ccy, t1) - base) / capital : null;
       };
+      const yearly =
+        period === 'all' && yearLong
+          ? {
+              aheadPerYear: yearlyReturn(flowsOf(all, b.ccy), valueOf(all, t1, b.ccy), t1, b.series),
+              retPerYear: Object.fromEntries(display.map((c) => [c, yearlyReturn(flowsOf(all, c), convert(worth, b.ccy, c, t1), t1, FLAT)])),
+            }
+          : {};
       return {
         id: b.id,
         names: b.names,
         ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
         ahead: measured.ret,
         estimated: at(b.series, t1).estimated,
+        ...yearly,
       };
     }),
     holdings,

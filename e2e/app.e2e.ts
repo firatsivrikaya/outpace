@@ -239,6 +239,17 @@ describe('the overview', () => {
     expect(await page.getByRole('radio', { name: 'YTD' }).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('draws the chart, reads a day with the keyboard, and hides it on Today', async () => {
+    await page.goto(app.url);
+    const chart = page.getByRole('img', { name: /Value over time/ });
+    await chart.waitFor();
+    await chart.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.getByText('Money put in').nth(1).waitFor();
+    await page.getByRole('radio', { name: 'Today' }).click();
+    await chart.waitFor({ state: 'detached' });
+  });
+
   it('keeps a new order after a reload', async () => {
     await page.goto(app.url);
     await page.getByRole('button', { name: 'Reorder' }).click();

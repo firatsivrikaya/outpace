@@ -3,6 +3,7 @@ import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day,
 import { converter } from './money.ts';
 import { buildReport, positions, type Benchmark, type Market } from './report.ts';
 import { at, FLAT, series, type Point } from './series.ts';
+import { yearlyReturn } from './outpace.ts';
 
 const d = (s: string) => s as Day;
 const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
@@ -60,7 +61,7 @@ describe('one gram gold buy', () => {
     expect(r.returns.real.ret).toBeCloseTo(1 / 3, 12);
     expect(r.returns.real.gain).toBeCloseTo(10_000, 9);
     expect(r.returns.real.estimated).toBe(false);
-    expect(r.benchmarks).toEqual([
+    expect(r.benchmarks).toMatchObject([
       { id: 'cpi', names: cpi.names, ret: { TRY: expect.closeTo(0.5, 12), USD: expect.any(Number) }, ahead: expect.closeTo(1 / 3, 12), estimated: false },
     ]);
   });
@@ -358,5 +359,48 @@ describe('a yardstick that starts after the first entry', () => {
     expect(r.returns.real.ret).toBeNull();
     expect(r.returns.realUsd.ret).toBeNull();
     expect(r.benchmarks[0]).toMatchObject({ ahead: null, ret: { TRY: null, USD: null } });
+  });
+});
+
+describe('the yearly rate', () => {
+  const d0 = d('2024-01-01');
+  const d1 = d('2025-01-01');
+  const d2 = d('2026-01-01');
+
+  it('is 10% when ₺100 becomes ₺110 in a year', () => {
+    expect(yearlyReturn([{ day: d1, amount: 100 }], 110, d2, FLAT)).toBeCloseTo(0.1, 6);
+  });
+
+  it('counts two buys for as long as each was in: ₺100 and ₺110 at 10% a year make ₺242', () => {
+    expect(yearlyReturn([{ day: d0, amount: 100 }, { day: d1, amount: 110 }], 121 + 121, d2, FLAT)).toBeCloseTo(0.1, 3);
+  });
+
+  it('isn\'t inflated by money taken out: 20% over a year stays 20% however much left at the end', () => {
+    expect(yearlyReturn([{ day: d1, amount: 100 }, { day: d2, amount: -90 }], 30, d2, FLAT)).toBeCloseTo(0.2, 6);
+  });
+
+  it('beyond a yardstick that rose 10%, ₺100 becoming ₺121 is 10% a year', () => {
+    const yardstick = series('cpi', pts([['2025-01-01', 100], ['2026-01-01', 110], ['2026-02-01', 111]]));
+    expect(yearlyReturn([{ day: d1, amount: 100 }], 121, d2, yardstick)).toBeCloseTo(0.1, 6);
+  });
+});
+
+describe('the chart', () => {
+  const fund = asset('TEFAS:TTE', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2025-01-01', 1], ['2025-01-15', 2]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2024-12-01', 100], ['2026-01-01', 200]])),
+  };
+  const r = buildReport([fund], [txn('TEFAS:TTE', '2025-01-01', 'buy', 100, 1)], market, [], 'all', d('2025-01-22'), TR);
+
+  it('runs from the first entry to today, weekly, with what the money became and what went in', () => {
+    expect(r.chart?.days).toEqual(['2025-01-01', '2025-01-08', '2025-01-15', '2025-01-22']);
+    expect(r.chart?.lines.TRY.value).toEqual([100, 100, 200, 200]);
+    expect(r.chart?.lines.TRY.invested).toEqual([100, 100, 100, 100]);
+  });
+
+  it('is left out of a window too short to draw', () => {
+    expect(buildReport([fund], [], market, [], 'd', d('2025-01-22'), TR).chart).toBeUndefined();
   });
 });

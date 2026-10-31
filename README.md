@@ -29,7 +29,9 @@ Everything else works with no keys.
 
 ## Overview
 
-The first page leads with the total value and what it cost. One row below it gives your return, your return after inflation, and how you stand against the S&P 500 and the Nasdaq 100. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
+The first page leads with the total value and what it cost. One row below it gives your return, your return after inflation, and how you stand against the S&P 500 and the Nasdaq 100. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
+
+**Value over time** draws your portfolio against the money you put in, inflation and both indices, over the chosen period. Point at it, or use the arrow keys, to read any day. Today has no chart. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
 
 Each benchmark answers: if the same money had gone in on the same days, what would it be worth? The S&P 500 and Nasdaq 100 are measured with SPY and QQQ, dividends reinvested, in dollars.
 
@@ -41,7 +43,7 @@ A warning appears only when a source is really behind or failing, and a holding 
 
 - **Since purchase, one holding:** what you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. A position you sold out of is forgotten. The dollar figure uses each lot's cost at that day's rate, and the after-inflation figures use the inflation level on that day.
 - **Other periods, one holding or the total:** only what you actually held counts, day by day. The return is chained between the days money moved, so a large deposit or a sale doesn't water it down.
-- **Since purchase, the total, and the benchmarks:** compared with a shadow, the same money replayed into the yardstick from the day it arrived. The percentage is the gain over the money at work, weighted by how long it was in, so a deposit made yesterday barely counts and money taken out can't inflate it. See [limits](docs/limits.md#returns).
+- **Since purchase, the total, and the benchmarks:** compared with a shadow, the same money replayed into the yardstick from the day it arrived. With a year of history it's the yearly rate that turns the money, moved when it moved, into what it became (IRR), so a deposit made yesterday barely counts and money taken out can't inflate it. With less, it's the gain over the money at work.
 - **Cash:** over a period it shows what its currency did. Since purchase it uses its own lots, so dollars against dollars read 0%. Lira shows no return in the TRY column.
 - **Gain in money:** the total's gain is value now minus what the money would be worth at a flat yardstick. A holding's unrealized P&L is value minus cost basis.
 - **After inflation:** lira against TÜFE, dollars against US CPI. Both are monthly, so daily values are spread evenly across each month. See [limits](docs/limits.md#inflation).

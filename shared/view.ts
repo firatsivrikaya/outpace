@@ -19,6 +19,8 @@ export type Money = Record<Ccy, number>;
 export interface Measured {
   ret: number | null;
   gain: number;
+  // Since purchase on the total, once there's a year of history: the same result as a yearly rate.
+  perYear?: number | null;
 }
 
 // Against flat home currency, flat dollars, home CPI, and US CPI. `realUsd` is empty until US CPI has arrived.
@@ -36,6 +38,9 @@ export interface BenchmarkView {
   ret: Record<Ccy, number | null>;
   // How far the portfolio is ahead of it, measured once in the benchmark's currency.
   ahead: number | null;
+  // The same two as yearly rates, under the same condition as Measured.perYear.
+  retPerYear?: Record<Ccy, number | null>;
+  aheadPerYear?: number | null;
   estimated: boolean;
 }
 
@@ -88,8 +93,23 @@ export interface SourceView {
   error: string | null;
 }
 
+// What the portfolio was worth on each day beside what the same money would be elsewhere, in one display currency.
+export interface ChartLines {
+  value: number[];
+  // Money in less money out, starting from what the window opened with.
+  invested: number[];
+  benchmarks: Record<string, number[]>;
+}
+
+export interface ChartView {
+  days: string[];
+  lines: Record<Ccy, ChartLines>;
+}
+
 export interface PeriodView {
   t0: string;
+  // Absent for a window too short to draw.
+  chart?: ChartView;
   returns: Returns;
   benchmarks: BenchmarkView[];
   holdings: Record<string, Returns>;

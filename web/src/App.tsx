@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PERIODS, type Ccy, type Period, type View } from '../../shared/view.ts';
+import { Chart } from './Chart.tsx';
 import { Holdings, minutesSince, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
@@ -247,7 +248,12 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const dollars = ccy === 'USD';
   const ret = dollars ? tot.returns.usd : tot.returns.home;
   const real = dollars ? tot.returns.realUsd : tot.returns.real;
-  const inflation = tot.benchmarks.find((b) => b.id === (dollars ? 'uscpi' : 'cpi'));
+  const inflationId = dollars ? 'uscpi' : 'cpi';
+  const inflation = tot.benchmarks.find((b) => b.id === inflationId);
+  const yearly = ret.perYear !== undefined && ret.perYear !== null;
+  const shown = yearly ? ret.perYear! : ret.ret;
+  const realShown = yearly ? (real.perYear ?? null) : real.ret;
+  const inflationShown = inflation ? (yearly ? (inflation.retPerYear?.[ccy] ?? null) : inflation.ret[ccy]) : null;
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -276,26 +282,31 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
 
       <section className="grid grid-cols-2 gap-x-4 lg:grid-cols-4">
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-          <p className="truncate text-xs text-muted-foreground">{s.cols.ret}</p>
-          <Signed value={ret.ret ?? 0} text={f.pct(ret.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
+          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.perYear : s.cols.ret}</p>
+          <Signed value={shown ?? 0} text={f.pct(shown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
           <p className="truncate text-xs text-muted-foreground">{f.gain(ret.gain, ccy)}</p>
         </div>
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-          <p className="truncate text-xs text-muted-foreground">{s.cols.real}</p>
-          <Signed value={real.ret ?? 0} text={f.pct(real.ret)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
-          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, f.pct(inflation.ret[ccy], false)) : ''}</p>
+          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : s.cols.real}</p>
+          <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
+          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, f.pct(inflationShown, false)) : ''}</p>
         </div>
         {tot.benchmarks.filter((b) => b.id !== 'cpi' && b.id !== 'uscpi').map((b) => {
-          const amount = f.pct(b.ahead === null ? null : Math.abs(b.ahead), false);
+          const ahead = yearly ? (b.aheadPerYear ?? null) : b.ahead;
+          const gap = f.pct(ahead === null ? null : Math.abs(ahead), false);
+          const amount = yearly ? s.chart.aYear(gap) : gap;
+          const own = yearly ? (b.retPerYear?.[ccy] ?? null) : b.ret[ccy];
           return (
             <div key={b.id} className="min-w-0 border-t py-3 pr-2 sm:pr-4">
               <p className="truncate text-xs text-muted-foreground">{b.names[lang]}</p>
-              <p className={`text-base font-medium tracking-tight sm:text-xl ${(b.ahead ?? 0) >= 0 ? 'text-gain' : 'text-loss'}`}>{b.ahead === null ? '—' : b.ahead >= 0 ? s.ahead(amount) : s.behind(amount)}</p>
-              <p className="truncate text-xs text-muted-foreground">{f.pct(b.ret[ccy])}</p>
+              <p className={`text-base font-medium tracking-tight sm:text-xl ${(ahead ?? 0) >= 0 ? 'text-gain' : 'text-loss'}`}>{ahead === null ? '—' : ahead >= 0 ? s.ahead(amount) : s.behind(amount)}</p>
+              <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.theirs(f.pct(own)) : f.pct(own)}</p>
             </div>
           );
         })}
       </section>
+
+      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
 
       {view.unpriced.length > 0 && (
         <Alert className="border-warn-border bg-warn-bg text-foreground">

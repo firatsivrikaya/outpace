@@ -89,7 +89,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const latest = reports[0];
   const periods = {} as View['periods'];
   for (const r of reports) {
-    periods[r.period] = { t0: r.t0, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
+    periods[r.period] = { t0: r.t0, chart: r.chart, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
   }
 
   const editedDay = (id: AssetId) => {

@@ -25,6 +25,9 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
   --gain: oklch(0.52 0.13 155);
   --loss: oklch(0.55 0.2 27);
   --warn: oklch(0.55 0.13 70);
@@ -51,6 +54,9 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
   --gain: oklch(0.75 0.14 155);
   --loss: oklch(0.72 0.16 25);
   --warn: oklch(0.82 0.13 80);
