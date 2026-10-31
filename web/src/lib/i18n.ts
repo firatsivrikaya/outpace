@@ -4,7 +4,7 @@ export type Lang = 'tr' | 'en';
 
 const tr = {
   brand: 'Outpace',
-  nav: ['Genel bakış', 'İşlemler', 'Varlıklar'],
+  nav: ['Genel bakış', 'İşlemler'],
   sample: 'Örnek veri',
   loading: 'Fiyatlar yükleniyor…',
   down: 'Sunucuya ulaşılamıyor. Çalıştığını kontrol edin.',
@@ -35,16 +35,7 @@ const tr = {
     funding: { cash: 'Portföydeki nakit', external: 'Dışarıdan yeni para' },
     proceeds: { label: 'Para nereye gitti', cash: 'Portföyde nakit olarak kaldı', external: 'Portföyden çıktı' },
   },
-  assets: {
-    title: 'Varlıklar',
-    search: 'Varlık ara',
-    note: 'ABD hisseleri, altın, kripto, nakit ve eklediğiniz TEFAS fonları ile BIST hisseleri. Mevduat İşlemler sayfasından eklenir.',
-    placeholder: 'Sembol ya da ad',
-    none: 'Sonuç yok.',
-    ticker: 'Sembol',
-    name: 'Ad',
-    market: 'Piyasa',
-  },
+  assets: { placeholder: 'Sembol ya da ad' },
   title: 'Genel bakış',
   asOf: (date: string) => `${date} itibarıyla`,
   total: 'Toplam değer',
@@ -144,7 +135,7 @@ const tr = {
 
 const en: typeof tr = {
   brand: 'Outpace',
-  nav: ['Overview', 'Transactions', 'Assets'],
+  nav: ['Overview', 'Transactions'],
   sample: 'Sample data',
   loading: 'Loading prices…',
   down: 'Can’t reach the server. Check that it is running.',
@@ -175,16 +166,7 @@ const en: typeof tr = {
     funding: { cash: 'Cash in the portfolio', external: 'New money from outside' },
     proceeds: { label: 'Where the money went', cash: 'Stayed in the portfolio as cash', external: 'Left the portfolio' },
   },
-  assets: {
-    title: 'Assets',
-    search: 'Search assets',
-    note: 'US stocks, gold, crypto, cash, and the TEFAS funds and BIST stocks you add. Term deposits are added on the Transactions page.',
-    placeholder: 'Ticker or name',
-    none: 'Nothing found.',
-    ticker: 'Ticker',
-    name: 'Name',
-    market: 'Market',
-  },
+  assets: { placeholder: 'Ticker or name' },
   title: 'Overview',
   asOf: (date: string) => `As of ${date}`,
   total: 'Total value',

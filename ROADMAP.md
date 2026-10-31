@@ -12,7 +12,6 @@ Agreed next steps, in order. Tick them off here as they land.
 
 From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a decision on whether it earns its place.
 
-- **Remove the Assets page:** its rows do nothing, the same search lives in Add a transaction, and in Turkish it shares a name with Holdings.
 - **Risk warnings:** plain sentences on the Overview, such as one holding above a set share, or too much in one currency. Ghostfolio's X-ray does this with thresholds you set.
 - **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.

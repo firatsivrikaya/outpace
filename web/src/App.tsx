@@ -19,7 +19,6 @@ import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
 import { forceSample, useView } from './lib/useView.ts';
-import { Assets } from './pages/Assets.tsx';
 import { Transactions } from './pages/Transactions.tsx';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -43,7 +42,7 @@ function useTheme(initial: Theme) {
   return [theme, setTheme] as const;
 }
 
-const PAGES = ['/', '/transactions', '/assets'];
+const PAGES = ['/', '/transactions'];
 
 function usePage() {
   const [path, setPath] = useState(PAGES.includes(location.pathname) ? location.pathname : '/');
@@ -174,8 +173,6 @@ export function App() {
         ) : (
           <Transactions key={view?.today} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
-      ) : page === '/assets' ? (
-        <Assets lang={lang} s={s} />
       ) : view ? (
         <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (

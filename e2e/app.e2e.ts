@@ -287,7 +287,7 @@ describe('the overview', () => {
 
   it('fits a phone on every page', async () => {
     await page.setViewportSize({ width: 360, height: 780 });
-    for (const path of ['/', '/transactions', '/assets']) {
+    for (const path of ['/', '/transactions']) {
       await open(path);
       expect(await page.evaluate('document.documentElement.scrollWidth - innerWidth')).toBeLessThanOrEqual(0);
     }

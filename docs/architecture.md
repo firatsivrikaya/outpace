@@ -218,7 +218,7 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 
 ### Web app (`web/src/`)
 
-`App.tsx` holds routing and the overview, `Holdings.tsx` the table and reorder mode, and `pages/` the Transactions and Assets screens. `lib/useView.ts` polls the view, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio. Theme, language, period, column and currency are kept in `localStorage`, and the address can override them with `?lang=`, `?period=`, `?show=` or `?ccy=`.
+`App.tsx` holds routing and the overview, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Chart.tsx` the value chart, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio. Theme, language, period, column and currency are kept in `localStorage`, and the address can override them with `?lang=`, `?period=`, `?show=` or `?ccy=`.
 
 ## Where things live
 

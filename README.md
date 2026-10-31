@@ -54,17 +54,11 @@ The ledger is the only source of truth. Holdings and returns are always worked o
 
 **Set balance** is the quick way to record cash or a fund you dip into: pick it, or choose **Another fund** and type a TEFAS code, type what you hold now, and the difference is recorded as money in or out on that date, never as a gain or loss. A fund takes either an amount, counted at that day's price, or a quantity of units, which is exact.
 
-**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers are read the way your language writes them, so `1.234,56` works in Turkish and `1,234.56` in English, and anything else is refused. Picking an asset fills in its price for the chosen date, unless you've typed your own, and the form shows the total as you type. Assets come from search, so an entry always names a real asset. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
+**Add a transaction** covers buys, sells, deposits, withdrawals, conversions, dividends, interest, fees and term deposits. Numbers are read the way your language writes them, so `1.234,56` works in Turkish and `1,234.56` in English, and anything else is refused. Picking an asset fills in its price for the chosen date, unless you've typed your own, and the form shows the total as you type. Assets come from search, which folds Turkish letters, so `ceyrek` finds Çeyrek, and an entry always names a real asset. Gold comes as grams, çeyrek, yarım, tam, Cumhuriyet and Ata coins, and 22-carat bracelets by the gram. A TEFAS fund or BIST stock is added by typing its code. A buy says where the money came from: cash already in the portfolio, or new money from outside. A sale can't exceed what you held that day, splits included.
 
 A **term deposit** is one entry: amount, yearly rate, withholding tax and maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
 
 The list shows every entry. The pencil opens one in the form to change it, and the bin deletes one after asking. An edit is refused if a later sale would be left with too little to sell. When you sell something you hold, **Sell all** fills in the whole quantity. Stock splits and BIST bonus issues are applied automatically, so you enter the quantities you actually traded.
-
-## Assets
-
-Searches everything the app can price: US stocks, gold, crypto, cash, and any TEFAS funds and BIST stocks you've added. Search folds Turkish letters, so `ceyrek` finds Çeyrek.
-
-Gold comes as grams, çeyrek, yarım, tam, Cumhuriyet and Ata coins, and 22-carat bracelets by the gram.
 
 ## Prices
 
