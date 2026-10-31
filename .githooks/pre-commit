@@ -1,0 +1,6 @@
+#!/bin/sh
+# Docs alone can't break anything, so they commit at once. `git commit --no-verify` skips this in an emergency.
+if ! git diff --cached --name-only | grep -qvE '\.md$'; then
+  exit 0
+fi
+npm run -s typecheck && npm test -s && npm run -s test:e2e

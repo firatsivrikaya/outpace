@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",
     "start": "vite build && node server/index.ts",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
