@@ -23,6 +23,7 @@ Agreed next steps, in order. Tick them off here as they land.
 
 ## Parked
 
+- **Bad-price check:** hold back a price that jumps more than a set limit in a day, say 50%, and show the source as needing attention. Without it, a wrong but positive price goes straight into the totals. It has to allow for splits and give small coins a wider limit, and accept a new level that persists for a few days.
 - **Automatic sync from tickr:** skipped because the entries are few and it would tie the two apps together. Prices already match tickr's within 0.15% in the last check.
 - **Bank gold's spread:** the owner chose market value, so the bank's discount isn't applied.
 - **Bank gold as its own row:** it adds a row and changes no answer.
