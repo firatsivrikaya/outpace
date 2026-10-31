@@ -191,7 +191,7 @@ Switching period, currency or column needs no request.
 ### Storage (`server/db.ts`)
 
 - `data/market.db`: assets, points, misses (days a source has no value for) and the source log.
-- `data/users/default.db`: entries and prefs, which currently hold the overview order.
+- `data/users/default.db`: entries and prefs, which hold the overview order and the user's fund price corrections. Corrections stay in the ledger file because the scheduler rewrites market prices.
 
 ### API (`server/index.ts`)
 
@@ -203,6 +203,7 @@ Switching period, currency or column needs no request.
 | `DELETE /api/v1/entries/:id` | Tombstone an entry |
 | `POST /api/v1/balance` | Set balance: records the difference as a deposit or withdrawal for cash, and as a buy or sell with outside money for a fund |
 | `PUT /api/v1/order` | Saves the overview order |
+| `GET`, `PUT /api/v1/price` | Reads a fund's price on a day, and sets or clears a correction to it |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
 

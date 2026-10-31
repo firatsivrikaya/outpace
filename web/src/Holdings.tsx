@@ -11,6 +11,7 @@ import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
+import { UpdatePanel } from './UpdatePanel.tsx';
 
 export type Show = 'ret' | 'real';
 const RETURNS: Show[] = ['ret', 'real'];
@@ -28,7 +29,7 @@ interface Props {
   onShow: (s: Show) => void;
   open: string;
   onOpen: (id: string) => void;
-  onBalance: (what: string) => void;
+  onChanged: () => void;
 }
 
 // On a phone only the chosen return column shows; the others hide below the md breakpoint.
@@ -50,7 +51,7 @@ function MoveButtons({ up, down, label, s }: { up?: () => void; down?: () => voi
   );
 }
 
-export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen, onBalance }: Props) {
+export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen, onChanged }: Props) {
   const [order, setOrder] = useState<Order>(view.order);
   const [reordering, setReordering] = useState(false);
   useEffect(() => setOrder(view.order), [view.order]);
@@ -153,7 +154,9 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       f={f}
                       show={show}
                       onOpen={onOpen}
-                      onBalance={onBalance}
+                      onChanged={onChanged}
+                      today={view.today}
+                      sample={view.sample}
                     />
                   ))}
                 </Fragment>
@@ -166,7 +169,9 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
   );
 }
 
-type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpen' | 'onBalance'> & {
+type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpen' | 'onChanged'> & {
+  today: string;
+  sample: boolean;
   h: HoldingView;
   src: SourceView | undefined;
   returns: View['periods'][Period]['returns'];
@@ -175,7 +180,9 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   reorder?: { up?: () => void; down?: () => void };
 };
 
-function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onBalance }: RowProps) {
+function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onChanged, today, sample }: RowProps) {
+  const [updating, setUpdating] = useState(false);
+  const [notice, setNotice] = useState('');
   const cash = h.unit === 'cash' && h.cls !== 'deposit';
   // Foreign cash shows its pair rate; lira cash and deposits have no price to show.
   const [bid, ask] = h.pair
@@ -240,7 +247,7 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
                   <Item label={s.detail.spread} value={f.pct(spread, false)} />
                 </>
               ) : (
-                bid !== '—' && <Item label={s.cols.price} value={bid} />
+                bid !== '—' && <Item label={s.cols.price} value={h.priceEdit ? `${bid} · ${s.update.yours}` : bid} />
               )}
               {h.costBasis && <Item label={s.detail.paid} value={f.money(h.costBasis[ccy], ccy)} />}
               {h.costBasis && <Item label={s.detail.gain} value={f.gain(value - h.costBasis[ccy], ccy)} />}
@@ -278,10 +285,38 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
               </div>
             )}
             {hasSpread && <p className="mt-3 text-xs text-muted-foreground">{s.detail.valuedAt}</p>}
-            {(cash || h.cls === 'fund') && (
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => onBalance(cash ? h.quote : h.id)}>
-                {s.tx.balance.save}
-              </Button>
+            {(cash || h.cls === 'fund') && !sample && !updating && (
+              <div className="mt-3 flex items-center gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setNotice('');
+                    setUpdating(true);
+                  }}
+                >
+                  {s.update.open}
+                </Button>
+                {notice && (
+                  <span role="status" className="text-sm text-muted-foreground">
+                    {notice}
+                  </span>
+                )}
+              </div>
+            )}
+            {updating && (
+              <UpdatePanel
+                h={h}
+                today={today}
+                s={s}
+                f={f}
+                onCancel={() => setUpdating(false)}
+                onDone={(message) => {
+                  setUpdating(false);
+                  setNotice(message);
+                  onChanged();
+                }}
+              />
             )}
           </TableCell>
         </TableRow>

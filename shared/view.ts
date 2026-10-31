@@ -72,6 +72,10 @@ export interface HoldingView {
   avgCost: { amount: number; ccy: Ccy } | null;
   firstBought: string | null;
   source: string | null;
+  // The day of a price the user corrected, while that is still the price in use.
+  priceEdit?: string;
+  // Every price the user corrected, newest first.
+  priceEdits?: { day: string; price: number }[];
   trades: TradeView[];
 }
 

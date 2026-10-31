@@ -6,6 +6,7 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { AssetView, EntryView, HoldingView } from '../../../shared/view.ts';
 import { api } from '../lib/api.ts';
+import { holdPreview, usePriceOn, type Enter } from '../UpdatePanel.tsx';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
 
@@ -34,14 +35,12 @@ interface Props {
   f: Format;
   today: string;
   held: HoldingView[];
-  // What the balance form opens on, when a holding sent the user here.
-  balanceFor: string;
   onChange: () => void;
 }
 
-export function Transactions({ lang, s, f, today, held, balanceFor, onChange }: Props) {
+export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   // Funds take a balance as cash does.
-  const funds = held.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker, price: h.bid[h.quote] }));
+  const funds = held.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker }));
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [error, setError] = useState('');
 
@@ -70,7 +69,7 @@ export function Transactions({ lang, s, f, today, held, balanceFor, onChange }: 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
-      <BalanceForm s={s} f={f} today={today} funds={funds} initial={balanceFor} onSet={changed} />
+      <BalanceForm s={s} f={f} today={today} funds={funds} onSet={changed} />
       <EntryForm lang={lang} s={s} f={f} today={today} held={held} onAdded={changed} />
       <Card>
         <CardHeader>
@@ -158,17 +157,17 @@ function describe(e: EntryView, f: Format, s: Strings) {
   }
 }
 
-function BalanceForm({ s, f, today, funds, initial, onSet }: { s: Strings; f: Format; today: string; funds: { id: string; ticker: string; price: number }[]; initial: string; onSet: () => void }) {
-  const [what, setWhat] = useState(initial);
-  const [by, setBy] = useState<'amount' | 'units'>('amount');
+function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Format; today: string; funds: { id: string; ticker: string }[]; onSet: () => void }) {
+  const [what, setWhat] = useState('');
+  const [by, setBy] = useState<Enter>('amount');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const fund = funds.find((x) => x.id === what);
-  const isFund = fund !== undefined;
+  const isFund = funds.some((x) => x.id === what);
+  const price = usePriceOn(isFund ? what : null, day);
   const typed = Number(amount.replace(',', '.'));
 
   const submit = async (e: FormEvent) => {
@@ -213,7 +212,7 @@ function BalanceForm({ s, f, today, funds, initial, onSet }: { s: Strings; f: Fo
           </Labelled>
           {isFund && (
             <Labelled label={s.tx.balance.by}>
-              <NativeSelect value={by} onChange={(e) => setBy(e.target.value as 'amount' | 'units')}>
+              <NativeSelect value={by} onChange={(e) => setBy(e.target.value as Enter)}>
                 <option value="amount">{s.tx.fields.amount}</option>
                 <option value="units">{s.tx.fields.qty}</option>
               </NativeSelect>
@@ -230,10 +229,8 @@ function BalanceForm({ s, f, today, funds, initial, onSet }: { s: Strings; f: Fo
               {s.tx.balance.save}
             </Button>
           </div>
-          {fund && typed > 0 && (
-            <p className="col-span-full text-sm text-muted-foreground tabular-nums">
-              {by === 'units' ? s.tx.balance.total(f.price(fund.price, 'TRY'), f.money(typed * fund.price, 'TRY', 2)) : s.tx.balance.units(f.price(fund.price, 'TRY'), f.qty(typed / fund.price))}
-            </p>
+          {isFund && typed > 0 && price !== undefined && (
+            <p className="col-span-full text-sm text-muted-foreground tabular-nums">{price === null ? s.update.noPrice : holdPreview(s, f, 'TRY', by, typed, price)}</p>
           )}
           {error && <p className="col-span-full text-sm text-loss">{error}</p>}
           {done && (

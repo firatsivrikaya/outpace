@@ -2,10 +2,10 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, entriesOf, searchAssets, setBalance, setOrder, tick, view } from './app.ts';
+import { addEntry, entriesOf, searchAssets, priceOn, setBalance, setOrder, setPrice, tick, view } from './app.ts';
 import { backUp } from './backup.ts';
 import { openLedger, openMarket } from './db.ts';
-import { DEFAULT_PROFILE, todayIn } from './domain.ts';
+import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn } from './domain.ts';
 
 // Keys such as Alpaca's live in .env.local, which never leaves the machine.
 try {
@@ -123,6 +123,14 @@ createServer(async (req, res) => {
       const t = setBalance(market, ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
       void schedule();
       return send(res, 200, { entry: t });
+    }
+    if (route === 'GET /api/v1/price') {
+      const asset = parseAssetId(url.searchParams.get('asset') ?? '');
+      return send(res, 200, { price: priceOn(market, ledger, asset, parseDay(url.searchParams.get('day') ?? '')) });
+    }
+    if (route === 'PUT /api/v1/price') {
+      setPrice(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
+      return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/order') {
       setOrder(ledger, JSON.parse(await bodyOf(req)));

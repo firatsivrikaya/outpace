@@ -16,6 +16,8 @@ export const api = {
   entries: () => call<EntryView[]>('/entries'),
   addEntry: (entry: Record<string, unknown>) => call('/entries', { method: 'POST', body: JSON.stringify(entry) }),
   setBalance: (balance: { ccy?: string; asset?: string; amount?: number; units?: number; day: string }) => call<{ entry: unknown }>('/balance', { method: 'POST', body: JSON.stringify(balance) }),
+  priceOn: (asset: string, day: string) => call<{ price: number | null }>(`/price?asset=${encodeURIComponent(asset)}&day=${day}`),
+  setPrice: (price: { asset: string; day: string; price: number | null }) => call('/price', { method: 'PUT', body: JSON.stringify(price) }),
   setOrder: (order: Order) => call('/order', { method: 'PUT', body: JSON.stringify(order) }),
   removeEntry: (id: string) => call(`/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

@@ -250,6 +250,9 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Reorder mode
 - An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
 
+### Update panel
+- A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**; cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
+
 ### Transaction forms
 - **Set balance** comes first, an outline-button card: fund or currency, what you hold, date. **Add a transaction** follows, with fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
 

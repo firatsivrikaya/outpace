@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, setBalance } from './app.ts';
+import { addEntry, setBalance, setPrice } from './app.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';
@@ -75,5 +75,37 @@ describe('setting a fund\'s balance', () => {
   it('refuses anything but a fund', () => {
     const s = setup();
     expect(() => setBalance(s.market, s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', amount: 5 }, 'b')).toThrow('Only funds and cash');
+  });
+});
+
+describe('correcting a fund\'s price', () => {
+  const fund: Asset = { id: 'TEFAS:ABC' as AssetId, market: 'TEFAS', symbol: 'ABC', quote: 'TRY', unit: 'share', names: { en: 'ABC', tr: 'ABC' }, priceSeries: 'TEFAS:ABC' };
+  const setup = () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(fund);
+    market.putPoints('TEFAS:ABC', [{ day: '2026-01-05' as never, bid: 2 }, { day: '2026-01-06' as never, bid: 10 }]);
+    addEntry(market, ledger, { kind: 'buy', day: '2026-01-05', ccy: 'TRY', asset: fund.id, qty: 100, price: 2, fee: 0, funding: 'external' }, 'a');
+    return { market, ledger };
+  };
+  const balance = ({ market, ledger }: ReturnType<typeof setup>) => setBalance(market, ledger, { asset: fund.id, day: '2026-01-06', amount: 200 }, 'b');
+
+  it('uses the corrected price: 100 units at ₺2.50, set to ₺200, sells 20', () => {
+    const s = setup();
+    setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 2.5 });
+    expect(balance(s)).toMatchObject({ kind: 'sell', qty: 20, price: 2.5 });
+  });
+
+  it('goes back to the source when the correction is cleared', () => {
+    const s = setup();
+    setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 2.5 });
+    setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: null });
+    expect(balance(s)).toMatchObject({ qty: 80, price: 10 });
+  });
+
+  it('refuses a price of zero, and anything but a fund', () => {
+    const s = setup();
+    expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 0 })).toThrow('above zero');
+    expect(() => setPrice(s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', price: 5 })).toThrow('fund');
   });
 });

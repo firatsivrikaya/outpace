@@ -112,6 +112,12 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   for (const t of deposits) {
     market.prices.set(depositAsset(t).id, series('step', accrual(t)));
   }
+  const edits = priceEditsOf(ledger);
+  for (const id of Object.keys(edits)) {
+    if (market.prices.has(id as AssetId)) {
+      market.prices.set(id as AssetId, fundSeries(store, ledger, id as AssetId));
+    }
+  }
   // Each benchmark is measured in its own currency. An index whose prices have not arrived yet is left out.
   const index = (id: string, en: string, tr: string, symbol: string): Benchmark[] => {
     const closes = store.points(closesOf(symbol));
@@ -138,6 +144,11 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     periods[r.period] = { t0: r.t0, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
   }
 
+  const editedDay = (id: AssetId) => {
+    const day = market.prices.get(id)?.points.filter((p) => p.day <= today).at(-1)?.day;
+    const all = Object.entries(edits[id] ?? {}).map(([d, price]) => ({ day: d, price })).sort((a, b) => (a.day < b.day ? 1 : -1));
+    return all.length === 0 ? {} : { priceEdits: all, ...(day && edits[id]?.[day] !== undefined ? { priceEdit: day } : {}) };
+  };
   const holdings: HoldingView[] = latest.holdings.map((h) => {
       const a = byId.get(h.assetId)!;
       const p = held.get(a.id);
@@ -161,6 +172,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
         firstBought: a.market === 'CASH' ? null : (p?.firstBought ?? null),
         // Foreign cash moves with the TCMB rate that prices it.
         source: a.market === 'CASH' ? (foreignCash(a) ? tcmb.id : null) : pricing(a).source,
+        ...editedDay(a.id),
         trades: p?.trades ?? [],
       };
     });
@@ -221,6 +233,40 @@ export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse(
 
 // A manual entry. The server gives it its id, and a TEFAS or BIST code it hasn't seen joins the catalog: there is
 // no list of either to check against, so the price feed finds out whether the code is real.
+const priceEditsOf = (ledger: Ledger) => ledger.pref<Record<string, Record<string, number>>>('prices', {});
+
+// TEFAS's prices with the user's corrections on the days they made them, so the next published price takes over.
+function fundSeries(store: MarketDb, ledger: Ledger, asset: AssetId) {
+  const edits = priceEditsOf(ledger)[asset] ?? {};
+  return series('step', [...store.points(asset).filter((p) => edits[p.day] === undefined), ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]);
+}
+
+// The price a day uses, corrections included. Null before the fund's first price.
+export function priceOn(market: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
+  const known = fundSeries(market, ledger, asset);
+  return known.points.some((p) => p.day <= day) ? at(known, day).bid : null;
+}
+
+export function setPrice(ledger: Ledger, body: Record<string, unknown>) {
+  const asset = parseAssetId(String(body.asset));
+  const day = parseDay(String(body.day));
+  if (!asset.startsWith('TEFAS:')) {
+    throw new Error('Only a fund\'s price can be corrected');
+  }
+  const edits = priceEditsOf(ledger);
+  const days = { ...edits[asset] };
+  if (body.price === null) {
+    delete days[day];
+  } else {
+    const price = Number(body.price);
+    if (!(price > 0)) {
+      throw new Error('A price is above zero');
+    }
+    days[day] = price;
+  }
+  ledger.setPref('prices', { ...edits, [asset]: days });
+}
+
 // Units held at the end of a day, grown through any splits.
 function heldOn(market: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
   const [m, symbol] = asset.split(':');
@@ -274,7 +320,7 @@ export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string
     if (!asset.startsWith('TEFAS:')) {
       throw new Error('Only funds and cash take a balance');
     }
-    const { bid: price } = at(series('step', market.points(asset)), day);
+    const { bid: price } = at(fundSeries(market, ledger, asset), day);
     const difference = (body.units === undefined ? target / price : target) - heldOn(market, ledger, asset, day);
     if (Math.abs(difference * price) < 0.005) {
       return null;

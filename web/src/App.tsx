@@ -89,7 +89,6 @@ export function App() {
   const [show, setShow] = useState<Show>(pick('show', ['ret', 'real'] as const, 'ret'));
   // The view decides which currencies exist; a choice it doesn't offer falls back to home.
   const [chosen, setCcy] = useState<Ccy | null>(params.get('ccy') ?? stored('ccy'));
-  const [balanceFor, setBalanceFor] = useState('');
   const [open, setOpen] = useState(params.get('open') ?? '');
   const [theme, setTheme] = useTheme(savedTheme());
   const s = STRINGS[lang];
@@ -167,11 +166,11 @@ export function App() {
         </p>
       )}
       {page === '/transactions' ? (
-        <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} held={view?.holdings ?? []} balanceFor={balanceFor} onChange={() => void reload()} />
+        <Transactions lang={lang} s={s} f={f} today={view?.today ?? new Date().toISOString().slice(0, 10)} held={view?.holdings ?? []} onChange={() => void reload()} />
       ) : page === '/assets' ? (
         <Assets lang={lang} s={s} />
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} onBalance={(what) => { setBalanceFor(what); go('/transactions'); }} />
+        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}
@@ -225,10 +224,10 @@ interface OverviewProps {
   open: string;
   setOpen: (id: string) => void;
   go: (to: string) => void;
-  onBalance: (what: string) => void;
+  onChanged: () => void;
 }
 
-function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onBalance }: OverviewProps) {
+function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onChanged }: OverviewProps) {
   const s = STRINGS[lang];
   const f = useMemo(() => formatter(lang), [lang]);
   const tot = view.periods[period];
@@ -310,7 +309,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         </Alert>
       )}
 
-      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onBalance={onBalance} />
+      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onChanged={onChanged} />
 
       <footer className="space-y-2">
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
