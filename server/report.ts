@@ -3,7 +3,7 @@ import { addDays, addMonths, inEach, msOfDay, type Asset, type AssetId, type Ccy
 import { expand, inside, type Posting, type Scope } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
 import { shadow, yearlyReturn, type Flow } from './outpace.ts';
-import { DUST, grownBy, positions, type Position, type Splits } from './positions.ts';
+import { DUST, grownBetween, grownBy, positions, splitBasis, type Position, type Splits } from './positions.ts';
 import { dayReturn } from './returns.ts';
 import { at, FLAT, pricedDay, type Series } from './series.ts';
 import type { Measured, Money } from '../shared/view.ts';
@@ -111,12 +111,9 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
 
   const byHolding = holdingPostings(postings);
   const qtyOn = remembered((id: AssetId, day: Day) => {
-    // A split counts from the first price after it. New York opens hours after Istanbul's day starts, and doubling the
-    // shares against the old price would double the value until then.
-    const prices = market.prices.get(id);
-    const basis = prices ? pricedDay(prices, day) : day;
+    const basis = splitBasis(market.prices.get(id), day);
     const splits = market.splits?.get(id);
-    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + (p.qty * grownBy(splits, p.day, basis)) / grownBy(splits, basis, p.day) : q), 0);
+    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + p.qty * grownBetween(splits, p.day, basis) : q), 0);
   });
 
   const assetsIn = (scope: Scope) => assets.filter((a) => scope === null || a.id === scope);
@@ -148,7 +145,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
 
   const generalFees = inWindow.filter((p) => p.account.kind === 'expense' && p.account.of === null);
 
-  const held = period === 'all' ? positions(assets, counted, convert, [...new Set([home, 'USD', ...display])], market.splits, t1) : new Map<AssetId, Position>();
+  const held = period === 'all' ? positions(assets, counted, convert, [...new Set([home, 'USD', ...display])], market.splits, t1, (id) => splitBasis(market.prices.get(id), t1)) : new Map<AssetId, Position>();
 
   const yearLong = inForAYear(flowsOf(all, home), t1);
   return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays, generalFees, held, yearLong };

@@ -9,7 +9,7 @@ import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
-import { positions } from './positions.ts';
+import { positions, splitBasis } from './positions.ts';
 import { fundSeries, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
 import { buildReport } from './report.ts';
 import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
@@ -95,7 +95,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
-  const held = positions(assets, txns, convert, display, splits, today);
+  const held = positions(assets, txns, convert, display, splits, today, (id) => splitBasis(market.prices.get(id), today));
   const rate = (ccy: string) => {
     const { bid, ask } = at(fx[ccy], today);
     return { bid, ask };

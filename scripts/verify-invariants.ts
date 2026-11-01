@@ -754,11 +754,11 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'L3-lag',
       invariant: 'Open lots sum to the quantity the report shows on an ex-date whose first post-split price has not arrived.',
       harm: 'The holdings row pairs the old quantity and old price with an average cost already cut by the split.',
-      covers: 'positions grow(FOREVER) against qtyOn pricedDay basis',
+      covers: 'positions basis against qtyOn pricedDay basis',
       cases: lagged,
       broken: (s) => {
-        const { assets } = dressed(s);
-        const held = positions(assets, countedIn(s), converter(s.fx, PROFILE.home), PROFILE.display, s.splits, s.today);
+        const { assets, market } = dressed(s);
+        const held = positions(assets, countedIn(s), converter(s.fx, PROFILE.home), PROFILE.display, s.splits, s.today, (id) => pricedDay(market.prices.get(id)!, s.today));
         const h = report(s, 'all').holdings.find((x) => x.assetId === STOCK);
         const lots = (held.get(STOCK)?.lots ?? []).reduce((sum, lot) => sum + lot.qty, 0);
         const qty = h?.qty ?? 0;
@@ -926,7 +926,6 @@ const checks: Check<any>[] = [
 // still has one here prints PASS, so nothing hides it.
 const FINDINGS: Record<string, string> = {
   'R1-lag': 'F1: a sale on an ex-date before its first price goes negative',
-  'L3-lag': 'F2: lots count a split before the report does',
 };
 
 const results = [];

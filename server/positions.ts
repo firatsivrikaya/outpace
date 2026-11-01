@@ -1,7 +1,7 @@
 import { BALANCE, inEach, type Asset, type AssetId, type Ccy, type Day, type Txn } from './domain.ts';
 import { depositAsset, expand } from './ledger.ts';
 import type { Convert } from './money.ts';
-import type { Point } from './series.ts';
+import { pricedDay, type Point, type Series } from './series.ts';
 import type { Money, SaleView, TradeView } from '../shared/view.ts';
 
 // Fractional shares add up to a little float noise.
@@ -17,6 +17,11 @@ const FOREVER = '9999-12-31' as Day;
 export type Splits = Map<AssetId, Point[]>;
 export const grownBy = (splits: Point[] | undefined, from: Day, to: Day) =>
   (splits ?? []).reduce((k, s) => (s.day > from && s.day <= to ? k * s.bid : k), 1);
+export const grownBetween = (splits: Point[] | undefined, from: Day, to: Day) => grownBy(splits, from, to) / grownBy(splits, to, from);
+
+// A split counts from the first price after it. New York opens hours after Istanbul's day starts, and doubling the
+// shares against the old price would double the value until then.
+export const splitBasis = (prices: Series | undefined, day: Day) => (prices ? pricedDay(prices, day) : day);
 
 // Shares still held from one buy. Costs are per share, without fees, as brokers show them.
 export interface Lot {
@@ -46,6 +51,7 @@ interface Terms {
   convert: Convert;
   display: Ccy[];
   splits: Splits;
+  basis: (id: AssetId) => Day;
   shown: (amount: number, ccy: Ccy, day: Day) => Money;
 }
 
@@ -133,10 +139,10 @@ function applyCash(open: Map<AssetId, Open>, txns: Txn[], until: Day, { shown }:
   }
 }
 
-function positionOf(id: AssetId, p: Open, quote: Ccy | undefined, { display, splits }: Terms): Position {
+function positionOf(id: AssetId, p: Open, quote: Ccy | undefined, { display, splits, basis }: Terms): Position {
   const firstBought = p.openedOn ?? p.lots[0]?.day ?? (p.trades[0]?.day as Day);
   const lots = p.lots.map((lot) => {
-    const k = grownBy(splits.get(id), lot.day, FOREVER);
+    const k = grownBetween(splits.get(id), lot.day, basis(id));
     return { ...lot, qty: lot.qty * k, cost: lot.cost / k, shown: inEach(display, (c) => lot.shown[c] / k) };
   });
   const qty = lots.reduce((sum, lot) => sum + lot.qty, 0);
@@ -152,9 +158,9 @@ function positionOf(id: AssetId, p: Open, quote: Ccy | undefined, { display, spl
 
 // Each asset's buys and sells, and the lots still open: first in, first out, as US brokers count them. Entries only
 // have a day, and lots leave oldest first, so a day's buys going before its sells gives the same lots.
-export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map(), until: Day = FOREVER) {
+export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map(), until: Day = FOREVER, basis: (id: AssetId) => Day = () => FOREVER) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
-  const terms: Terms = { convert, display, splits, shown: (amount, ccy, day) => inEach(display, (c) => convert(amount, ccy, c, day)) };
+  const terms: Terms = { convert, display, splits, basis, shown: (amount, ccy, day) => inEach(display, (c) => convert(amount, ccy, c, day)) };
   const open = new Map<AssetId, Open>();
   for (const t of txns.filter((x) => x.day <= until).sort(buysFirst)) {
     if (t.kind === 'depositOpen') {
