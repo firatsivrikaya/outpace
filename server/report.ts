@@ -6,7 +6,7 @@ import { shadow, yearlyReturn, type Flow } from './outpace.ts';
 import { DUST, grownBy, positions, type Position, type Splits } from './positions.ts';
 import { dayReturn } from './returns.ts';
 import { at, FLAT, pricedDay, type Series } from './series.ts';
-import type { Measured } from '../shared/view.ts';
+import type { Measured, Money } from '../shared/view.ts';
 
 export interface Market {
   prices: Map<AssetId, Series>;
@@ -146,10 +146,12 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
   const depositsNotEnteredOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
   const cashDays = [...new Set(inWindow.filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:')).map((p) => p.day))];
 
+  const generalFees = inWindow.filter((p) => p.account.kind === 'expense' && p.account.of === null);
+
   const held = period === 'all' ? positions(assets, counted, convert, [...new Set([home, 'USD', ...display])], market.splits, t1) : new Map<AssetId, Position>();
 
   const yearLong = inForAYear(flowsOf(all, home), t1);
-  return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays, held, yearLong };
+  return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays, generalFees, held, yearLong };
 }
 
 // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
@@ -259,7 +261,7 @@ const unpricedSymbols = (txns: Txn[], priced: (id: AssetId) => boolean) =>
 
 export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchmarks: Benchmark[], period: Period, today: Day, profile: Profile) {
   const book = openBook(assets, txns, market, period, today, profile);
-  const { t0, t1, firstDay, home, display, yearLong, convert, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf } = book;
+  const { t0, t1, firstDay, home, display, yearLong, convert, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, generalFees } = book;
   const portfolio: Portfolio = {
     period,
     t0,
@@ -290,9 +292,12 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
       };
     });
 
-  const moved = assets
+  const moved: { assetId: AssetId | null; gain: Money }[] = assets
     .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf(a.id, home).length > 0))
     .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against(book, a.id, c, FLAT).gain) }));
+  if (generalFees.length > 0) {
+    moved.push({ assetId: null, gain: inEach(display, (c) => -generalFees.reduce((sum, p) => sum + convert(p.amount, p.ccy, c, p.day), 0)) });
+  }
 
   return {
     period,

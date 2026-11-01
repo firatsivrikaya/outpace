@@ -42,6 +42,8 @@ const CLASS_OF: Record<string, ClassId> = {
   BATS: 'us',
 };
 
+const FEES_ROW = { id: 'fees', ticker: 'Fees', label: { en: 'Fees', tr: 'Ücretler' } };
+
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
 export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
   const { home, display } = profile;
@@ -112,7 +114,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
       returns: r.returns,
       benchmarks: r.benchmarks,
       holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])),
-      moved: r.moved.map((m) => ({ id: m.assetId, ...tickerOf(byId.get(m.assetId)!), gain: m.gain })),
+      moved: r.moved.map((m) => (m.assetId === null ? { ...FEES_ROW, gain: m.gain } : { id: m.assetId, ...tickerOf(byId.get(m.assetId)!), gain: m.gain })),
     };
   }
 

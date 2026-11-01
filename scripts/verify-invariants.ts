@@ -927,7 +927,6 @@ const checks: Check<any>[] = [
 const FINDINGS: Record<string, string> = {
   'R1-lag': 'F1: a sale on an ex-date before its first price goes negative',
   'L3-lag': 'F2: lots count a split before the report does',
-  G3: 'F4: a fee with no asset is in no asset\'s gain',
 };
 
 const results = [];
