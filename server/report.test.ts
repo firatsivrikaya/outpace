@@ -550,6 +550,28 @@ describe('money that joins on a day it can\'t be priced at the close', () => {
   });
 });
 
+describe('a day money joins while the dollar moves', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2026-01-01', 100], ['2026-03-05', 120]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40], ['2026-03-05', 50]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2024-01-01', 100], ['2026-01-01', 110]])),
+  };
+  const returns = (paid: number) => buildReport([fund], [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-03-05', 'buy', 10, paid)], market, [], 'm', d('2026-03-10'), TR).returns;
+
+  it('reads the same in dollars as in lira over the rate, when ₺110 was a fair price: 1.20 × 40/50', () => {
+    const { home, usd } = returns(110);
+    expect(home.ret).toBeCloseTo(0.2, 12);
+    expect(usd.ret).toBeCloseTo(1.2 * (40 / 50) - 1, 12);
+  });
+
+  it('does the same when ₺130 was more than fair and the new money lost at once', () => {
+    const { home, usd } = returns(130);
+    expect(1 + usd.ret!).toBeCloseTo((1 + home.ret!) * (40 / 50), 12);
+    expect(home.ret).toBeLessThan(0.2);
+  });
+});
+
 describe('a fee that names no asset', () => {
   const fund = asset('TEFAS:AAA', 'share');
   const market: Market = {

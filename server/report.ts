@@ -171,10 +171,10 @@ function gainOnMostAtWork(book: Book, gain: number, worth: number, ccy: Ccy) {
   return most > 0 ? Math.max(gain / mostGrownByYardstick, -1) : null;
 }
 
-function timeWeighted({ t0, t1, valueOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays }: Book, scope: Scope, ccy: Ccy, s: Series) {
+function timeWeighted({ t0, t1, home, valueOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays }: Book, scope: Scope, ccy: Ccy, s: Series) {
   const moves = movesOf(scope, ccy);
-  const owed = (day: Day) => (scope === null ? depositsNotEnteredOn(day, ccy) : 0);
-  const at0 = (day: Day) => valueOf(scope, day, ccy) + owed(day);
+  const owed = (day: Day, c = ccy) => (scope === null ? depositsNotEnteredOn(day, c) : 0);
+  const at0 = (day: Day, c = ccy) => valueOf(scope, day, c) + owed(day, c);
   const debtDays = scope === null ? cashDays.filter((day) => owed(day) !== owed(addDays(day, -1))) : [];
   const moved = new Set([...moves.keys(), ...debtDays]);
   const marks = [...new Set([t0, ...[...moved].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
@@ -200,8 +200,9 @@ function timeWeighted({ t0, t1, valueOf, movesOf, holdingsFromValuedAt, deposits
       continue;
     }
     const carried = money.cameIn > 0 ? holdingsFromValuedAt(scope, before, day, ccy) : start;
+    const inHome = { start: at0(before, home), carried: holdingsFromValuedAt(scope, before, day, home) };
     const yardstick = firstMoney ? 1 : at(s, day).bid / at(s, before).bid;
-    grown = (grown ?? 1) * (dayReturn({ ...money, carried }) / yardstick);
+    grown = (grown ?? 1) * (dayReturn({ ...money, carried, inHome }) / yardstick);
   }
   return grown === null ? null : grown - 1;
 }
