@@ -249,7 +249,7 @@ describe('the overview', () => {
 
   it('draws the chart, reads a day with the keyboard, and hides it on Today', async () => {
     await page.goto(app.url);
-    const chart = page.getByRole('img', { name: /Gain over time/ });
+    const chart = page.getByRole('img', { name: /Ahead or behind/ });
     await chart.waitFor();
     await chart.focus();
     await page.keyboard.press('ArrowLeft');
@@ -265,18 +265,18 @@ describe('the overview', () => {
   it('starts the phone chart simple, and turns a line on with its name', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${app.url}/?sample`);
-    const spx = page.getByRole('button', { name: 'S&P 500' });
-    await spx.waitFor();
-    expect(await spx.getAttribute('aria-pressed')).toBe('false');
-    await spx.click();
-    expect(await spx.getAttribute('aria-pressed')).toBe('true');
+    const bist = page.getByRole('button', { name: 'BIST 100' });
+    await bist.waitFor();
+    expect(await bist.getAttribute('aria-pressed')).toBe('false');
+    await bist.click();
+    expect(await bist.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('reads any day in the list beside the chart, with the keyboard', async () => {
     await page.goto(`${app.url}/?sample`);
-    const chart = page.getByRole('img', { name: /Gain over time/ });
+    const chart = page.getByRole('img', { name: /Ahead or behind/ });
     await chart.waitFor();
-    const portfolio = page.getByRole('button', { name: 'Your portfolio' });
+    const portfolio = page.getByRole('button', { name: 'Turkish inflation' });
     const today = await portfolio.textContent();
     await chart.focus();
     for (let i = 0; i < 20; i++) {
@@ -456,9 +456,9 @@ describe('the overview', () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const touch = await context.newPage();
     await touch.goto(`${app.url}/?sample&lang=en`);
-    const chart = touch.getByRole('img', { name: /Gain over time/ });
+    const chart = touch.getByRole('img', { name: /Ahead or behind/ });
     await chart.scrollIntoViewIfNeeded();
-    const portfolio = touch.getByRole('button', { name: 'Your portfolio' });
+    const portfolio = touch.getByRole('button', { name: 'Turkish inflation' });
     const today = await portfolio.textContent();
     const onLine = await touch.evaluate<{ x: number; y: number }>(`(() => {
       const svg = document.querySelector('svg[role=img]');

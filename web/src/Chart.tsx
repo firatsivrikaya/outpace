@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { Ccy, ChartView, Names } from '../../shared/view.ts';
 import type { Format } from './lib/format.ts';
+import { Signed } from './bits.tsx';
 import type { Lang, Strings } from './lib/i18n.ts';
 
 const HEIGHT = 300;
@@ -8,7 +9,7 @@ const TOP = 8;
 const BOTTOM = 24;
 const LEFT = 60;
 const RIGHT = 8;
-const NARROW = 620;
+const MONEY_THERE = 0.1;
 const COLORS: Record<string, string> = {
   cpi: 'var(--series-1)',
   uscpi: 'var(--series-1)',
@@ -37,7 +38,6 @@ interface Line {
   name: string;
   color: string;
   points: number[];
-  strong?: boolean;
 }
 
 interface Props {
@@ -78,18 +78,17 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
     return () => observer.disconnect();
   }, []);
 
+  const invested = chart.lines[ccy].invested;
+  const start = Math.max(0, invested.findIndex((v) => v >= MONEY_THERE * invested[invested.length - 1]));
+  const days = chart.days.slice(start);
+
   const lines = useMemo(() => {
     const data = chart.lines[ccy];
-    const gain = (points: number[]) => points.map((v, i) => v - data.invested[i]);
-    const benchmark = (id: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: gain(data.benchmarks[id]) }] : []);
-    return [
-      { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: gain(data.value), strong: true },
-      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap(benchmark),
-    ] as Line[];
-  }, [chart, ccy, inflationId, moneyId, names, lang, s]);
+    const youAgainst = (points: number[]) => data.value.map((v, i) => v - points[i]).slice(start);
+    return [inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap((id): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: youAgainst(data.benchmarks[id]) }] : []));
+  }, [chart, ccy, start, inflationId, moneyId, names, lang]);
 
-  // Only the essentials start in colour, and fewer on a phone. Choices stay on this device.
-  const off = new Set(picked ?? (width > 0 && width < NARROW ? ['spx', 'ndx', ...OFF_AT_FIRST] : OFF_AT_FIRST));
+  const off = new Set(picked ?? OFF_AT_FIRST);
   const toggle = (id: string) => {
     const next = off.has(id) ? [...off].filter((x) => x !== id) : [...off, id];
     setPicked(next);
@@ -106,7 +105,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const ticks = ticksFor(low, Math.max(...every)).filter((t) => t >= low);
   const high = ticks.at(-1)!;
   const right = width - RIGHT;
-  const last = chart.days.length - 1;
+  const last = days.length - 1;
   const x = (i: number) => LEFT + ((right - LEFT) * i) / last;
   const y = (v: number) => TOP + ((HEIGHT - TOP - BOTTOM) * (high - v)) / (high - low || 1);
   const pathOf = (points: number[]) => points.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
@@ -145,7 +144,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium">{s.chart.title}</h2>
-        <p className="text-xs text-muted-foreground tabular-nums">{f.date(chart.days[day])}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">{f.date(days[day])}</p>
       </div>
       <div className="grid gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,1fr)_15rem]">
         <div ref={box} className="min-w-0" style={{ height: HEIGHT }}>
@@ -168,16 +167,16 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
               </clipPath>
               {ticks.map((t) => (
                 <g key={t}>
-                  <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--muted-foreground)' : 'var(--border)'} />
+                  <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--foreground)' : 'var(--border)'} strokeWidth={t === 0 ? 2.5 : 1} />
                   <text x={LEFT - 8} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
-                    {short(t)}
+                    {t === 0 ? s.chart.you : short(t)}
                   </text>
                 </g>
               ))}
               {dates.map((i, n) => (
                 <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={n === 0 ? 'start' : n === 3 ? 'end' : 'middle'} className="fill-muted-foreground text-[11px]">
-                  {f.shortDate(chart.days[i])}
-                  {chart.days.length > 60 ? ` ${chart.days[i].slice(2, 4)}` : ''}
+                  {f.shortDate(days[i])}
+                  {days.length > 60 ? ` ${days[i].slice(2, 4)}` : ''}
                 </text>
               ))}
               <g clipPath={`url(#${CSS.escape(plot)})`}>
@@ -188,7 +187,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                     fill="none"
                     stroke={stroke(l)}
                     opacity={fade(l)}
-                    strokeWidth={l.id === focus ? 3 : l.strong ? 2.5 : off.has(l.id) ? 1 : 2}
+                    strokeWidth={l.id === focus ? 3 : off.has(l.id) ? 1 : 2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     className="transition-opacity"
@@ -209,6 +208,14 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                   />
                 ))}
               </g>
+              <text x={LEFT + 6} y={TOP + 12} className="fill-muted-foreground text-[11px]">
+                {s.chart.youAhead}
+              </text>
+              {low < 0 && (
+                <text x={LEFT + 6} y={HEIGHT - BOTTOM - 6} className="fill-muted-foreground text-[11px]">
+                  {s.chart.youBehind}
+                </text>
+              )}
               {at !== null && (
                 <g>
                   <line x1={x(at)} x2={x(at)} y1={TOP} y2={HEIGHT - BOTTOM} stroke="var(--muted-foreground)" />
@@ -236,16 +243,17 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                   onClick={() => toggle(l.id)}
                 >
                   <svg width="16" height="10" className="shrink-0" aria-hidden>
-                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={l.strong ? 3 : 2} strokeLinecap="round" />
+                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={2} strokeLinecap="round" />
                   </svg>
-                  <span className={`min-w-0 truncate text-left ${l.strong ? 'font-medium' : ''}`}>{l.name}</span>
+                  <span className="min-w-0 truncate text-left">{l.name}</span>
                   {on && (
                     <span className="ml-auto shrink-0 tabular-nums">
                       <span className="lg:hidden">
-                        {l.points[day] > 0 ? '+' : ''}
-                        {short(l.points[day])}
+                        <Signed value={l.points[day]} text={`${l.points[day] > 0 ? '+' : ''}${short(l.points[day])}`} />
                       </span>
-                      <span className="hidden lg:inline">{f.gain(l.points[day], ccy)}</span>
+                      <span className="hidden lg:inline">
+                        <Signed value={l.points[day]} text={f.gain(l.points[day], ccy)} />
+                      </span>
                     </span>
                   )}
                 </button>
