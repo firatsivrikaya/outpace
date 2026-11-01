@@ -5,6 +5,7 @@ import { addEntry } from './entries.ts';
 import { closesOf, splitsOf } from './feeds/alpaca.ts';
 import { CPI_SERIES } from './feeds/cpi.ts';
 import { FX_SERIES } from './feeds/tcmb.ts';
+import { DEFAULT_LIMITS } from './risks.ts';
 import { view } from './view.ts';
 
 const d = (s: string) => s as Day;
@@ -18,6 +19,26 @@ const setup = () => {
   market.putPoints(CPI_SERIES, [{ day: d('2025-01-01'), bid: 100 }, { day: d('2026-01-01'), bid: 130 }]);
   return { market, ledger };
 };
+
+describe('stored choices that no longer parse', () => {
+  it('fall back, and the view still answers', () => {
+    const { market, ledger } = setup();
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 1000 }, 'money');
+    ledger.setPref('limits', { holding: 'lots', cls: 0.5, currency: 0.6 });
+    ledger.setPref('targets', { fund: 0.2 });
+    ledger.setPref('ui', ['tr']);
+    ledger.setPref('order', { classes: 'gold', holdings: [] });
+    ledger.setPref('prices', { 'TEFAS:AAA': 'high' });
+    const { limits, targets, ui, order } = view(market, ledger, DEFAULT_PROFILE, NOW);
+    expect({ limits, targets, ui, order }).toEqual({ limits: DEFAULT_LIMITS, targets: {}, ui: {}, order: { classes: [], holdings: [] } });
+  });
+
+  it('keeps a screen choice it can read and drops the rest', () => {
+    const { market, ledger } = setup();
+    ledger.setPref('ui', { lang: 'tr', period: 'a value far too long', stale: 'x' });
+    expect(view(market, ledger, DEFAULT_PROFILE, NOW).ui).toEqual({ lang: 'tr' });
+  });
+});
 
 describe('what moved, as the screen gets it', () => {
   it('names a fee with no asset as Fees, in both languages and every currency', () => {

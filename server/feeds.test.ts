@@ -524,22 +524,19 @@ describe('a preference', () => {
     expect(ledger.pref('size', positive, 3)).toBe(3);
     ledger.setPref('size', 5);
     expect(ledger.pref('size', positive, 3)).toBe(5);
-    ledger.setPref('size', 'big');
-    expect(() => ledger.pref('size', positive, 3)).toThrow('Not a positive number');
   });
 
-  it('still reads with no parser', () => {
+  it('falls back when the stored value no longer parses', () => {
     const ledger = openLedger(':memory:');
-    expect(ledger.pref<{ a: number }>('thing', { a: 1 })).toEqual({ a: 1 });
-    ledger.setPref('thing', { a: 2 });
-    expect(ledger.pref<{ a: number }>('thing', { a: 1 })).toEqual({ a: 2 });
+    ledger.setPref('size', 'big');
+    expect(ledger.pref('size', positive, 3)).toBe(3);
   });
 
-  it('a stored price correction that is no price is refused by name', () => {
+  it('treats a stored price correction that is no price as no corrections', () => {
     const ledger = openLedger(':memory:');
     expect(priceEditsOf(ledger)).toEqual({});
     ledger.setPref('prices', { 'TEFAS:AAA': { '2026-01-05': 0 } });
-    expect(() => priceEditsOf(ledger)).toThrow('Price correction for TEFAS:AAA on 2026-01-05');
+    expect(priceEditsOf(ledger)).toEqual({});
   });
 });
 

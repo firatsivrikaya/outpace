@@ -1,5 +1,6 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
+import { asList, asObject, asText } from './feeds/feed.ts';
 import { expand } from './ledger.ts';
 import { DUST, grownBy } from './positions.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
@@ -148,50 +149,67 @@ export function removeEntry(market: MarketDb, ledger: Ledger, id: string) {
   ledger.remove(id);
 }
 
-export const limitsOf = (ledger: Ledger) => ledger.pref<Limits>('limits', DEFAULT_LIMITS);
-
-export function setLimits(ledger: Ledger, body: Record<string, unknown>) {
-  const { holding, cls, currency } = body;
+function parseLimits(raw: unknown): Limits {
+  const { holding, cls, currency } = asObject(raw, 'Limits');
   const fine = (v: unknown): v is number => typeof v === 'number' && v > 0 && v <= 1;
   if (!fine(holding) || !fine(cls) || !fine(currency)) {
     throw new Error('A limit is between 1 and 100');
   }
-  ledger.setPref('limits', { holding, cls, currency });
+  return { holding, cls, currency };
 }
 
-export const targetsOf = (ledger: Ledger) => ledger.pref<Targets>('targets', {});
+export const limitsOf = (ledger: Ledger) => ledger.pref('limits', parseLimits, DEFAULT_LIMITS);
 
-export function setTargets(ledger: Ledger, body: Record<string, unknown>) {
-  const entries = Object.entries(body);
-  if (entries.some(([cls, v]) => !CLASSES.includes(cls as ClassId) || typeof v !== 'number' || !(v >= 0 && v <= 1))) {
-    throw new Error('A target is a class and a share between 0 and 100');
+export function setLimits(ledger: Ledger, body: Record<string, unknown>) {
+  ledger.setPref('limits', parseLimits(body));
+}
+
+const isClass = (cls: string): cls is ClassId => (CLASSES as string[]).includes(cls);
+
+function parseTargets(raw: unknown): Targets {
+  const chosen: Targets = {};
+  for (const [cls, v] of Object.entries(asObject(raw, 'Targets'))) {
+    if (!isClass(cls) || typeof v !== 'number' || !(v >= 0 && v <= 1)) {
+      throw new Error('A target is a class and a share between 0 and 100');
+    }
+    if (v > 0) {
+      chosen[cls] = v;
+    }
   }
-  const chosen = entries.filter(([, v]) => (v as number) > 0);
-  const total = chosen.reduce((sum, [, v]) => sum + (v as number), 0);
-  if (chosen.length > 0 && Math.abs(total - 1) > 1e-6) {
+  const shares = Object.values(chosen);
+  if (shares.length > 0 && Math.abs(shares.reduce((sum, v) => sum + v, 0) - 1) > 1e-6) {
     throw new Error('Targets must add up to 100');
   }
-  ledger.setPref('targets', Object.fromEntries(chosen));
+  return chosen;
+}
+
+export const targetsOf = (ledger: Ledger) => ledger.pref('targets', parseTargets, {});
+
+export function setTargets(ledger: Ledger, body: Record<string, unknown>) {
+  ledger.setPref('targets', parseTargets(body));
 }
 
 const UI_KEYS = ['lang', 'theme', 'period', 'show', 'ccy'];
 
-export const uiOf = (ledger: Ledger) => ledger.pref<Record<string, string>>('ui', {});
+const parseUi = (raw: unknown): Record<string, string> =>
+  Object.fromEntries(Object.entries(asObject(raw, 'Screen choices')).flatMap(([k, v]) => (UI_KEYS.includes(k) && typeof v === 'string' && v.length <= 8 ? [[k, v]] : [])));
+
+export const uiOf = (ledger: Ledger) => ledger.pref('ui', parseUi, {});
 
 export function setUi(ledger: Ledger, body: Record<string, unknown>) {
-  const kept = Object.entries(body).filter(([k, v]) => UI_KEYS.includes(k) && typeof v === 'string' && v.length <= 8);
-  ledger.setPref('ui', { ...uiOf(ledger), ...Object.fromEntries(kept) });
+  ledger.setPref('ui', { ...uiOf(ledger), ...parseUi(body) });
 }
 
-export const orderOf = (ledger: Ledger) => ledger.pref<Order>('order', { classes: [], holdings: [] });
+function parseOrder(raw: unknown): Order {
+  const { classes, holdings } = asObject(raw, 'An order');
+  const ids = (v: unknown) => asList(v, 'An order').map((x) => asText(x, 'An order\'s id'));
+  return { classes: ids(classes), holdings: ids(holdings) };
+}
+
+export const orderOf = (ledger: Ledger) => ledger.pref('order', parseOrder, { classes: [], holdings: [] });
 
 export function setOrder(ledger: Ledger, body: unknown) {
-  const { classes, holdings } = body as Partial<Order>;
-  const ids = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
-  if (!ids(classes) || !ids(holdings)) {
-    throw new Error('Not an order');
-  }
-  ledger.setPref('order', { classes, holdings });
+  ledger.setPref('order', parseOrder(body));
 }
 
 // "I have this much": the difference from the ledger becomes money in or out on that day, never a gain or loss. A

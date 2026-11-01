@@ -103,7 +103,7 @@ export function sampleView(now = Date.now()): View {
     { id: 'c3', day: dayAt(90), broker: 'sample', ccy: 'TRY', kind: 'deposit', amount: 18_450 },
     { id: 'd1', day: dayAt(20), broker: 'sample', ccy: 'TRY', kind: 'depositOpen', amount: 200_000, rate: 0.42, tax: 0.1, matures: dayAt(-12), funding: 'external' },
   ];
-  const ledger = { transactions: () => txns, pref: <T,>(key: string, fallback: T) => (key === 'targets' ? (SAMPLE_TARGETS as T) : fallback) } as unknown as Ledger;
+  const ledger = { transactions: () => txns, pref: <T,>(key: string, parse: (raw: unknown) => T, fallback: T) => (key === 'targets' ? parse(SAMPLE_TARGETS) : fallback) } as unknown as Ledger;
   return { ...view(store, ledger, DEFAULT_PROFILE, now), sample: true };
 }
 

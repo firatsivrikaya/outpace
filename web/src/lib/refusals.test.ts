@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TURKISH_REFUSALS } from './refusals.ts';
 
-const NOT_FOR_THE_OWNER = /^(Unknown asset|Not an order)/;
+const NOT_FOR_THE_OWNER = /^Unknown asset/;
 
 const refusals = [...readFileSync('server/entries.ts', 'utf8').matchAll(/throw new Error\((['`])(.+?)\1\)/g)]
   .map((m) => m[2].replaceAll("\\'", "'").replace(/\$\{[^}]*\}/g, 'x'))
