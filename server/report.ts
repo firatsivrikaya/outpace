@@ -208,8 +208,7 @@ function timeWeighted({ t0, t1, valueOf, movesOf, holdingsFromValuedAt, deposits
   return grown === null ? null : grown - 1;
 }
 
-// Since purchase, a holding is what brokers show: the open lots against what they cost. In other periods, and for
-// cash, which has no lots, it is what the holding did over the window.
+// Since purchase, a holding is what brokers show: the open lots against what they cost.
 function sinceBought({ t1, held, valueOf }: Book, id: AssetId, ccy: Ccy, s: Series) {
   const lots = held.get(id)?.lots ?? [];
   const cost = lots.reduce((sum, lot) => sum + lot.qty * lot.shown[ccy] * (at(s, t1).bid / at(s, lot.day).bid), 0);
@@ -232,20 +231,14 @@ function currencyMove({ t0, t1, assets, convert }: Book, id: AssetId, ccy: Ccy, 
   return (convert(1, quote, ccy, t1) * at(s, t0).bid) / (convert(1, quote, ccy, t0) * at(s, t1).bid) - 1;
 }
 
-function windowReturn(book: Book, id: AssetId, ccy: Ccy, s: Series) {
-  if (book.period === 'all') {
-    return null;
-  }
-  return id.startsWith('CASH:') ? currencyMove(book, id, ccy, s) : timeWeighted(book, id, ccy, s);
-}
+const windowReturn = (book: Book, id: AssetId, ccy: Ccy, s: Series) => (id.startsWith('CASH:') ? currencyMove(book, id, ccy, s) : timeWeighted(book, id, ccy, s));
 
 function returnsOf(book: Book, scope: Scope) {
   const { period, t1, home, market, yearLong, reaches, valueOf, flowsOf } = book;
   const measure = (ccy: Ccy, s: Series): Measured => {
     const { gain, worth } = against(book, scope, ccy, s);
     if (scope !== null) {
-      const ret = sinceBought(book, scope, ccy, s) ?? windowReturn(book, scope, ccy, s);
-      return period === 'all' ? { gain, ret, perYear: lotsPerYear(book, scope, ccy, s) } : { gain, ret };
+      return period === 'all' ? { gain, ret: sinceBought(book, scope, ccy, s), perYear: lotsPerYear(book, scope, ccy, s) } : { gain, ret: windowReturn(book, scope, ccy, s) };
     }
     const chained = { gain, ret: timeWeighted(book, scope, ccy, s) };
     if (period !== 'all') {
