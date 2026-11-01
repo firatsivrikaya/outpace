@@ -81,6 +81,7 @@ export type Ledger = ReturnType<typeof openLedger>;
 export function openMarket(path: string) {
   const db = open(path, MARKET_SCHEMA);
   const upsertPoint = db.prepare('INSERT OR REPLACE INTO points (series, day, bid, ask) VALUES (?, ?, ?, ?)');
+  const strikesThisRun = new Map<string, number>();
 
   return {
     backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
@@ -137,6 +138,12 @@ export function openMarket(path: string) {
 
     putMiss(series: string, day: Day) {
       db.prepare('INSERT OR IGNORE INTO misses VALUES (?, ?)').run(series, day);
+    },
+
+    strikes: (series: string, day: Day) => strikesThisRun.get(`${series} ${day}`) ?? 0,
+
+    strike(series: string, day: Day) {
+      strikesThisRun.set(`${series} ${day}`, this.strikes(series, day) + 1);
     },
 
     source(id: string): SourceRow {

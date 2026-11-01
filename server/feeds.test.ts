@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchPrices, needOf, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
@@ -707,6 +709,66 @@ describe('a weekday TCMB has no bulletin for', () => {
     expect(tcmb.wants?.({ store, fetch: fetchFn, need })).toBe(false);
     await refresh(tcmb, { store, fetch: fetchFn, need }, 1000 + tcmb.ttl);
     expect(asked).toBe(2);
+  });
+});
+
+describe('a day TCMB keeps failing on', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-28')], funds: [], stocks: [], bist: [], crypto: [] };
+  const bulletin = (dd: string) => `<Tarih_Date Tarih="${dd}.10.2026"><Currency Kod="USD"><ForexBuying>45</ForexBuying><ForexSelling>45.1</ForexSelling></Currency><Currency Kod="EUR"><ForexBuying>50</ForexBuying><ForexSelling>50.1</ForexSelling></Currency></Tarih_Date>`;
+  const minute = 60_000;
+  const failingOn = (fail: () => Promise<Response>) => {
+    const asked = { failing: 0 };
+    const fetchFn = (async (url: string) => {
+      if (url.endsWith('/28102026.xml')) {
+        asked.failing++;
+        return fail();
+      }
+      return new Response(bulletin(/(\d\d)102026\.xml$/.exec(url)?.[1] ?? '30'));
+    }) as unknown as typeof fetch;
+    return { asked, fetchFn };
+  };
+  const pulls = async (store: ReturnType<typeof openMarket>, fetchFn: typeof fetch, count: number) => {
+    for (let i = 0; i < count; i++) {
+      await refresh(tcmb, { store, fetch: fetchFn, need }, i * minute);
+    }
+  };
+
+  it('stops after three tries, and the rate before it answers for that day', async () => {
+    const store = openMarket(':memory:');
+    const { asked, fetchFn } = failingOn(async () => new Response('', { status: 500 }));
+    await pulls(store, fetchFn, 2);
+    expect(tcmb.wants!({ store, fetch: fetchFn, need })).toBe(true);
+    await pulls(store, fetchFn, 1);
+    expect(asked.failing).toBe(3);
+    expect(tcmb.wants!({ store, fetch: fetchFn, need })).toBe(false);
+    expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2026-10-27', '2026-10-29', '2026-10-30']);
+    await refresh(tcmb, { store, fetch: fetchFn, need }, 3 * minute + tcmb.ttl);
+    expect(asked.failing).toBe(3);
+    expect(store.source('tcmb').error).toBeNull();
+  });
+
+  it('counts a request that never answers, and a bulletin that can\'t be read', async () => {
+    for (const fail of [() => Promise.reject(new Error('timed out')), async () => new Response('<html>busy</html>')]) {
+      const store = openMarket(':memory:');
+      const { asked, fetchFn } = failingOn(fail);
+      await pulls(store, fetchFn, 5);
+      expect(asked.failing).toBe(3);
+    }
+  });
+
+  it('gives up for this run only: the day isn\'t recorded as having no bulletin', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'outpace-tcmb-'));
+    try {
+      const path = join(dir, 'market.db');
+      const store = openMarket(path);
+      const { asked, fetchFn } = failingOn(async () => new Response('', { status: 500 }));
+      await pulls(store, fetchFn, 3);
+      expect(store.missed(FX_SERIES.USD, d('2026-10-28'))).toBe(false);
+      await pulls(openMarket(path), fetchFn, 1);
+      expect(asked.failing).toBe(4);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

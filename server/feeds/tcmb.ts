@@ -6,6 +6,7 @@ import { fetchOk, keepGoing, UA, type Feed, type Need } from './feed.ts';
 export const FX_SERIES = { USD: 'FX:USDTRY', EUR: 'FX:EURTRY' } as const;
 // A bulletin is never more than a long holiday away, so a walk back stops after this many days.
 const MAX_GAP = 15;
+const GIVE_UP_AFTER = 3;
 
 interface Bulletin {
   day: Day;
@@ -44,6 +45,8 @@ const store = (s: MarketDb, b: Bulletin) => {
   s.putPoints(FX_SERIES.EUR, [b.EUR]);
 };
 
+const passedOver = (s: MarketDb, day: Day) => s.missed(FX_SERIES.USD, day) || s.strikes(FX_SERIES.USD, day) >= GIVE_UP_AFTER;
+
 // The day whose bulletin would answer for `day`, if it isn't known yet: the walk back passes days already known
 // to have none (weekends, holidays) and stops at a stored bulletin.
 function unknownFor(s: MarketDb, known: Set<string>, day: Day) {
@@ -51,7 +54,7 @@ function unknownFor(s: MarketDb, known: Set<string>, day: Day) {
     if (known.has(d)) {
       return null;
     }
-    if (!s.missed(FX_SERIES.USD, d)) {
+    if (!passedOver(s, d)) {
       return d;
     }
   }
@@ -81,6 +84,18 @@ function wantedDays(s: MarketDb, need: Need) {
   return [...ledgerDays, ...weekdaysFrom(oldestKnown, need.today)];
 }
 
+async function archived(fetchFn: typeof globalThis.fetch, day: Day) {
+  const url = archiveUrl(day);
+  const res = await fetchFn(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
+  if (res.status === 404) {
+    return 'none';
+  }
+  if (!res.ok) {
+    throw new Error(`${url} answered ${res.status}`);
+  }
+  return parseTcmb(await res.text());
+}
+
 export async function fetchRates(s: MarketDb, fetch: typeof globalThis.fetch, days: Day[], budget = Infinity) {
   const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
   const failures = keepGoing();
@@ -89,15 +104,14 @@ export async function fetchRates(s: MarketDb, fetch: typeof globalThis.fetch, da
   for (const day of days) {
     for (let d = unknownFor(s, known, day); d !== null && asked < budget && !failed.has(d); d = unknownFor(s, known, day)) {
       asked++;
-      const url = archiveUrl(d);
-      const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
-      if (res.status === 404) {
-        s.putMiss(FX_SERIES.USD, d);
+      const b = await failures.attempt(archived(fetch, d));
+      if (b === null) {
+        s.strike(FX_SERIES.USD, d);
+        failed.add(d);
         continue;
       }
-      const b = await failures.attempt(res.ok ? res.text().then(parseTcmb) : Promise.reject(new Error(`${url} answered ${res.status}`)));
-      if (b === null) {
-        failed.add(d);
+      if (b === 'none') {
+        s.putMiss(FX_SERIES.USD, d);
         continue;
       }
       store(s, b);
