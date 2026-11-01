@@ -99,13 +99,15 @@ describe('two buys and a partial sell', () => {
     expect(report('all').value.TRY).toBe(1800);
   });
 
-  it('TRY: chained between the days money moved, fees included: the price doubled, and dividing by what is left would say +154%', () => {
-    expect(report('all').returns.home.ret).toBeCloseTo((1000 / 1005) * (1500 / 1500) * ((2 / 1.5) * (1.5 / 1.2) * 1.2) * ((1350 - 3 + 3) / 1350) - 1, 2);
+  it('TRY: the gain over the most money ever in: (₺1,800 + ₺897 - ₺1,605) / ₺1,605', () => {
+    expect(report('all').returns.home.ret).toBeCloseTo((1800 + 897 - 1605) / 1605, 9);
     expect(report('all').returns.home.gain).toBeCloseTo(1092, 9);
   });
 
-  it('real: that return over TÜFE, which rose 32%', () => {
-    expect(report('all').returns.real.ret).toBeCloseTo((1 + report('all').returns.home.ret!) / 1.32 - 1, 2);
+  it('real: the same money base grown by TÜFE, so it stays below the plain return', () => {
+    const { home, real } = report('all').returns;
+    expect(real.ret).toBeGreaterThan(0);
+    expect(real.ret).toBeLessThan(home.ret!);
   });
 
   it('cost basis: the sale takes 600 of the oldest lot, leaving 400 at ₺1 and 500 at ₺1.20: ₺1,000, ₺1.11 each', () => {
@@ -158,7 +160,7 @@ describe('a benchmark verdict', () => {
   });
 
   it('holds although the plain TRY and USD returns differ', () => {
-    const r = buildReport([fund], txns, market, [], 'all', d(days[2]), TR);
+    const r = buildReport([fund], txns, market, [], 'y', d(days[2]), TR);
     expect(r.returns.home.ret).toBeCloseTo(12_000 / 7000 - 1, 2);
     expect(r.returns.usd.ret).toBeCloseTo((75 / 100) * (240 / 175) - 1, 2);
   });
@@ -551,5 +553,72 @@ describe('money that joins on a day it can\'t be priced at the close', () => {
     const buy = txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100);
     expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'sell', 12, 100)])).toBe('2026-01-02');
     expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'sell', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'buy', 5, 100)])).toBe('2026-02-10');
+  });
+});
+
+describe('a chain through awkward days', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const cash = CASH_ASSETS.find((a) => a.id === 'CASH:TRY')!;
+  const flatFx = { USD: series('step', pts([['2026-01-01', 40, 40]])), EUR: flatEur };
+  const entry = (day: string, kind: 'deposit' | 'withdraw', amount: number): Txn => ({ id: String(++n), day: d(day), broker: 'manual', kind, ccy: 'TRY', amount });
+  const report = (prices: [string, number][], txns: Txn[]) =>
+    buildReport([fund, cash], txns, { prices: new Map([[fund.id, series('step', pts(prices))], [cash.id, FLAT]]), fx: flatFx, cpi: series('cpi', pts([['2026-01-01', 100], ['2026-02-01', 100]])) }, [], 'y', d('2026-03-10'), TR);
+  const fromCash = (t: Txn) => ({ ...t, funding: 'cash' }) as Txn;
+  const flat: [string, number][] = [['2026-01-01', 100]];
+
+  it('counts a same-day buy and sell at their full size: +9%, not +900%', () => {
+    const r = report(flat, [txn('TEFAS:AAA', '2026-02-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-02-02', 'sell', 9, 110)]);
+    expect(r.returns.home.ret).toBeCloseTo(0.09, 9);
+  });
+
+  it('survives a same-day round trip from nothing: a 1% loss stays 1%', () => {
+    const r = report(flat, [txn('TEFAS:AAA', '2026-02-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-02-02', 'sell', 10, 99)]);
+    expect(r.returns.home.ret).toBeCloseTo(-0.01, 9);
+  });
+
+  it('reads 0% when cash is overdrawn and filled, because no price moved', () => {
+    const r = report(flat, [entry('2026-01-02', 'deposit', 1000), entry('2026-01-05', 'withdraw', 1500), entry('2026-02-02', 'deposit', 500), entry('2026-02-20', 'deposit', 5000)]);
+    expect(r.returns.home.ret).toBeCloseTo(0, 9);
+  });
+
+  it('follows the fund when a buy comes before its deposit: +10%, not 0% or +10000%', () => {
+    const r = report([['2026-01-01', 100], ['2026-01-20', 110]], [fromCash(txn('TEFAS:AAA', '2026-01-05', 'buy', 10, 100)), entry('2026-02-02', 'deposit', 1000)]);
+    expect(r.returns.home.ret).toBeCloseTo(0.1, 9);
+  });
+
+  it('charges a fee on a down day too: -12.2%, not -10%', () => {
+    const r = report([['2026-01-01', 100], ['2026-03-05', 90]], [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-03-05', 'buy', 10, 90, 45)]);
+    expect(r.returns.home.ret).toBeCloseTo((0.9 * 1800) / (900 + 945) - 1, 9);
+  });
+
+  it('never reaches -100% from a fee on empty cash', () => {
+    const fee: Txn = { id: String(++n), day: d('2026-01-05'), broker: 'manual', kind: 'fee', ccy: 'TRY', amount: 50, asset: null } as Txn;
+    expect(report(flat, [fee, entry('2026-02-02', 'deposit', 1000)]).returns.home.ret).toBeGreaterThan(-1);
+  });
+
+  it('measures since purchase on the most money ever in, until that money has aged a year', () => {
+    const early = [['2026-01-01', 100], ['2026-02-01', 1000], ['2026-03-05', 900]] as [string, number][];
+    const txns = [txn('TEFAS:AAA', '2026-01-02', 'buy', 1, 100), txn('TEFAS:AAA', '2026-03-02', 'buy', 100, 1000)];
+    const r = buildReport([fund], txns, { prices: new Map([[fund.id, series('step', pts(early))]]), fx: flatFx, cpi: series('cpi', pts([['2026-01-01', 100], ['2026-02-01', 100]])) }, [], 'all', d('2026-03-10'), TR);
+    expect(r.returns.home.ret).toBeCloseTo((101 * 900 - 100_100) / 100_100, 9);
+  });
+
+  it('shows no yearly rate until the money itself has been in for a year', () => {
+    const today = '2028-03-10';
+    const twoYears = buildReport([fund], [txn('TEFAS:AAA', '2026-02-02', 'buy', 1, 100), txn('TEFAS:AAA', '2028-03-01', 'buy', 1000, 100)], { prices: new Map([[fund.id, series('step', pts([['2026-01-01', 100], ['2028-03-05', 103]]))]]), fx: flatFx, cpi: series('cpi', pts([['2026-01-01', 100], ['2026-02-01', 100]])) }, [], 'all', d(today), TR);
+    expect(twoYears.returns.home.perYear).toBeUndefined();
+  });
+});
+
+describe('the yearly rate', () => {
+  const flow = (day: string, amount: number) => ({ day: d(day), amount });
+
+  it('reads a total loss as -100%, and a twelvefold year as +1100%', () => {
+    expect(yearlyReturn([flow('2025-01-01', 100)], 0, d('2026-01-01'), FLAT)).toBe(-1);
+    expect(yearlyReturn([flow('2025-01-01', 100)], 1200, d('2026-01-01'), FLAT)).toBeCloseTo(11, 6);
+  });
+
+  it('gives no answer when two rates fit equally', () => {
+    expect(yearlyReturn([flow('2024-01-01', 100), flow('2025-01-01', -230)], -132, d('2026-01-01'), FLAT)).toBeNull();
   });
 });

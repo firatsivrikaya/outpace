@@ -1,8 +1,9 @@
-import { BALANCE, addDays, addMonths, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
+import { BALANCE, addDays, addMonths, msOfDay, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { depositAsset, expand, inside, type Posting, type Scope } from './ledger.ts';
 import type { ChartLines, ChartView, Measured, Money, Names, SaleView, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { shadow, yearlyReturn, type Flow } from './outpace.ts';
+import { dayReturn } from './returns.ts';
 import { at, FLAT, pricedDay, series, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
@@ -46,18 +47,6 @@ const FOREVER = '9999-12-31' as Day;
 // One amount per display currency.
 export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
 
-const between = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
-
-function returnWithNewMoney(start: number, carried: number, end: number, cameIn: number) {
-  if (carried <= 0) {
-    return end / (start + cameIn);
-  }
-  const marketMove = carried / start;
-  const paidForEachUnit = (end - carried) / cameIn;
-  const fairPrice = between(paidForEachUnit, 1, marketMove);
-  return (marketMove * end) / (carried + cameIn * fairPrice);
-}
-
 export function buildReport(
   assets: Asset[],
   txns: Txn[],
@@ -72,7 +61,7 @@ export function buildReport(
   // A holding with no price at all stays out of everything, the money that bought it included, or it reads as a loss.
   const priced = (id: AssetId) => (market.prices.get(id)?.points[0]?.day ?? '9999') <= t1;
   const counted = txns.filter((t) => !('asset' in t) || !t.asset || priced(t.asset));
-  const postings = counted.flatMap(expand);
+  const postings = counted.flatMap((t) => expand(t).map((p) => ({ ...p, entry: t.id })));
   // Before a price history starts, as with a fund older than TEFAS's five years, its first price is the best known.
   const quote = (a: Asset, day: Day) => {
     const s = market.prices.get(a.id)!;
@@ -86,7 +75,6 @@ export function buildReport(
   const firstMoney = txns.reduce((min, t) => (t.day < min ? t.day : min), t1);
   const firstDay = t0 > firstMoney ? t0 : firstMoney;
   // A yearly rate from less than a year of history would be a guess at the rest of it.
-  const yearLong = addMonths(firstMoney, 12) <= t1;
   const reaches = (s: Series | undefined): s is Series => s !== undefined && s.points.length > (s.mode === 'cpi' ? 1 : 0) && s.points[0].day <= firstDay;
 
   // A report asks for the same quantities and values thousands of times over, so each is worked out once.
@@ -113,7 +101,8 @@ export function buildReport(
     // shares against the old price would double the value until then.
     const prices = market.prices.get(id);
     const basis = prices ? pricedDay(prices, day) : day;
-    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + p.qty * grownBy(market.splits?.get(id), p.day, basis) : q), 0);
+    const splits = market.splits?.get(id);
+    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + (p.qty * grownBy(splits, p.day, basis)) / grownBy(splits, basis, p.day) : q), 0);
   });
   const qtyOn = (id: AssetId, day: Day) => qtyOnDay(`${id}|${day}`);
 
@@ -136,7 +125,41 @@ export function buildReport(
     const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
     return postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account)).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
   });
+  // Each entry nets to one amount, and a day's entries stay gross, so a same-day buy and sell don't cancel into a small
+  // base. Fees are read from the ledger, because a price can't tell them from a day's move.
+  const movesOnKey = remembered((key) => {
+    const [id, ccy] = key.split('|');
+    const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
+    const entries = new Map<string, { day: Day; net: number; fees: number }>();
+    for (const p of postings) {
+      if (p.day > t0 && p.day <= t1 && inside(scope, p.account)) {
+        const amount = convert(p.amount, p.ccy, ccy, p.day);
+        const entry = entries.get(`${p.entry}|${p.day}`) ?? { day: p.day, net: 0, fees: 0 };
+        entry.net += amount;
+        entry.fees += p.account.kind === 'expense' ? amount : 0;
+        entries.set(`${p.entry}|${p.day}`, entry);
+      }
+    }
+    const days = new Map<Day, { cameIn: number; wentOut: number; fees: number }>();
+    for (const { day, net, fees } of entries.values()) {
+      const total = days.get(day) ?? { cameIn: 0, wentOut: 0, fees: 0 };
+      total.cameIn += Math.max(net, 0);
+      total.wentOut += Math.max(-net, 0);
+      total.fees += net > 0 ? fees : 0;
+      days.set(day, total);
+    }
+    return new Map([...days].filter(([, m]) => m.cameIn > 0 || m.wentOut > 0));
+  });
+  const movesOf = (scope: Scope, ccy: Ccy) => movesOnKey(`${scope.kind === 'asset' ? scope.id : ''}|${ccy}`);
   const flowsOf = (scope: Scope, ccy: Ccy): Flow[] => flowsOnKey(`${scope.kind === 'asset' ? scope.id : ''}|${ccy}`);
+
+  const inForAYear = (flows: Flow[]) => {
+    const added = flows.filter((f) => f.amount > 0);
+    const money = added.reduce((sum, f) => sum + f.amount, 0);
+    const years = added.reduce((sum, f) => sum + (f.amount * (msOfDay(t1) - msOfDay(f.day))) / (365 * 86_400_000), 0);
+    return money > 0 && years / money >= 1;
+  };
+  const yearLong = inForAYear(flowsOf({ kind: 'all' }, home));
 
   const against = (scope: Scope, ccy: Ccy, s: Series) => {
     const flows = flowsOf(scope, ccy);
@@ -148,7 +171,7 @@ export function buildReport(
     const [scopeId, from, to, ccy] = key.split('|') as [string, Day, Day, Ccy];
     return assets.reduce((sum, a) => {
       const q = scopeId === '' || scopeId === a.id ? qtyOn(a.id, from) : 0;
-      if (Math.abs(q) < DUST || !hasPrice(a)) {
+      if (q < DUST || !hasPrice(a)) {
         return sum;
       }
       const k = grownBy(market.splits?.get(a.id), pricedDay(market.prices.get(a.id)!, from), pricedDay(market.prices.get(a.id)!, to));
@@ -156,37 +179,50 @@ export function buildReport(
     }, 0);
   });
 
+  // Negative cash is a deposit not entered yet, so it counts as money that arrived when it was spent, and filling it
+  // isn't new money. A loss can't be made out of money that was never there.
+  const cash = assets.filter((a) => a.market === 'CASH');
+  const owedOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
+  const cashDays = [...new Set(postings.filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:') && p.day > t0 && p.day <= t1).map((p) => p.day))];
+
+  // Since purchase, until the money has been in for a year, a chain would let small early amounts speak for the rest.
+  const mostAtWork = (ccy: Ccy) => {
+    const flows = [...flowsOf({ kind: 'all' }, ccy)].sort((a, b) => (a.day < b.day ? -1 : 1));
+    const days = [...new Set([...flows.map((f) => f.day), ...cashDays])].sort();
+    return days.reduce((most, day) => Math.max(most, flows.reduce((sum, f) => (f.day <= day ? sum + f.amount : sum), 0) + owedOn(day, ccy)), 0);
+  };
+
   const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
-    const netOn = new Map<Day, number>();
-    for (const f of flowsOf(scope, ccy)) {
-      netOn.set(f.day, (netOn.get(f.day) ?? 0) + f.amount);
-    }
-    const days = netOn.keys();
-    const marks = [...new Set([t0, ...[...days].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
+    const moves = movesOf(scope, ccy);
+    const owed = (day: Day) => (scope.kind === 'all' ? owedOn(day, ccy) : 0);
+    const at0 = (day: Day) => valueOf(scope, day, ccy) + owed(day);
+    const debtDays = scope.kind === 'all' ? cashDays.filter((day) => owed(day) !== owed(addDays(day, -1))) : [];
+    const moved = new Set([...moves.keys(), ...debtDays]);
+    const marks = [...new Set([t0, ...[...moved].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
     let grown: number | null = null;
     for (const [i, day] of marks.entries()) {
       if (i === 0) {
         continue;
       }
       const before = marks[i - 1];
-      const net = netOn.get(day) ?? 0;
-      const cameIn = Math.max(net, 0);
-      const wentOut = Math.max(-net, 0);
-      const start = valueOf(scope, before, ccy);
-      const end = valueOf(scope, day, ccy) + wentOut;
-      const depositMissing = end < 0;
-      if (depositMissing) {
-        continue;
-      }
+      const { cameIn, wentOut, fees } = moves.get(day) ?? { cameIn: 0, wentOut: 0, fees: 0 };
+      const newDebt = moved.has(day) ? owed(day) - owed(before) : 0;
+      const start = at0(before);
+      const money = {
+        start,
+        end: at0(day),
+        cameIn: Math.max(cameIn + newDebt, 0),
+        wentOut: wentOut + Math.max(-cameIn - newDebt, 0),
+        fees,
+      };
       const firstMoney = start <= 0;
-      if (firstMoney) {
-        if (cameIn > DUST) {
-          grown = (grown ?? 1) * (end / cameIn);
-        }
+      const nothingToMeasure = money.cameIn <= DUST || money.end + money.wentOut <= DUST;
+      if (firstMoney && nothingToMeasure) {
         continue;
       }
-      const dayReturn = cameIn > 0 ? returnWithNewMoney(start, holdingsFromValuedAt(`${scope.kind === 'asset' ? scope.id : ''}|${before}|${day}|${ccy}`), end, cameIn) : end / start;
-      grown = (grown ?? 1) * (dayReturn / (at(s, day).bid / at(s, before).bid));
+      const carried = money.cameIn > 0 ? holdingsFromValuedAt(`${scope.kind === 'asset' ? scope.id : ''}|${before}|${day}|${ccy}`) : start;
+      const yardstick = firstMoney ? 1 : at(s, day).bid / at(s, before).bid;
+      grown = (grown ?? 1) * (dayReturn({ ...money, carried }) / yardstick);
     }
     return grown === null ? null : grown - 1;
   };
@@ -205,7 +241,7 @@ export function buildReport(
   // As a yearly rate: each open lot is money that went in on its day. Under a year it would be a guess.
   const lotsPerYear = (id: AssetId, ccy: Ccy, s: Series) => {
     const lots = held.get(id)?.lots ?? [];
-    if (lots.length === 0 || addMonths(lots[0].day, 12) > t1) {
+    if (!inForAYear(lots.map((lot) => ({ day: lot.day, amount: lot.qty * lot.shown[ccy] })))) {
       return null;
     }
     return yearlyReturn(lots.map((lot) => ({ day: lot.day, amount: lot.qty * lot.shown[ccy] })), valueOf({ kind: 'asset', id }, t1, ccy), t1, s);
@@ -228,21 +264,30 @@ export function buildReport(
     return id.startsWith('CASH:') ? currencyMove(id, ccy, s) : timeWeighted({ kind: 'asset', id }, ccy, s);
   };
 
+  const all: Scope = { kind: 'all' };
+
   const returnsOf = (scope: Scope) => {
     const measure = (ccy: Ccy, s: Series): Measured => {
-      const { gain } = against(scope, ccy, s);
+      const { gain, worth } = against(scope, ccy, s);
       if (scope.kind === 'asset') {
         const ret = sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s);
         return period === 'all' ? { gain, ret, perYear: lotsPerYear(scope.id, ccy, s) } : { gain, ret };
       }
       const chained = { gain, ret: timeWeighted(scope, ccy, s) };
-      return period === 'all' && yearLong ? { ...chained, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) } : chained;
+      if (period !== 'all') {
+        return chained;
+      }
+      if (yearLong) {
+        return { ...chained, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) };
+      }
+      const most = mostAtWork(ccy);
+      const moneyIn = flowsOf(all, ccy).reduce((sum, f) => sum + f.amount, 0);
+      return { gain, ret: most > 0 ? gain / (most + worth - moneyIn) : null };
     };
     const afterInflation = (ccy: Ccy, s: Series | undefined) => (reaches(s) ? { ...measure(ccy, s), estimated: at(s, t1).estimated } : { ret: null, gain: 0, estimated: true });
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: afterInflation(home, market.cpi), realUsd: afterInflation('USD', market.usCpi) };
   };
 
-  const all: Scope = { kind: 'all' };
 
   // A yardstick seen from another currency: BIST 100 in dollars is the index over each day's dollar rate.
   const yardstickIn = (b: Benchmark, ccy: Ccy) => {
