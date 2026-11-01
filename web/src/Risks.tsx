@@ -40,11 +40,14 @@ export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strin
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const parsed = FIELDS.map((k) => f.parse(values[k]));
-      if (parsed.some((n) => n === null)) {
-        throw new Error(s.update.badNumber);
-      }
-      await api.setLimits(Object.fromEntries(FIELDS.map((k, i) => [k, parsed[i]! / 100])) as unknown as Limits);
+      const share = (k: keyof Limits) => {
+        const n = f.parse(values[k]);
+        if (n === null) {
+          throw new Error(s.update.badNumber);
+        }
+        return n / 100;
+      };
+      await api.setLimits({ holding: share('holding'), cls: share('cls'), currency: share('currency') });
       onSaved();
       return true;
     });

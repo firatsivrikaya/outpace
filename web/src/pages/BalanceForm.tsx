@@ -2,12 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
+import { CCYS, EnterBy, Labelled } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Strings } from '../lib/i18n.ts';
+import { holdPreview, usePriceOn, type Enter } from '../lib/price.ts';
 import { useSave } from '../lib/useSave.ts';
-import { holdPreview, usePriceOn, type Enter } from '../UpdatePanel.tsx';
-import { CCYS, Labelled } from './Labelled.tsx';
 
 const NEW_FUND = 'new';
 
@@ -68,14 +68,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
               <Input value={code} maxLength={3} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} required />
             </Labelled>
           )}
-          {isFund && (
-            <Labelled label={s.tx.balance.by}>
-              <NativeSelect value={by} onChange={(e) => setBy(e.target.value as Enter)}>
-                <option value="amount">{s.tx.fields.amount}</option>
-                <option value="units">{s.tx.fields.qty}</option>
-              </NativeSelect>
-            </Labelled>
-          )}
+          {isFund && <EnterBy s={s} value={by} onChange={setBy} />}
           <Labelled label={s.tx.balance.amount}>
             <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           </Labelled>

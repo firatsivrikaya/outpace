@@ -3,12 +3,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import type { AssetView, EntryView, HoldingView } from '../../../shared/view.ts';
+import { CCYS, Labelled } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
+import { usePriceOn } from '../lib/price.ts';
 import { useSave } from '../lib/useSave.ts';
-import { usePriceOn } from '../UpdatePanel.tsx';
-import { CCYS, Labelled } from './Labelled.tsx';
 
 type Kind = EntryView['kind'];
 type Field = 'asset' | 'qty' | 'price' | 'fee' | 'funding' | 'amount' | 'from' | 'sold' | 'bought' | 'gross' | 'tax' | 'rate' | 'matures';

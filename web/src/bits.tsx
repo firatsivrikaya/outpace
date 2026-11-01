@@ -1,8 +1,13 @@
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { NativeSelect } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { Freshness as State } from '../../shared/view.ts';
+import type { Strings } from './lib/i18n.ts';
+import type { Enter } from './lib/price.ts';
+
+export const CCYS = ['TRY', 'USD', 'EUR'];
 
 const DOT: Record<State, string> = {
   live: 'bg-gain',
@@ -30,5 +35,25 @@ export function Warning({ children }: { children: ReactNode }) {
       <TriangleAlert className="text-warn" />
       <AlertDescription className="text-foreground">{children}</AlertDescription>
     </Alert>
+  );
+}
+
+export function Labelled({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <label className={`block space-y-1 text-xs text-muted-foreground ${className ?? ''}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function EnterBy({ s, value, onChange }: { s: Strings; value: Enter; onChange: (by: Enter) => void }) {
+  return (
+    <Labelled label={s.tx.balance.by}>
+      <NativeSelect value={value} onChange={(e) => onChange(e.target.value as Enter)}>
+        <option value="amount">{s.tx.fields.amount}</option>
+        <option value="units">{s.tx.fields.qty}</option>
+      </NativeSelect>
+    </Labelled>
   );
 }
