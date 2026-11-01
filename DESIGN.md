@@ -258,7 +258,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - A card between Holdings and Realized P&L, only once targets exist. One table of class, now, target and what to do, the furthest from target first. Buy and Sell stay in the foreground colour, because they're steps, not gains or losses. The form lives at the foot of the page beside the warning limits, with today's share as each box's placeholder.
 
 ### Realized P&L
-- A card under Holdings, hidden until something is sold: the total, then each year, then one flat table with a row per sell, newest first: asset, date, quantity, price, proceeds, cost basis, P&L and return. Ten rows show until Show all. Below lg, date, quantity and price stack under the asset, and P&L and Return stay as columns.
+- A card under Holdings, hidden until something is sold: the total, then each year, then one flat table with a row per sell, newest first: asset, date, quantity, price, sold for, cost basis, P&L and return. Ten rows show until Show all. Below lg, date, quantity and price stack under the asset, and P&L and Return stay as columns.
 
 ### Value chart
 - Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls: to the right from lg, in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and draws as a hairline in the border colour. Those are the only two states.

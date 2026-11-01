@@ -434,7 +434,7 @@ describe('the overview', () => {
     await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 100, price: 3, fee: 0, funding: 'external' });
     await open('/');
     await page.getByText('Realized P&L').first().waitFor();
-    await page.getByRole('columnheader', { name: 'Proceeds' }).waitFor();
+    await page.getByRole('columnheader', { name: 'Sold for' }).waitFor();
     await page.getByRole('cell', { name: '2 February 2026' }).waitFor();
     await page.getByRole('cell', { name: /^₺3/ }).first().waitFor();
     expect(await page.locator('body').innerText()).not.toMatch(/\bsales?\b/i);

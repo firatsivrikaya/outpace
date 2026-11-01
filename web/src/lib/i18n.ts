@@ -255,7 +255,7 @@ const en: typeof tr = {
     gain: 'P&L',
     pct: 'Return',
     date: 'Date',
-    proceeds: 'Proceeds',
+    proceeds: 'Sold for',
     cost: 'Cost basis',
     showAll: (n: number) => `Show all ${n}`,
   },
