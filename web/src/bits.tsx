@@ -1,3 +1,6 @@
+import { TriangleAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import type { Freshness as State } from '../../shared/view.ts';
 
@@ -19,4 +22,13 @@ export function Freshness({ state, label, className }: { state: State; label: st
 
 export function Signed({ value, text, className }: { value: number; text: string; className?: string }) {
   return <span className={cn(value < -0.0005 ? 'text-loss' : value > 0.0005 ? 'text-gain' : undefined, className)}>{text}</span>;
+}
+
+export function Warning({ children }: { children: ReactNode }) {
+  return (
+    <Alert className="border-warn-border bg-warn-bg text-foreground">
+      <TriangleAlert className="text-warn" />
+      <AlertDescription className="text-foreground">{children}</AlertDescription>
+    </Alert>
+  );
 }
