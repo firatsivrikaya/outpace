@@ -39,24 +39,28 @@ interface EntryFormProps {
   onAdded: () => void;
 }
 
+const assetOf = (e: EntryView | null) => (e && 'asset' in e ? e.asset : null);
+
 // The form's text for an entry, with a deposit's rate and tax back in percent.
-function valuesOf(e: EntryView, f: Format) {
-  const percent = (v: number | undefined) => (v === undefined ? undefined : f.editable(Number((v * 100).toFixed(6))));
-  const text = (v: number | undefined) => (v === undefined ? undefined : f.editable(v));
-  return {
-    funding: e.funding ?? 'cash',
-    from: e.from ?? 'USD',
-    qty: text(e.qty),
-    price: text(e.price),
-    fee: text(e.fee) ?? '0',
-    amount: text(e.amount),
-    sold: text(e.sold),
-    bought: text(e.bought),
-    gross: text(e.gross),
-    tax: (e.kind === 'depositOpen' ? percent(e.tax) : text(e.tax)) ?? '0',
-    rate: percent(e.rate),
-    matures: e.matures,
-  };
+function valuesOf(e: EntryView, f: Format): Partial<Record<Field, string>> {
+  const percent = (v: number) => f.editable(Number((v * 100).toFixed(6)));
+  const blank = { funding: 'cash', from: 'USD', fee: '0', tax: '0' };
+  switch (e.kind) {
+    case 'buy':
+    case 'sell':
+      return { ...blank, funding: e.funding, qty: f.editable(e.qty), price: f.editable(e.price), fee: f.editable(e.fee) };
+    case 'deposit':
+    case 'withdraw':
+    case 'fee':
+      return { ...blank, amount: f.editable(e.amount) };
+    case 'convert':
+      return { ...blank, from: e.from, sold: f.editable(e.sold), bought: f.editable(e.bought) };
+    case 'dividend':
+    case 'interest':
+      return { ...blank, gross: f.editable(e.gross), tax: f.editable(e.tax) };
+    case 'depositOpen':
+      return { ...blank, funding: e.funding, amount: f.editable(e.amount), tax: percent(e.tax), rate: percent(e.rate), matures: e.matures };
+  }
 }
 
 export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded }: EntryFormProps) {
@@ -88,7 +92,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
     setDay(editing.day);
     setCcy(editing.ccy);
     setValues(valuesOf(editing, f));
-    const id = editing.asset ?? '';
+    const id = assetOf(editing) ?? '';
     const [market, symbol] = id.split(':');
     const h = held.find((x) => x.id === id);
     setAsset(id ? { id, market, symbol, quote: editing.ccy, names: h?.names ?? { en: symbol, tr: symbol } } : null);
@@ -133,7 +137,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
         body.tax = Number(body.tax) / 100;
       }
       if (kind === 'fee') {
-        body.asset = editing?.asset ?? null;
+        body.asset = assetOf(editing);
       }
       await (editing ? api.editEntry(editing.id, body) : api.addEntry(body));
       blank();

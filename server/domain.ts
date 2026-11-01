@@ -1,10 +1,8 @@
-import type { Ccy, Money, Period } from '../shared/view.ts';
+import type { AssetId, Ccy, Day, Money, Period, Txn } from '../shared/view.ts';
 import { PERIODS } from '../shared/view.ts';
 
-export type { Ccy, Period };
+export type { AssetId, Ccy, Day, Period, Txn };
 export { PERIODS };
-export type Day = string & { readonly __day: unique symbol };
-export type AssetId = string & { readonly __assetId: unique symbol };
 
 // One amount per display currency.
 export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
@@ -75,27 +73,6 @@ export const BUILT_IN_ASSETS: Asset[] = [
     ] as const
   ).map(([symbol, name]): Asset => ({ id: `CRYPTO:${symbol}` as AssetId, market: 'CRYPTO', symbol, quote: 'USD', unit: 'coin', names: { en: name, tr: name }, priceSeries: `CRYPTO:${symbol}` })),
 ];
-
-// Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.
-type Funding = 'cash' | 'external';
-
-interface Entry {
-  id: string;
-  day: Day;
-  broker: string;
-}
-
-// What a person or a broker did. Amounts are in `ccy`; a conversion's are in the currency bought.
-export type Txn = Entry &
-  (
-    | { kind: 'buy' | 'sell'; asset: AssetId; qty: number; price: number; ccy: Ccy; fee: number; funding: Funding }
-    | { kind: 'deposit' | 'withdraw'; ccy: Ccy; amount: number }
-    | { kind: 'convert'; from: Ccy; sold: number; ccy: Ccy; bought: number }
-    | { kind: 'dividend' | 'interest'; asset: AssetId; ccy: Ccy; gross: number; tax: number }
-    | { kind: 'fee'; asset: AssetId | null; ccy: Ccy; amount: number }
-    // A term deposit: `rate` and `tax` are fractions, the rate a year on simple interest.
-    | { kind: 'depositOpen'; ccy: Ccy; amount: number; rate: number; tax: number; matures: Day; funding: Funding }
-  );
 
 const TXN_KINDS = ['buy', 'sell', 'deposit', 'withdraw', 'convert', 'dividend', 'interest', 'fee', 'depositOpen'] as const;
 

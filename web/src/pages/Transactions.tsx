@@ -128,20 +128,20 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   );
 }
 
-const symbolOf = (id: string | null | undefined) => id?.split(':')[1] ?? '';
+const symbolOf = (id: string | null) => id?.split(':')[1] ?? '';
 
 function amountOf(e: EntryView) {
   switch (e.kind) {
     case 'buy':
     case 'sell':
-      return (e.qty ?? 0) * (e.price ?? 0);
+      return e.qty * e.price;
     case 'convert':
-      return e.bought ?? 0;
+      return e.bought;
     case 'dividend':
     case 'interest':
-      return (e.gross ?? 0) - (e.tax ?? 0);
+      return e.gross - e.tax;
     default:
-      return e.amount ?? 0;
+      return e.amount;
   }
 }
 
@@ -149,15 +149,17 @@ function describe(e: EntryView, f: Format, s: Strings) {
   switch (e.kind) {
     case 'buy':
     case 'sell':
-      return `${symbolOf(e.asset)} · ${f.qty(e.qty ?? 0)} × ${f.price(e.price ?? 0, e.ccy)}`;
+      return `${symbolOf(e.asset)} · ${f.qty(e.qty)} × ${f.price(e.price, e.ccy)}`;
     case 'convert':
-      return `${f.money(e.sold ?? 0, e.from ?? e.ccy, 2)} → ${e.ccy}`;
+      return `${f.money(e.sold, e.from, 2)} → ${e.ccy}`;
     case 'dividend':
     case 'interest':
       return `${symbolOf(e.asset)}${e.tax ? ` · ${s.tx.fields.tax} ${f.money(e.tax, e.ccy, 2)}` : ''}`;
     case 'depositOpen':
-      return `${f.pct(e.rate ?? 0, false)} · ${s.tx.fields.matures} ${f.date(e.matures ?? e.day)}`;
-    default:
+      return `${f.pct(e.rate, false)} · ${s.tx.fields.matures} ${f.date(e.matures)}`;
+    case 'fee':
       return symbolOf(e.asset);
+    default:
+      return '';
   }
 }

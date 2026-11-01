@@ -1,6 +1,8 @@
 // What GET /api/v1/view returns: everything the overview shows, every period at once, already computed. Times
 // are absolute so a cached copy still tells its true age. Shared by the server and every client.
 
+export type Day = string & { readonly __day: unique symbol };
+export type AssetId = string & { readonly __assetId: unique symbol };
 export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
 // An ISO 4217 code. Nothing assumes lira: each user's profile names a home currency.
 export type Ccy = string;
@@ -177,27 +179,32 @@ export interface AssetView {
   names: Names;
 }
 
-// One ledger entry as the user recorded it. Which fields are present depends on `kind`.
-export interface EntryView {
+// Where the money for a buy came from, or where a sale's proceeds went: cash already in the portfolio, or outside it.
+type Funding = 'cash' | 'external';
+
+interface Entry {
   id: string;
-  day: string;
+  day: Day;
   broker: string;
-  kind: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'convert' | 'dividend' | 'interest' | 'fee' | 'depositOpen';
-  ccy: Ccy;
-  asset?: string | null;
-  qty?: number;
-  price?: number;
-  fee?: number;
-  funding?: 'cash' | 'external';
-  amount?: number;
-  from?: Ccy;
-  sold?: number;
-  bought?: number;
-  gross?: number;
-  tax?: number;
-  rate?: number;
-  matures?: string;
 }
+
+// What a person or a broker did. Amounts are in `ccy`; a conversion's are in the currency bought.
+export type Txn = Entry &
+  (
+    | { kind: 'buy' | 'sell'; asset: AssetId; qty: number; price: number; ccy: Ccy; fee: number; funding: Funding }
+    | { kind: 'deposit' | 'withdraw'; ccy: Ccy; amount: number }
+    | { kind: 'convert'; from: Ccy; sold: number; ccy: Ccy; bought: number }
+    | { kind: 'dividend' | 'interest'; asset: AssetId; ccy: Ccy; gross: number; tax: number }
+    | { kind: 'fee'; asset: AssetId | null; ccy: Ccy; amount: number }
+    // A term deposit: `rate` and `tax` are fractions, the rate a year on simple interest.
+    | { kind: 'depositOpen'; ccy: Ccy; amount: number; rate: number; tax: number; matures: Day; funding: Funding }
+  );
+
+type Plain<V> = V extends Day | AssetId ? string : V;
+type Unbranded<T> = { [K in keyof T]: Plain<T[K]> };
+
+// One ledger entry as the user recorded it. JSON carries no brands, so days and asset ids arrive as plain text.
+export type EntryView = Unbranded<Txn>;
 
 // How the user arranged the overview: asset classes, and holdings within them.
 export interface Order {

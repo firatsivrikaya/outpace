@@ -6,9 +6,9 @@ import { DUST, grownBy } from './positions.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
 import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
-import { CLASSES, type ClassId, type EntryView, type Limits, type Order, type Targets } from '../shared/view.ts';
+import { CLASSES, type ClassId, type Limits, type Order, type Targets } from '../shared/view.ts';
 
-export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse() as EntryView[];
+export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse();
 
 const fundOf = (body: Record<string, unknown>) => {
   const asset = parseAssetId(String(body.asset));
