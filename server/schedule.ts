@@ -28,21 +28,59 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
   };
 }
 
+const EVERY = 60_000;
+
+// A pass starts a minute after the last one ends, or at once after a write, and never overlaps itself.
+export function scheduler(pass: () => Promise<void>) {
+  let warm = false;
+  let running = false;
+  let again = false;
+  let timer: ReturnType<typeof setTimeout>;
+  async function now() {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    clearTimeout(timer);
+    try {
+      await pass();
+    } catch (e) {
+      console.error('Scheduler pass failed', e);
+    }
+    warm = true;
+    running = false;
+    if (again) {
+      again = false;
+      void now();
+    } else {
+      timer = setTimeout(now, EVERY);
+    }
+  }
+  return { now, warm: () => warm };
+}
+
+const SOURCES: Record<string, { feed: Feed; holds: keyof Pick<Need, 'funds' | 'stocks' | 'bist' | 'crypto'> }> = {
+  TEFAS: { feed: tefas, holds: 'funds' },
+  BIST: { feed: bist, holds: 'bist' },
+  CRYPTO: { feed: crypto, holds: 'crypto' },
+  ...Object.fromEntries(US_MARKETS.map((m) => [m, { feed: alpaca, holds: 'stocks' as const }])),
+};
+
 // Prices for something the ledgers don't hold yet, fetched while someone waits on the form. A source that can't answer
 // just leaves the form without a suggested price.
 export async function fetchPrices(market: MarketDb, asset: AssetId, day: Day, fetchFn: typeof fetch = fetch) {
   const [m, symbol] = asset.split(':');
+  const need: Need = { today: todayIn(), days: [day], funds: [], bist: [], crypto: [], stocks: [] };
   if (m === 'GOLD') {
-    const need: Need = { today: todayIn(), days: [day], funds: [], bist: [], crypto: [], stocks: [] };
     await Promise.all([fetchRates(market, fetchFn, [day]), binance.pull({ store: market, fetch: fetchFn, need })]).catch(() => {});
     return;
   }
-  const feed = m === 'TEFAS' ? tefas : m === 'BIST' ? bist : m === 'CRYPTO' ? crypto : US_MARKETS.includes(m) && market.asset(asset) ? alpaca : null;
-  if (!feed) {
+  const source = SOURCES[m];
+  if (!source || (source.holds === 'stocks' && !market.asset(asset))) {
     return;
   }
-  const need: Need = { today: todayIn(), days: [day], funds: m === 'TEFAS' ? [symbol] : [], bist: m === 'BIST' ? [symbol] : [], crypto: m === 'CRYPTO' ? [symbol] : [], stocks: feed === alpaca ? [symbol] : [] };
-  await feed.pull({ store: market, fetch: fetchFn, need }).catch(() => {});
+  await source.feed.pull({ store: market, fetch: fetchFn, need: { ...need, [source.holds]: [symbol] } }).catch(() => {});
 }
 
 // One scheduler pass: each feed fetches if its ttl ran out or the ledgers need points it lacks.

@@ -3,22 +3,31 @@ import { BUILT_IN_ASSETS, CREATED_ON_USE, US_MARKETS, parseDay, type Asset, type
 import { quotes, splitsOf } from './feeds/alpaca.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
+import { asObject, asPositive } from './feeds/feed.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
 import type { FxSeries } from './money.ts';
-import { at, FLAT, screened, series, type Series } from './series.ts';
+import { at, FLAT, screened, series, type Point, type Series } from './series.ts';
 
 // The biggest move between two prices that needs no second look. Real markets reach these rarely: BIST has daily
 // limits, funds are spread out, and small US stocks and coins can move a lot in a day.
 export const LIMITS = { TEFAS: 0.3, BIST: 0.35, GOLD: 0.25, US: 0.6, CRYPTO: 0.6 };
 
+type Edits = Record<string, number>;
+
+// A source's prices with the user's corrections on the days they made them, so the next published price takes over.
+function corrected(points: Point[], edits: Edits, limit: number, splits: Point[] = []): Series {
+  const source = screened(series('step', points.filter((p) => edits[p.day] === undefined)), limit, splits);
+  return { ...series('step', [...source.points, ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]), ...(source.held ? { held: source.held } : {}) };
+}
+
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
-const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string): Series }> = {
+const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string, edits?: Edits): Series }> = {
   CASH: { source: null, build: () => FLAT },
   DEPOSIT: { source: null, build: () => FLAT },
-  BIST: { source: bist.id, build: (store, _fx, id) => screened(series('step', store.points(id)), LIMITS.BIST, store.points(bistSplitsOf(id.split(':')[1]))) },
+  BIST: { source: bist.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.BIST, store.points(bistSplitsOf(id.split(':')[1]))) },
   CRYPTO: { source: crypto.id, build: (store, _fx, id) => screened(series('step', store.points(id)), LIMITS.CRYPTO) },
   ...Object.fromEntries(
     US_MARKETS.map((m) => [
@@ -35,27 +44,31 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
       },
     ]),
   ),
-  TEFAS: { source: tefas.id, build: (store, _fx, id) => screened(series('step', store.points(id)), LIMITS.TEFAS) },
+  TEFAS: { source: tefas.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.TEFAS) },
   GOLD: {
     source: binance.id,
     build: (store, fx, id) => screened(goldSeries(id, store.points(XAU_SERIES), fx.USD), LIMITS.GOLD),
   },
 };
 
+export const fxOf = (store: MarketDb): FxSeries => ({ USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) });
+
 export const pricing = (a: Asset) => PRICES[a.priceSeries] ?? PRICES[a.market];
 
 export const splitsFor = (store: MarketDb, market: string, symbol: string) =>
   US_MARKETS.includes(market) ? store.points(splitsOf(symbol)) : market === 'BIST' ? store.points(bistSplitsOf(symbol)) : [];
 
-export const priceEditsOf = (ledger: Ledger) => ledger.pref<Record<string, Record<string, number>>>('prices', {});
+const parseEdits = (raw: unknown): Record<string, Edits> =>
+  Object.fromEntries(
+    Object.entries(asObject(raw, 'Price corrections')).map(([asset, days]) => [
+      asset,
+      Object.fromEntries(Object.entries(asObject(days, `Price corrections for ${asset}`)).map(([day, bid]) => [day, asPositive(bid, `Price correction for ${asset} on ${day}`)])),
+    ]),
+  );
 
-// TEFAS's prices with the user's corrections on the days they made them, so the next published price takes over.
-export function fundSeries(store: MarketDb, ledger: Ledger, asset: AssetId) {
-  const edits = priceEditsOf(ledger)[asset] ?? {};
-  const [market, symbol] = asset.split(':');
-  const source = screened(series('step', store.points(asset).filter((p) => edits[p.day] === undefined)), market === 'TEFAS' ? LIMITS.TEFAS : LIMITS.BIST, splitsFor(store, market, symbol));
-  return { ...series('step', [...source.points, ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]), ...(source.held ? { held: source.held } : {}) };
-}
+export const priceEditsOf = (ledger: Ledger) => ledger.pref('prices', parseEdits, {});
+
+export const fundSeries = (store: MarketDb, ledger: Ledger, asset: AssetId) => PRICES[asset.split(':')[0]].build(store, fxOf(store), asset, priceEditsOf(ledger)[asset]);
 
 // The price a day uses, corrections included, in the asset's own currency. Null when nothing is known that far back.
 export function priceOn(store: MarketDb, ledger: Ledger, asset: AssetId, day: Day) {
@@ -68,7 +81,6 @@ export function priceOn(store: MarketDb, ledger: Ledger, asset: AssetId, day: Da
   if (!known || known.market === 'CASH') {
     return null;
   }
-  const fx = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
-  const s = pricing(known).build(store, fx, known.priceSeries);
+  const s = pricing(known).build(store, fxOf(store), known.priceSeries);
   return s.points.some((p) => p.day <= day) ? at(s, day).bid : null;
 }

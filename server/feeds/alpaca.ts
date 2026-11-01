@@ -1,6 +1,6 @@
-import { addDays, parseAssetId, parseDay, type Asset, type Day } from '../domain.ts';
+import { parseAssetId, parseDay, type Asset } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { asList, asNumber, asObject, asPositive, asText, fetchOk, pullStart, startsAfter, type Feed } from './feed.ts';
 
 // The two funds that stand in for the S&P 500 and the Nasdaq 100.
 // Very short US Treasury bills, which stand in for what idle dollars earn.
@@ -11,57 +11,43 @@ export const dividendsOf = (symbol: string) => `ALPACA:${symbol}:div`;
 export const splitsOf = (symbol: string) => `ALPACA:${symbol}:split`;
 
 const DATA = 'https://data.alpaca.markets';
-// Bars before the oldest day anyone needs, so that day has a close to look back on.
-const MARGIN = 10;
 
-type Bars = { bars?: Record<string, { t: string; c: number }[]>; next_page_token?: string | null };
-type Split = { symbol: string; ex_date: string; new_rate: number; old_rate: number };
-type Actions = {
-  corporate_actions?: { cash_dividends?: { symbol: string; ex_date: string; rate: number }[]; forward_splits?: Split[]; reverse_splits?: Split[] };
-  next_page_token?: string | null;
-};
+const tokenOf = (raw: unknown) => (raw === null || raw === undefined || raw === '' ? null : asText(raw, 'Alpaca page token'));
 
 // Raw closes, not adjusted ones: providers rewrite adjusted history after every dividend.
-export function parseBars(body: unknown): Record<string, Point[]> {
-  const bars = (body as Bars).bars;
-  if (!bars) {
-    throw new Error('Alpaca returned no bars');
-  }
-  return Object.fromEntries(
-    Object.entries(bars).map(([symbol, rows]) => [
-      symbol,
-      rows.map((r) => {
-        if (!(r.c > 0)) {
-          throw new Error(`Alpaca close ${r.c} for ${symbol} on ${r.t}`);
-        }
-        return { day: parseDay(r.t.slice(0, 10)), bid: r.c };
-      }),
-    ]),
-  );
+export function parseBars(body: unknown): { bars: Record<string, Point[]>; next: string | null } {
+  const answer = asObject(body, 'Alpaca bars answer');
+  const closes = (symbol: string, rows: unknown) =>
+    asList(rows, `Alpaca bars for ${symbol}`).map((raw) => {
+      const r = asObject(raw, `Alpaca bar for ${symbol}`);
+      const when = asText(r.t, `Alpaca bar time for ${symbol}`);
+      return { day: parseDay(when.slice(0, 10)), bid: asPositive(r.c, `Alpaca close for ${symbol} on ${when}`) };
+    });
+  return {
+    bars: Object.fromEntries(Object.entries(asObject(answer.bars, 'Alpaca bars')).map(([symbol, rows]) => [symbol, closes(symbol, rows)])),
+    next: tokenOf(answer.next_page_token),
+  };
 }
 
-export function parseDividends(body: unknown): Record<string, Point[]> {
-  const rows = (body as Actions).corporate_actions?.cash_dividends ?? [];
-  const out: Record<string, Point[]> = {};
-  for (const r of rows) {
-    if (!(r.rate > 0)) {
-      throw new Error(`Alpaca dividend ${r.rate} for ${r.symbol} on ${r.ex_date}`);
-    }
-    (out[r.symbol] ??= []).push({ day: parseDay(r.ex_date), bid: r.rate });
+export function parseActions(body: unknown): { dividends: Record<string, Point[]>; splits: Record<string, Point[]>; next: string | null } {
+  const answer = asObject(body, 'Alpaca corporate actions answer');
+  const actions = asObject(answer.corporate_actions ?? {}, 'Alpaca corporate actions');
+  const rows = (kind: string) =>
+    asList(actions[kind] ?? [], `Alpaca ${kind}`).map((raw) => {
+      const r = asObject(raw, `Alpaca ${kind} row`);
+      const symbol = asText(r.symbol, `Alpaca ${kind} symbol`);
+      return { symbol, day: parseDay(asText(r.ex_date, `Alpaca ${kind} date for ${symbol}`)), rate: r.rate, ratio: [r.new_rate, r.old_rate] };
+    });
+  const dividends: Record<string, Point[]> = {};
+  for (const r of rows('cash_dividends')) {
+    (dividends[r.symbol] ??= []).push({ day: r.day, bid: asPositive(r.rate, `Alpaca dividend for ${r.symbol} on ${r.day}`) });
   }
-  return out;
-}
-
-export function parseSplits(body: unknown): Record<string, Point[]> {
-  const actions = (body as Actions).corporate_actions;
-  const out: Record<string, Point[]> = {};
-  for (const r of [...(actions?.forward_splits ?? []), ...(actions?.reverse_splits ?? [])]) {
-    if (!(r.new_rate > 0 && r.old_rate > 0)) {
-      throw new Error(`Alpaca split ${r.new_rate}:${r.old_rate} for ${r.symbol} on ${r.ex_date}`);
-    }
-    (out[r.symbol] ??= []).push({ day: parseDay(r.ex_date), bid: r.new_rate / r.old_rate });
+  const splits: Record<string, Point[]> = {};
+  for (const r of [...rows('forward_splits'), ...rows('reverse_splits')]) {
+    const what = `Alpaca split for ${r.symbol} on ${r.day}`;
+    (splits[r.symbol] ??= []).push({ day: r.day, bid: asPositive(r.ratio[0], what) / asPositive(r.ratio[1], what) });
   }
-  return out;
+  return { dividends, splits, next: tokenOf(answer.next_page_token) };
 }
 
 const symbolsOf = (stocks: string[]) => [...new Set([...BENCH_SYMBOLS, ...stocks])];
@@ -69,12 +55,13 @@ const symbolsOf = (stocks: string[]) => [...new Set([...BENCH_SYMBOLS, ...stocks
 const MARKETS: Record<string, string> = { NASDAQ: 'NASDAQ', NYSE: 'NYSE', ARCA: 'NYSEARCA', AMEX: 'AMEX', BATS: 'BATS' };
 
 export function parseCatalog(body: unknown): Asset[] {
-  return (body as { symbol: string; name: string; exchange: string; class: string }[]).flatMap((r) => {
-    const market = MARKETS[r.exchange];
-    if (!market || r.class !== 'us_equity' || !/^[A-Z0-9.]+$/.test(r.symbol) || !r.name) {
+  return asList(body, 'Alpaca asset list').flatMap((raw) => {
+    const { symbol, name, exchange, class: kind } = asObject(raw, 'Alpaca asset');
+    const market = MARKETS[String(exchange)];
+    if (!market || kind !== 'us_equity' || typeof symbol !== 'string' || !/^[A-Z0-9.]+$/.test(symbol) || typeof name !== 'string' || !name) {
       return [];
     }
-    return [{ id: parseAssetId(`${market}:${r.symbol}`), market, symbol: r.symbol, quote: 'USD', unit: 'share' as const, names: { en: r.name, tr: r.name }, priceSeries: closesOf(r.symbol) }];
+    return [{ id: parseAssetId(`${market}:${symbol}`), market, symbol, quote: 'USD', unit: 'share' as const, names: { en: name, tr: name }, priceSeries: closesOf(symbol) }];
   });
 }
 
@@ -101,7 +88,14 @@ function keys() {
   return { 'APCA-API-KEY-ID': id, 'APCA-API-SECRET-KEY': secret };
 }
 
-const startOf = (days: Day[]) => addDays(days.reduce((min, d) => (d < min ? d : min)), -MARGIN);
+async function* pages<T extends { next: string | null }>(fetchFn: typeof fetch, url: string, headers: Record<string, string>, parse: (body: unknown) => T) {
+  let token: string | null = null;
+  do {
+    const page: T = parse(await (await fetchOk(fetchFn, token ? `${url}&page_token=${token}` : url, { headers })).json());
+    yield page;
+    token = page.next;
+  } while (token);
+}
 
 export const alpaca: Feed = {
   id: 'alpaca',
@@ -110,45 +104,36 @@ export const alpaca: Feed = {
   // A Monday close covers a long weekend; the newest bar can trail today by up to four days.
   lag: 4,
   wants({ store, need }) {
-    const first = store.points(closesOf('SPY'))[0]?.day;
     // A stock Alpaca has no bars for is marked missed for the day, so it isn't asked for again every minute.
     const unpriced = need.stocks.some((s) => store.points(closesOf(s)).length === 0 && !store.missed(closesOf(s), need.today));
-    return unpriced || first === undefined || first > startOf([...need.days, need.today]);
+    return unpriced || startsAfter(store, closesOf('SPY'), pullStart(need));
   },
   async pull({ store, fetch, need }) {
     const headers = keys();
-    const start = startOf([...need.days, need.today]);
+    const start = pullStart(need);
     const symbols = symbolsOf(need.stocks).join(',');
 
-    let page: string | null | undefined;
-    do {
-      const token = page ? `&page_token=${page}` : '';
-      const url = `${DATA}/v2/stocks/bars?symbols=${symbols}&timeframe=1Day&start=${start}&adjustment=raw&feed=sip&limit=10000${token}`;
-      const body = (await (await fetchOk(fetch, url, { headers })).json()) as Bars;
-      for (const [symbol, points] of Object.entries(parseBars(body))) {
+    const closes = `${DATA}/v2/stocks/bars?symbols=${symbols}&timeframe=1Day&start=${start}&adjustment=raw&feed=sip&limit=10000`;
+    for await (const { bars } of pages(fetch, closes, headers, parseBars)) {
+      for (const [symbol, points] of Object.entries(bars)) {
         store.putPoints(closesOf(symbol), points);
       }
-      page = body.next_page_token;
-    } while (page);
+    }
     for (const symbol of need.stocks) {
       if (store.points(closesOf(symbol)).length === 0) {
         store.putMiss(closesOf(symbol), need.today);
       }
     }
 
-    page = undefined;
-    do {
-      const token = page ? `&page_token=${page}` : '';
-      const url = `${DATA}/v1/corporate-actions?symbols=${symbols}&types=cash_dividend,forward_split,reverse_split&start=${start}&end=${need.today}&limit=1000${token}`;
-      const body = (await (await fetchOk(fetch, url, { headers })).json()) as Actions;
-      for (const [symbol, points] of Object.entries(parseDividends(body))) {
+    const actions = `${DATA}/v1/corporate-actions?symbols=${symbols}&types=cash_dividend,forward_split,reverse_split&start=${start}&end=${need.today}&limit=1000`;
+    for await (const { dividends, splits } of pages(fetch, actions, headers, parseActions)) {
+      for (const [symbol, points] of Object.entries(dividends)) {
         store.putPoints(dividendsOf(symbol), points);
       }
-      for (const [symbol, points] of Object.entries(parseSplits(body))) {
+      for (const [symbol, points] of Object.entries(splits)) {
         store.putPoints(splitsOf(symbol), points);
       }
-      page = body.next_page_token;
-    } while (page);
+    }
 
     // SPY trades every session, and a delisted stock's last bar says nothing about the source.
     return store.points(closesOf('SPY')).at(-1)?.day ?? null;
@@ -162,6 +147,30 @@ const REGULAR = [9.5 * 60, 16 * 60];
 const EXTENDED = [4 * 60, 20 * 60 + 15];
 
 type Snapshot = { latestTrade?: { p: number; t: string }; dailyBar?: { c: number; t?: string } };
+
+function timeOf(raw: unknown, what: string) {
+  const t = asText(raw, what);
+  if (Number.isNaN(Date.parse(t))) {
+    throw new Error(`${what} is not a time: ${t}`);
+  }
+  return t;
+}
+
+function parseSnapshot(raw: unknown, symbol: string): Snapshot {
+  const { latestTrade, dailyBar } = asObject(raw, `Alpaca snapshot for ${symbol}`);
+  const trade = latestTrade == null ? null : asObject(latestTrade, `Alpaca trade for ${symbol}`);
+  const bar = dailyBar == null ? null : asObject(dailyBar, `Alpaca daily bar for ${symbol}`);
+  return {
+    ...(trade ? { latestTrade: { p: asNumber(trade.p, `Alpaca trade price for ${symbol}`), t: timeOf(trade.t, `Alpaca trade time for ${symbol}`) } } : {}),
+    ...(bar ? { dailyBar: { c: asNumber(bar.c, `Alpaca daily close for ${symbol}`), ...(bar.t == null ? {} : { t: timeOf(bar.t, `Alpaca daily bar time for ${symbol}`) }) } } : {}),
+  };
+}
+
+export function parseSnapshots(body: unknown): Record<string, Snapshot> {
+  return Object.fromEntries(Object.entries(asObject(body, 'Alpaca snapshots')).flatMap(([symbol, raw]) => (raw == null ? [] : [[symbol, parseSnapshot(raw, symbol)]])));
+}
+
+export const isTradingDay = (body: unknown) => asList(body, 'Alpaca calendar').length > 0;
 
 function newYorkClock(now: number) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now));
@@ -205,13 +214,13 @@ export const quotes: Feed = {
     const headers = keys();
     const now = Date.now();
     const { date, minute } = newYorkClock(now);
-    const calendar = (await (await fetchOk(fetch, `https://paper-api.alpaca.markets/v2/calendar?start=${date}&end=${date}`, { headers })).json()) as unknown[];
+    const tradingDay = isTradingDay(await (await fetchOk(fetch, `https://paper-api.alpaca.markets/v2/calendar?start=${date}&end=${date}`, { headers })).json());
     const symbols = need.stocks.join(',');
     const read = async (feed: string) => {
       const res = await fetchOk(fetch, `${DATA}/v2/stocks/snapshots?symbols=${symbols}&feed=${feed}`, { headers });
-      return (await res.json()) as Record<string, Snapshot>;
+      return parseSnapshots(await res.json());
     };
-    const feeds = await Promise.all(feedsAt(minute, calendar.length > 0).map(read));
+    const feeds = await Promise.all(feedsAt(minute, tradingDay).map(read));
     let priced = false;
     for (const symbol of need.stocks) {
       const snapshots = feeds.map((f) => f[symbol]);

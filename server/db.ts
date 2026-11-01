@@ -81,6 +81,7 @@ export type Ledger = ReturnType<typeof openLedger>;
 export function openMarket(path: string) {
   const db = open(path, MARKET_SCHEMA);
   const upsertPoint = db.prepare('INSERT OR REPLACE INTO points (series, day, bid, ask) VALUES (?, ?, ?, ?)');
+  const strikesThisRun = new Map<string, number>();
 
   return {
     backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
@@ -139,6 +140,12 @@ export function openMarket(path: string) {
       db.prepare('INSERT OR IGNORE INTO misses VALUES (?, ?)').run(series, day);
     },
 
+    strikes: (series: string, day: Day) => strikesThisRun.get(`${series} ${day}`) ?? 0,
+
+    strike(series: string, day: Day) {
+      strikesThisRun.set(`${series} ${day}`, this.strikes(series, day) + 1);
+    },
+
     source(id: string): SourceRow {
       const r = db.prepare('SELECT * FROM sources WHERE id = ?').get(id) as Row | undefined;
       return {
@@ -168,6 +175,15 @@ export function openMarket(path: string) {
 // One user's entries. Only that user's requests write to it.
 export function openLedger(path: string) {
   const db = open(path, LEDGER_SCHEMA);
+
+  function pref<T>(key: string, parse: (raw: unknown) => T, fallback: T): T;
+  function pref<T>(key: string, fallback: T): T;
+  function pref<T>(key: string, ...rest: [(raw: unknown) => T, T] | [T]): T {
+    const [parse, fallback] = rest.length === 2 ? rest : [(raw: unknown) => raw as T, rest[0]];
+    const r = db.prepare('SELECT value FROM prefs WHERE key = ?').get(key) as Row | undefined;
+    return r ? parse(JSON.parse(String(r.value))) : fallback;
+  }
+
   return {
     backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
 
@@ -199,10 +215,7 @@ export function openLedger(path: string) {
       db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
     },
 
-    pref<T>(key: string, fallback: T): T {
-      const r = db.prepare('SELECT value FROM prefs WHERE key = ?').get(key) as Row | undefined;
-      return r ? (JSON.parse(String(r.value)) as T) : fallback;
-    },
+    pref,
 
     setPref(key: string, value: unknown) {
       db.prepare('INSERT OR REPLACE INTO prefs VALUES (?, ?)').run(key, JSON.stringify(value));

@@ -1,6 +1,6 @@
 import { addDays, dayOfMs, msOfDay, type Day } from '../domain.ts';
 import { at, series, type Point, type Series } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { asList, asPositive, earliest, fetchOk, startsAfter, type Feed, type Need } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
 // Pure gold in each product, per piece or per gram. Coins are 22 karat (22/24 fine) at their minted weight.
@@ -19,17 +19,22 @@ const PAXG_SINCE = '2020-08-28' as Day;
 const PAGE = 1000;
 
 // Binance klines: [openTime, open, high, low, close, ...], one per UTC day.
-export function parseKlines(body: unknown): Point[] {
-  if (!Array.isArray(body)) {
-    throw new Error('Binance returned no klines');
-  }
-  return body.map((k: unknown[]) => {
-    const bid = Number(k[4]);
-    if (!(bid > 0)) {
-      throw new Error(`PAXG close ${String(k[4])}`);
-    }
-    return { day: dayOfMs(Number(k[0])), bid };
+export function parseKlines(body: unknown): { points: Point[]; next: Day | null } {
+  const points = asList(body, 'Binance klines').map((raw) => {
+    const k = asList(raw, 'Binance kline');
+    return { day: dayOfMs(asPositive(k[0], 'Binance kline time')), bid: asPositive(k[4], 'Binance close') };
   });
+  return { points, next: points.length === PAGE ? addDays(points.at(-1)!.day, 1) : null };
+}
+
+export async function* klinePages(fetchFn: typeof fetch, pair: string, from: Day) {
+  let start: Day | null = from;
+  while (start !== null) {
+    const url = `https://api.binance.com/api/v3/klines?symbol=${pair}&interval=1d&startTime=${msOfDay(start)}&limit=${PAGE}`;
+    const page: ReturnType<typeof parseKlines> = parseKlines(await (await fetchOk(fetchFn, url)).json());
+    yield page.points;
+    start = page.next;
+  }
 }
 
 // A gold product in lira: the ounce in dollars at each day's USD/TRY bid, per gram of the pure gold it holds. This
@@ -43,34 +48,23 @@ export function goldSeries(id: string, xau: Point[], usdtry: Series): Series {
   );
 }
 
-const startOf = (days: Day[]) => days.reduce((min, d) => (d < min ? d : min), days[0] ?? PAXG_SINCE);
+const wantedFrom = (need: Need) => (earliest(need) < PAXG_SINCE ? PAXG_SINCE : earliest(need));
 
 export const binance: Feed = {
   id: 'binance',
   names: { en: 'Ounce (PAXG)', tr: 'Ons (PAXG)' },
   ttl: 60 * 60_000,
   lag: 1,
-  wants({ store, need }) {
-    const first = store.points(XAU_SERIES)[0]?.day;
-    const start = startOf(need.days);
-    return first === undefined || (first > start && first > PAXG_SINCE);
-  },
+  wants: ({ store, need }) => startsAfter(store, XAU_SERIES, wantedFrom(need)),
   async pull({ store, fetch, need }) {
     const stored = store.points(XAU_SERIES);
-    const wanted = startOf(need.days) < PAXG_SINCE ? PAXG_SINCE : startOf(need.days);
-    let from = stored.length > 0 && stored[0].day <= wanted ? stored.at(-1)!.day : wanted;
+    const wanted = wantedFrom(need);
+    const from = stored.length > 0 && stored[0].day <= wanted ? stored.at(-1)!.day : wanted;
     let last: Day | null = null;
-    for (;;) {
-      const url = `https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1d&startTime=${msOfDay(from)}&limit=${PAGE}`;
-      const points = parseKlines(await (await fetchOk(fetch, url)).json());
+    for await (const points of klinePages(fetch, 'PAXGUSDT', from)) {
       store.putPoints(XAU_SERIES, points);
-      if (points.length > 0) {
-        last = points.at(-1)!.day;
-      }
-      if (points.length < PAGE) {
-        return last;
-      }
-      from = addDays(last!, 1);
+      last = points.at(-1)?.day ?? last;
     }
+    return last;
   },
 };

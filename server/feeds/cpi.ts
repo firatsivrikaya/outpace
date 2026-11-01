@@ -1,6 +1,6 @@
 import { addMonths, parseDay } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { asList, asObject, asText, fetchOk, type Feed } from './feed.ts';
 
 export const CPI_SERIES = 'CPI:TUFE';
 const URL = 'https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari';
@@ -61,10 +61,13 @@ const BLS_URL = 'https://api.bls.gov/publicAPI/v1/timeseries/data/';
 // A month's level lands on the 1st of the next month, as with TÜFE. BLS skips months it never collected: October
 // 2025 reads "-".
 export function parseUsCpi(body: unknown): Point[] {
-  const data = (body as { Results?: { series?: { data?: { year: string; period: string; value: string }[] }[] } }).Results?.series?.[0]?.data ?? [];
-  const points = data
-    .filter((r) => /^M(0[1-9]|1[0-2])$/.test(r.period) && Number(r.value) > 0)
-    .map((r) => ({ day: addMonths(parseDay(`${r.year}-${r.period.slice(1)}-01`), 1), bid: Number(r.value) }))
+  const results = asObject(asObject(body, 'BLS answer').Results ?? {}, 'BLS results');
+  const [first] = asList(results.series ?? [], 'BLS series');
+  const points = asList(asObject(first ?? {}, 'BLS series').data ?? [], 'BLS rows')
+    .map((r) => asObject(r, 'BLS row'))
+    .map((r) => ({ year: r.year, period: asText(r.period, 'BLS period'), value: Number(r.value) }))
+    .filter((r) => /^M(0[1-9]|1[0-2])$/.test(r.period) && r.value > 0)
+    .map((r) => ({ day: addMonths(parseDay(`${String(r.year)}-${r.period.slice(1)}-01`), 1), bid: r.value }))
     .sort((a, b) => (a.day < b.day ? -1 : 1));
   if (points.length === 0) {
     throw new Error('BLS answered with no CPI rows');

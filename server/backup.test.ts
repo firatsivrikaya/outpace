@@ -51,11 +51,42 @@ describe('daily backups', () => {
     expect(left).toContain('keep-me');
   });
 
-  it('keeps the ledger copy when the market file can\'t be copied, and says so', () => {
+  const broken = {
+    backup: () => {
+      throw new Error('market failed');
+    },
+  };
+
+  it('keeps the ledger copy when the market file can\'t be copied, says so, and doesn\'t call the day done', () => {
     const { dir, ledger } = setup();
-    const broken = { backup: () => { throw new Error('market failed'); } };
     expect(() => backUp({ 'default.db': ledger, 'market.db': broken }, dir, day('2026-01-02'))).toThrow('market failed');
-    expect(openLedger(join(dir, '2026-01-02', 'default.db')).transactions()).toEqual([entry]);
+    expect(readdirSync(dir)).toEqual(['2026-01-02.partial']);
+    expect(openLedger(join(dir, '2026-01-02.partial', 'default.db')).transactions()).toEqual([entry]);
+  });
+
+  it('tries a partly failed day again the same day, and finishes it once every file copies', () => {
+    const { dir, ledger } = setup();
+    const market = openLedger(join(dir, '..', 'market.db'));
+    expect(() => backUp({ 'default.db': ledger, 'market.db': broken }, dir, day('2026-01-02'))).toThrow('market failed');
+    backUp({ 'default.db': ledger, 'market.db': market }, dir, day('2026-01-02'));
+    expect(readdirSync(dir)).toEqual(['2026-01-02']);
+    expect(readdirSync(join(dir, '2026-01-02')).sort()).toEqual(['default.db', 'market.db']);
+  });
+
+  it('prunes nothing while a day is failing', () => {
+    const { dir, ledger } = setup();
+    for (let d = 1; d <= 14; d++) {
+      backUp({ 'default.db': ledger }, dir, day(`2026-01-${String(d).padStart(2, '0')}`));
+    }
+    expect(() => backUp({ 'default.db': ledger, 'market.db': broken }, dir, day('2026-01-15'))).toThrow('market failed');
+    expect(readdirSync(dir)).toContain('2026-01-01');
+  });
+
+  it('reports a day where nothing could be copied, and tries again', () => {
+    const { dir, ledger } = setup();
+    expect(() => backUp({ 'default.db': broken }, dir, day('2026-01-02'))).toThrow('market failed');
+    backUp({ 'default.db': ledger }, dir, day('2026-01-02'));
+    expect(readdirSync(dir)).toEqual(['2026-01-02']);
   });
 
   it('clears a partial folder left by a crash on an earlier day', () => {

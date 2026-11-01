@@ -4,12 +4,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { extname, join, resolve, sep } from 'node:path';
 import { addEntry, clearPrice, editEntry, entriesOf, removeEntry, setBalance, setLimits, setOrder, setPrice, setTargets, setUi } from './entries.ts';
 import { priceOn } from './pricing.ts';
-import { fetchPrices, tick } from './schedule.ts';
+import { fetchPrices, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { view } from './view.ts';
 import { backUp } from './backup.ts';
 import { openLedger, openMarket } from './db.ts';
-import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn } from './domain.ts';
+import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn, type AssetId, type Day } from './domain.ts';
 
 // Keys such as Alpaca's live in .env.local, which never leaves the machine.
 try {
@@ -20,40 +20,16 @@ const PORT = Number(process.env.PORT ?? 8790);
 const DATA = process.env.OUTPACE_DATA ?? 'data';
 const BACKUPS = process.env.OUTPACE_BACKUPS ?? `${resolve(DATA)}-backups`;
 const WEB = resolve('dist');
-const EVERY = 60_000;
 const BODY_LIMIT = 10 * 1024 * 1024;
 const market = openMarket(join(DATA, 'market.db'));
 // Single user for now; a user's ledger is its own file.
 const ledger = openLedger(join(DATA, 'users', 'default.db'));
 
-// A pass starts a minute after the last one ends, or at once after a write, and never overlaps itself.
-let warm = false;
-let running = false;
-let again = false;
-let timer: ReturnType<typeof setTimeout>;
-async function schedule() {
-  if (running) {
-    again = true;
-    return;
-  }
-  running = true;
-  clearTimeout(timer);
-  try {
-    await tick(market, [ledger]);
-    backUp({ 'default.db': ledger, 'market.db': market }, BACKUPS, todayIn(Date.now()));
-  } catch (e) {
-    console.error('Scheduler pass failed', e);
-  }
-  warm = true;
-  running = false;
-  if (again) {
-    again = false;
-    void schedule();
-  } else {
-    timer = setTimeout(schedule, EVERY);
-  }
-}
-void schedule();
+const passes = scheduler(async () => {
+  await tick(market, [ledger]);
+  backUp({ 'default.db': ledger, 'market.db': market }, BACKUPS, todayIn(Date.now()));
+});
+void passes.now();
 
 const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', ...headers });
@@ -111,6 +87,24 @@ function serveWeb(path: string, res: ServerResponse) {
 const HOSTS = /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.[\w-]+\.ts\.net)(:\d+)?$/;
 const fromHere = ({ host, origin }: IncomingMessage['headers']) => HOSTS.test(host ?? '') && (origin === undefined || new URL(origin).host === host);
 
+async function priceOrFetch(asset: AssetId, day: Day) {
+  const known = priceOn(market, ledger, asset, day);
+  if (known !== null) {
+    return known;
+  }
+  await fetchPrices(market, asset, day);
+  return priceOn(market, ledger, asset, day);
+}
+
+const SAVES: Record<string, { write(req: IncomingMessage, url: URL): unknown; pass?: true }> = {
+  'PUT /api/v1/price': { write: async (req) => setPrice(ledger, await objectBody(req)), pass: true },
+  'DELETE /api/v1/price': { write: (_req, url) => clearPrice(ledger, { asset: url.searchParams.get('asset'), day: url.searchParams.get('day') }), pass: true },
+  'PUT /api/v1/ui': { write: async (req) => setUi(ledger, await objectBody(req)) },
+  'PUT /api/v1/targets': { write: async (req) => setTargets(ledger, await objectBody(req)) },
+  'PUT /api/v1/limits': { write: async (req) => setLimits(ledger, await objectBody(req)) },
+  'PUT /api/v1/order': { write: async (req) => setOrder(ledger, JSON.parse(await bodyOf(req))) },
+};
+
 createServer(async (req, res) => {
   try {
     const url = new URL(`http://localhost${req.url ?? '/'}`);
@@ -122,7 +116,7 @@ createServer(async (req, res) => {
       return send(res, 200, searchAssets(market, url.searchParams.get('q') ?? ''));
     }
     if (route === 'GET /api/v1/view') {
-      if (!warm) {
+      if (!passes.warm()) {
         return send(res, 503, { error: 'Prices are still loading' }, { 'Retry-After': '5' });
       }
       // The view holds only absolute times, so the same ledger and prices give the same bytes.
@@ -139,58 +133,40 @@ createServer(async (req, res) => {
     }
     if (route === 'POST /api/v1/entries') {
       const t = addEntry(market, ledger, await objectBody(req), `manual:${randomUUID()}`);
-      void schedule();
+      void passes.now();
       return send(res, 201, t);
     }
     if (route === 'POST /api/v1/balance') {
       const body = await objectBody(req);
-      if (typeof body.asset === 'string' && priceOn(market, ledger, parseAssetId(body.asset), parseDay(String(body.day))) === null) {
-        await fetchPrices(market, parseAssetId(body.asset), parseDay(String(body.day)));
+      if (typeof body.asset === 'string') {
+        await priceOrFetch(parseAssetId(body.asset), parseDay(String(body.day)));
       }
       const t = setBalance(market, ledger, body, `manual:${randomUUID()}`);
-      void schedule();
+      void passes.now();
       return send(res, 200, { entry: t });
     }
     if (route === 'GET /api/v1/price') {
       const asset = parseAssetId(url.searchParams.get('asset') ?? '');
       const day = parseDay(url.searchParams.get('day') ?? '');
-      if (priceOn(market, ledger, asset, day) === null) {
-        await fetchPrices(market, asset, day);
+      return send(res, 200, { price: await priceOrFetch(asset, day) });
+    }
+    const save = SAVES[route];
+    if (save) {
+      await save.write(req, url);
+      if (save.pass) {
+        void passes.now();
       }
-      return send(res, 200, { price: priceOn(market, ledger, asset, day) });
-    }
-    if (route === 'DELETE /api/v1/price') {
-      clearPrice(ledger, { asset: url.searchParams.get('asset'), day: url.searchParams.get('day') });
-      return send(res, 200, {});
-    }
-    if (route === 'PUT /api/v1/price') {
-      setPrice(ledger, await objectBody(req));
-      return send(res, 200, {});
-    }
-    if (route === 'PUT /api/v1/ui') {
-      setUi(ledger, await objectBody(req));
-      return send(res, 200, {});
-    }
-    if (route === 'PUT /api/v1/targets') {
-      setTargets(ledger, await objectBody(req));
-      return send(res, 200, {});
-    }
-    if (route === 'PUT /api/v1/limits') {
-      setLimits(ledger, await objectBody(req));
-      return send(res, 200, {});
-    }
-    if (route === 'PUT /api/v1/order') {
-      setOrder(ledger, JSON.parse(await bodyOf(req)));
       return send(res, 200, {});
     }
     if (req.method === 'PUT' && url.pathname.startsWith('/api/v1/entries/')) {
       const old = decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length));
       const t = editEntry(market, ledger, old, await objectBody(req), `manual:${randomUUID()}`);
-      void schedule();
+      void passes.now();
       return send(res, 200, t);
     }
     if (req.method === 'DELETE' && url.pathname.startsWith('/api/v1/entries/')) {
       removeEntry(market, ledger, decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));
+      void passes.now();
       return send(res, 200, {});
     }
     if (url.pathname.startsWith('/api/')) {

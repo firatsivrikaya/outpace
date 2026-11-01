@@ -18,6 +18,45 @@ export function keepGoing() {
   };
 }
 
+const shown = (raw: unknown) => JSON.stringify(raw)?.slice(0, 80) ?? String(raw);
+
+export function asObject(raw: unknown, what: string) {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error(`${what} is not an object: ${shown(raw)}`);
+  }
+  return raw as Record<string, unknown>;
+}
+
+export function asList(raw: unknown, what: string): unknown[] {
+  if (!Array.isArray(raw)) {
+    throw new Error(`${what} is not a list: ${shown(raw)}`);
+  }
+  return raw;
+}
+
+export function asText(raw: unknown, what: string) {
+  if (typeof raw !== 'string') {
+    throw new Error(`${what} is not text: ${shown(raw)}`);
+  }
+  return raw;
+}
+
+export function asNumber(raw: unknown, what: string) {
+  const n = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) {
+    throw new Error(`${what} is not a number: ${shown(raw)}`);
+  }
+  return n;
+}
+
+export function asPositive(raw: unknown, what: string) {
+  const n = asNumber(raw, what);
+  if (n <= 0) {
+    throw new Error(`${what} is not above zero: ${shown(raw)}`);
+  }
+  return n;
+}
+
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 
 // What the report about to be built will look up.
@@ -48,6 +87,17 @@ export interface Feed {
   wants?(p: Pull): boolean;
   // Fetches and stores points, and returns the newest day the source has published.
   pull(p: Pull): Promise<Day | null>;
+}
+
+// Points before the oldest day anyone needs, so that day has a price to look back on.
+const MARGIN = 10;
+
+export const earliest = (need: Need) => need.days.reduce((min, d) => (d < min ? d : min), need.today);
+export const pullStart = (need: Need) => addDays(earliest(need), -MARGIN);
+
+export function startsAfter(store: MarketDb, id: string, day: Day) {
+  const first = store.points(id)[0]?.day;
+  return first === undefined || first > day;
 }
 
 const RETRY_AFTER = 60_000;

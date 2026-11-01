@@ -1,16 +1,20 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { needOf, tick } from './schedule.ts';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchPrices, needOf, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { bist, parseBist } from './feeds/bist.ts';
-import { feedsAt, latestPrice, quotes, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
+import { alpaca, closesOf, dividendsOf, feedsAt, isTradingDay, latestPrice, quotes, parseActions, parseBars, parseCatalog, parseSnapshots, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
-import { refresh, stateOf, type Need } from './feeds/feed.ts';
-import { goldSeries, parseKlines } from './feeds/gold.ts';
+import { crypto } from './feeds/crypto.ts';
+import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from './feeds/feed.ts';
+import { binance, goldSeries, parseKlines, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
+import { fundSeries, priceEditsOf, priceOn } from './pricing.ts';
 import { at, series, totalReturn } from './series.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./feeds/fixtures/${name}`, import.meta.url), 'utf8');
@@ -18,12 +22,12 @@ const d = (s: string) => s as Day;
 
 describe('feed parsers on saved responses', () => {
   it('TEFAS: one price a day for TTE', () => {
-    expect(parseTefas(JSON.parse(fixture('tefas-tte.json')))).toEqual([
+    expect(parseTefas(JSON.parse(fixture('tefas-tte.json'))).points).toEqual([
       { day: '2026-10-26', bid: 0.996185 },
       { day: '2026-10-27', bid: 0.99785 },
       { day: '2026-10-28', bid: 0.988548 },
     ]);
-    expect(() => parseTefas({ resultList: null })).toThrow();
+    expect(parseTefas({ resultList: null }).points).toEqual([]);
   });
 
   it('TCMB: the bulletin date and USD and EUR forex buying and selling', () => {
@@ -37,7 +41,7 @@ describe('feed parsers on saved responses', () => {
   });
 
   it('Binance: each PAXG kline is a UTC day and its close', () => {
-    expect(parseKlines(JSON.parse(fixture('binance-paxg.json')))).toEqual([
+    expect(parseKlines(JSON.parse(fixture('binance-paxg.json'))).points).toEqual([
       { day: '2025-10-28', bid: 3968.36 },
       { day: '2025-10-29', bid: 3956.23 },
       { day: '2025-10-30', bid: 4034.25 },
@@ -120,15 +124,15 @@ describe('gold products', () => {
 describe('benchmarks', () => {
   it('Alpaca: raw closes per symbol and dividends by ex-date', () => {
     const bars = { bars: { SPY: [{ t: '2026-10-28T04:00:00Z', c: 765.1 }, { t: '2026-10-29T04:00:00Z', c: 768.27 }] } };
-    expect(parseBars(bars)).toEqual({ SPY: [{ day: '2026-10-28', bid: 765.1 }, { day: '2026-10-29', bid: 768.27 }] });
+    expect(parseBars(bars).bars).toEqual({ SPY: [{ day: '2026-10-28', bid: 765.1 }, { day: '2026-10-29', bid: 768.27 }] });
     const actions = { corporate_actions: { cash_dividends: [{ symbol: 'QQQ', ex_date: '2026-09-22', rate: 0.68 }] } };
-    expect(parseDividends(actions)).toEqual({ QQQ: [{ day: '2026-09-22', bid: 0.68 }] });
+    expect(parseActions(actions).dividends).toEqual({ QQQ: [{ day: '2026-09-22', bid: 0.68 }] });
     expect(() => parseBars({ message: 'forbidden' })).toThrow();
   });
 
   it('Alpaca: a 10-for-1 split is a ratio of 10 on its ex-date, and total return looks through it', () => {
     const actions = { corporate_actions: { forward_splits: [{ symbol: 'ABC', ex_date: '2026-01-02', new_rate: 10, old_rate: 1 }] } };
-    expect(parseSplits(actions)).toEqual({ ABC: [{ day: '2026-01-02', bid: 10 }] });
+    expect(parseActions(actions).splits).toEqual({ ABC: [{ day: '2026-01-02', bid: 10 }] });
     const tr = totalReturn([{ day: d('2026-01-01'), bid: 1000 }, { day: d('2026-01-02'), bid: 101 }], [], [{ day: d('2026-01-02'), bid: 10 }]);
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
   });
@@ -149,6 +153,7 @@ describe('benchmarks', () => {
     expect(latestPrice([undefined, iex])).toBe(134.72);
     expect(latestPrice([{ dailyBar: { c: 100 } }])).toBe(100);
     expect(latestPrice([undefined])).toBeNull();
+    expect(parseSnapshots({ A: { latestTrade: { p: 2, t: '2026-10-30T20:00:00.123456789Z' }, dailyBar: null }, B: null })).toEqual({ A: { latestTrade: { p: 2, t: '2026-10-30T20:00:00.123456789Z' } } });
   });
 
   it('total return reinvests a dividend at the ex-date close: 100 → 98 with a 3 paid is +1%', () => {
@@ -158,6 +163,153 @@ describe('benchmarks', () => {
     );
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
     expect(at(tr, d('2026-01-03')).bid).toBeCloseTo((1.01 * 99) / 98, 12);
+  });
+});
+
+describe('sources that answer in pages', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-20')], funds: [], stocks: [], bist: [], crypto: [] };
+  const kline = (day: string, close: number) => [Date.parse(`${day}T00:00:00Z`), '0', '0', '0', String(close)];
+
+  it('Binance: a full page asks again from the day after its last, and a short page ends it', async () => {
+    const store = openMarket(':memory:');
+    const full = Array.from({ length: 1000 }, (_, i) => kline(new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10), 3000));
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return Response.json(asked.length === 1 ? full : [kline('2025-09-27', 3100)]);
+    }) as unknown as typeof fetch;
+    await refresh(binance, { store, fetch: fetchFn, need: { ...need, days: [d('2023-01-01')] } }, 0);
+    expect(asked).toHaveLength(2);
+    expect(new URL(asked[1]).searchParams.get('startTime')).toBe(String(Date.parse('2025-09-27T00:00:00Z')));
+    expect(store.points(XAU_SERIES)).toHaveLength(1001);
+    expect(store.source('binance').asOf).toBe('2025-09-27');
+  });
+
+  it('Alpaca: follows the page token through closes and corporate actions', async () => {
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const store = openMarket(':memory:');
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      if (url.includes('/bars')) {
+        return url.includes('page_token=b2')
+          ? Response.json({ bars: { SPY: [{ t: '2026-10-29T04:00:00Z', c: 101 }] }, next_page_token: null })
+          : Response.json({ bars: { SPY: [{ t: '2026-10-10T04:00:00Z', c: 100 }] }, next_page_token: 'b2' });
+      }
+      return url.includes('page_token=a2')
+        ? Response.json({ corporate_actions: { forward_splits: [{ symbol: 'SPY', ex_date: '2026-10-21', new_rate: 2, old_rate: 1 }] }, next_page_token: null })
+        : Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'SPY', ex_date: '2026-10-20', rate: 1.5 }] }, next_page_token: 'a2' });
+    }) as unknown as typeof fetch;
+    await refresh(alpaca, { store, fetch: fetchFn, need }, 0);
+    expect(asked).toHaveLength(4);
+    expect(store.points(closesOf('SPY'))).toHaveLength(2);
+    expect(store.points(dividendsOf('SPY'))).toEqual([{ day: '2026-10-20', bid: 1.5 }]);
+    expect(store.points(splitsOf('SPY'))).toEqual([{ day: '2026-10-21', bid: 2 }]);
+    expect(store.source('alpaca')).toMatchObject({ error: null, asOf: '2026-10-29' });
+  });
+});
+
+describe('crypto', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-20')], funds: [], stocks: [], bist: [], crypto: ['BAD', 'AAA'] };
+  const kline = (day: string) => [Date.parse(`${day}T00:00:00Z`), '0', '0', '0', '2'];
+
+  it('keeps the other coins when one fails, and still reports the failure', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (url: string) => (url.includes('BADUSDT') ? new Response('', { status: 400 }) : Response.json([kline('2026-10-29')]))) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need }, 0);
+    expect(store.points('CRYPTO:AAA')).toHaveLength(1);
+    expect(store.source('crypto').error).toContain('400');
+  });
+
+  it('dates itself by its newest point, so a delisted coin can\'t make it look behind', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (url: string) => Response.json([kline(url.includes('BADUSDT') ? '2026-09-02' : '2026-10-29')])) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need }, 0);
+    expect(store.source('crypto')).toMatchObject({ error: null, asOf: '2026-10-29' });
+  });
+
+  it('marks a coin with no history as missed instead of failing the source', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async () => Response.json([])) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need }, 0);
+    expect(store.source('crypto')).toMatchObject({ error: null, asOf: null });
+    expect(crypto.wants!({ store, fetch: fetchFn, need })).toBe(false);
+  });
+});
+
+describe('an answer of the wrong shape', () => {
+  const parsers: [string, () => unknown, RegExp][] = [
+    ['TEFAS with no list', () => parseTefas({ message: 'down' }), /TEFAS prices is not a list/],
+    ['a TEFAS row that is no object', () => parseTefas({ resultList: [1] }), /TEFAS row is not an object/],
+    ['a TEFAS price that is no number', () => parseTefas({ resultList: [{ tarih: '2026-10-29', fiyat: 'yok' }] }), /TEFAS price on 2026-10-29 is not a number/],
+    ['Binance with an object', () => parseKlines({ code: -1 }), /Binance klines is not a list/],
+    ['a Binance row that is no list', () => parseKlines([{}]), /Binance kline is not a list/],
+    ['a Binance close of zero', () => parseKlines([[1, 0, 0, 0, '0']]), /Binance close is not above zero/],
+    ['Alpaca bars with null rows', () => parseBars({ bars: { SPY: null } }), /Alpaca bars for SPY is not a list/],
+    ['an Alpaca bar with no time', () => parseBars({ bars: { SPY: [{ c: 1 }] } }), /Alpaca bar time for SPY is not text/],
+    ['an Alpaca page token that is no text', () => parseBars({ bars: {}, next_page_token: 7 }), /Alpaca page token is not text/],
+    ['Alpaca actions that are no object', () => parseActions({ corporate_actions: [] }), /Alpaca corporate actions is not an object/],
+    ['an Alpaca split with no rate', () => parseActions({ corporate_actions: { forward_splits: [{ symbol: 'A', ex_date: '2026-01-02' }] } }), /Alpaca split for A on 2026-01-02 is not a number/],
+    ['an Alpaca asset list that is no list', () => parseCatalog({ message: 'forbidden' }), /Alpaca asset list is not a list/],
+    ['an Alpaca calendar that is no list', () => isTradingDay({ message: 'forbidden' }), /Alpaca calendar is not a list/],
+    ['Alpaca snapshots that are a list', () => parseSnapshots([]), /Alpaca snapshots is not an object/],
+    ['an Alpaca trade with a bad time', () => parseSnapshots({ A: { latestTrade: { p: 1, t: 'noon' } } }), /Alpaca trade time for A is not a time/],
+    ['İş Yatırım with a null row', () => parseBist({ value: [null] }), /İş Yatırım row is not an object/],
+    ['BLS with rows that are no list', () => parseUsCpi({ Results: { series: [{ data: 5 }] } }), /BLS rows is not a list/],
+  ];
+
+  it.each(parsers)('names the problem: %s', (_, parse, message) => {
+    expect(parse).toThrow(message);
+  });
+
+  it('reads a null body as a clear error rather than a TypeError', () => {
+    for (const parse of [parseTefas, parseBist, parseBars, parseActions, parseSnapshots, parseUsCpi]) {
+      expect(() => parse(null)).toThrow(/is not an object/);
+    }
+  });
+
+  it('an Alpaca calendar that isn\'t a list shows in the source, and doesn\'t read as market closed', async () => {
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const store = openMarket(':memory:');
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return Response.json({ message: 'forbidden' });
+    }) as unknown as typeof fetch;
+    await refresh(quotes, { store, fetch: fetchFn, need: { today: d('2026-10-30'), days: [], funds: [], stocks: ['ABC'], bist: [], crypto: [] } }, 1000);
+    expect(store.source('quotes').error).toContain('Alpaca calendar is not a list');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('a TEFAS answer of the wrong shape shows in the source, and doesn\'t mark the fund missed', async () => {
+    const store = openMarket(':memory:');
+    const need: Need = { today: d('2026-10-30'), days: [], funds: ['AAA'], stocks: [], bist: [], crypto: [] };
+    await refresh(tefas, { store, fetch: (async () => Response.json({ message: 'down' })) as unknown as typeof fetch, need }, 0);
+    expect(store.source('tefas').error).toContain('TEFAS prices is not a list');
+    expect(store.missed('TEFAS:AAA', need.today)).toBe(false);
+  });
+});
+
+describe('where a pull starts', () => {
+  const need: Need = { today: d('2026-10-29'), days: [d('2026-03-10'), d('2026-01-20')], funds: [], stocks: [], bist: [], crypto: [] };
+
+  it('starts at the oldest day asked for, or today when nothing older is', () => {
+    expect(earliest(need)).toBe('2026-01-20');
+    expect(earliest({ ...need, days: [] })).toBe('2026-10-29');
+  });
+
+  it('reaches ten days further back, so the oldest day has a close before it', () => {
+    expect(pullStart(need)).toBe('2026-01-10');
+  });
+
+  it('counts a series with no points as starting too late', () => {
+    const store = openMarket(':memory:');
+    expect(startsAfter(store, 'X', d('2026-01-02'))).toBe(true);
+    store.putPoints('X', [{ day: d('2026-01-02'), bid: 1 }]);
+    expect(startsAfter(store, 'X', d('2026-01-02'))).toBe(false);
+    expect(startsAfter(store, 'X', d('2026-01-01'))).toBe(true);
   });
 });
 
@@ -284,6 +436,171 @@ describe('the scheduler', () => {
   });
 });
 
+describe('a price asked for on a form', () => {
+  const day = d('2026-01-05');
+  const asking = () => {
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return new Response('', { status: 503 });
+    }) as unknown as typeof fetch;
+    return { asked, fetchFn };
+  };
+
+  it.each([
+    ['TEFAS:AAA', 'tefas.gov.tr'],
+    ['BIST:AAA', 'hisse=THYAO'],
+    ['CRYPTO:AAA', 'symbol=AAAUSDT'],
+  ])('%s goes to its own source', async (asset, host) => {
+    const { asked, fetchFn } = asking();
+    await fetchPrices(openMarket(':memory:'), asset as AssetId, day, fetchFn);
+    expect(asked.some((u) => u.includes(host))).toBe(true);
+  });
+
+  it('asks about a US stock only once the list knows it', async () => {
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const store = openMarket(':memory:');
+    const { asked, fetchFn } = asking();
+    await fetchPrices(store, 'NASDAQ:ABC' as AssetId, day, fetchFn);
+    expect(asked).toEqual([]);
+    store.putAsset({ id: 'NASDAQ:ABC' as AssetId, market: 'NASDAQ', symbol: 'ABC', quote: 'USD', unit: 'share', names: { en: 'ABC', tr: 'ABC' }, priceSeries: closesOf('ABC') });
+    await fetchPrices(store, 'NASDAQ:ABC' as AssetId, day, fetchFn);
+    expect(asked[0]).toContain('symbols=SPY,QQQ,BIL,ABC');
+  });
+
+  it('gold asks for the ounce and the rate, and a market with no source asks nothing', async () => {
+    const { asked, fetchFn } = asking();
+    await fetchPrices(openMarket(':memory:'), 'GOLD:GAUTRY' as AssetId, day, fetchFn);
+    expect(asked.some((u) => u.includes('PAXGUSDT'))).toBe(true);
+    expect(asked.some((u) => u.includes('tcmb.gov.tr'))).toBe(true);
+    const other = asking();
+    await fetchPrices(openMarket(':memory:'), 'CASH:USD' as AssetId, day, other.fetchFn);
+    expect(other.asked).toEqual([]);
+  });
+});
+
+describe('fund and BIST prices', () => {
+  const days = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09', '2026-01-12'].map(d);
+  const seeded = (id: string, bids: number[]) => {
+    const store = openMarket(':memory:');
+    store.putPoints(id, bids.map((bid, i) => ({ day: days[i], bid })));
+    return { store, ledger: openLedger(':memory:') };
+  };
+  const bumpy = [100, 133, 100, 100, 100, 100];
+
+  it('screens each market at its own limit', () => {
+    const fund = seeded('TEFAS:AAA', bumpy);
+    expect(fundSeries(fund.store, fund.ledger, 'TEFAS:AAA' as AssetId).points.map((p) => p.bid)).toEqual([100, 100, 100, 100, 100]);
+    const stock = seeded('BIST:AAA', bumpy);
+    expect(fundSeries(stock.store, stock.ledger, 'BIST:AAA' as AssetId).points.map((p) => p.bid)).toEqual(bumpy);
+  });
+
+  it('looks through a BIST bonus issue', () => {
+    const { store, ledger } = seeded('BIST:AAA', [100, 50, 50, 50, 50, 50]);
+    store.putPoints('BIST:AAA:split', [{ day: days[1], bid: 2 }]);
+    expect(fundSeries(store, ledger, 'BIST:AAA' as AssetId).points).toHaveLength(6);
+  });
+
+  it('puts a correction on its day, past a price the screen would have dropped', () => {
+    const { store, ledger } = seeded('TEFAS:AAA', bumpy);
+    ledger.setPref('prices', { 'TEFAS:AAA': { [days[1]]: 101 } });
+    const own = fundSeries(store, ledger, 'TEFAS:AAA' as AssetId);
+    expect(own.points.map((p) => p.bid)).toEqual([100, 101, 100, 100, 100, 100]);
+    expect(priceOn(store, ledger, 'TEFAS:AAA' as AssetId, days[1])).toBe(101);
+  });
+});
+
+describe('a preference', () => {
+  const positive = (raw: unknown) => {
+    if (typeof raw !== 'number' || raw <= 0) {
+      throw new Error('Not a positive number');
+    }
+    return raw;
+  };
+
+  it('goes through the caller\'s parser, and a missing one is the fallback', () => {
+    const ledger = openLedger(':memory:');
+    expect(ledger.pref('size', positive, 3)).toBe(3);
+    ledger.setPref('size', 5);
+    expect(ledger.pref('size', positive, 3)).toBe(5);
+    ledger.setPref('size', 'big');
+    expect(() => ledger.pref('size', positive, 3)).toThrow('Not a positive number');
+  });
+
+  it('still reads with no parser', () => {
+    const ledger = openLedger(':memory:');
+    expect(ledger.pref<{ a: number }>('thing', { a: 1 })).toEqual({ a: 1 });
+    ledger.setPref('thing', { a: 2 });
+    expect(ledger.pref<{ a: number }>('thing', { a: 1 })).toEqual({ a: 2 });
+  });
+
+  it('a stored price correction that is no price is refused by name', () => {
+    const ledger = openLedger(':memory:');
+    expect(priceEditsOf(ledger)).toEqual({});
+    ledger.setPref('prices', { 'TEFAS:AAA': { '2026-01-05': 0 } });
+    expect(() => priceEditsOf(ledger)).toThrow('Price correction for TEFAS:AAA on 2026-01-05');
+  });
+});
+
+describe('the pass loop', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const counted = () => {
+    const ends: (() => void)[] = [];
+    const pass = vi.fn(() => new Promise<void>((end) => ends.push(end)));
+    return { pass, ends };
+  };
+
+  it('is cold until the first pass ends, and starts the next a minute later', async () => {
+    vi.useFakeTimers();
+    const { pass, ends } = counted();
+    const passes = scheduler(pass);
+    void passes.now();
+    expect(passes.warm()).toBe(false);
+    ends[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(passes.warm()).toBe(true);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(pass).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).toHaveBeenCalledTimes(2);
+  });
+
+  it('never overlaps: writes during a pass become one more pass, straight after', async () => {
+    vi.useFakeTimers();
+    const { pass, ends } = counted();
+    const passes = scheduler(pass);
+    void passes.now();
+    void passes.now();
+    void passes.now();
+    expect(pass).toHaveBeenCalledTimes(1);
+    ends[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pass).toHaveBeenCalledTimes(2);
+    ends[1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pass).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on after a pass that throws', async () => {
+    vi.useFakeTimers();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const pass = vi.fn(async () => {
+      throw new Error('bad pass');
+    });
+    const passes = scheduler(pass);
+    void passes.now();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(pass).toHaveBeenCalledTimes(2);
+    expect(passes.warm()).toBe(true);
+    expect(logged).toHaveBeenCalled();
+  });
+});
+
 describe('asset search', () => {
   it('folds Turkish letters both ways and ranks an exact ticker first', () => {
     const market = openMarket(':memory:');
@@ -392,6 +709,66 @@ describe('a weekday TCMB has no bulletin for', () => {
     expect(tcmb.wants?.({ store, fetch: fetchFn, need })).toBe(false);
     await refresh(tcmb, { store, fetch: fetchFn, need }, 1000 + tcmb.ttl);
     expect(asked).toBe(2);
+  });
+});
+
+describe('a day TCMB keeps failing on', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-28')], funds: [], stocks: [], bist: [], crypto: [] };
+  const bulletin = (dd: string) => `<Tarih_Date Tarih="${dd}.10.2026"><Currency Kod="USD"><ForexBuying>45</ForexBuying><ForexSelling>45.1</ForexSelling></Currency><Currency Kod="EUR"><ForexBuying>50</ForexBuying><ForexSelling>50.1</ForexSelling></Currency></Tarih_Date>`;
+  const minute = 60_000;
+  const failingOn = (fail: () => Promise<Response>) => {
+    const asked = { failing: 0 };
+    const fetchFn = (async (url: string) => {
+      if (url.endsWith('/28102026.xml')) {
+        asked.failing++;
+        return fail();
+      }
+      return new Response(bulletin(/(\d\d)102026\.xml$/.exec(url)?.[1] ?? '30'));
+    }) as unknown as typeof fetch;
+    return { asked, fetchFn };
+  };
+  const pulls = async (store: ReturnType<typeof openMarket>, fetchFn: typeof fetch, count: number) => {
+    for (let i = 0; i < count; i++) {
+      await refresh(tcmb, { store, fetch: fetchFn, need }, i * minute);
+    }
+  };
+
+  it('stops after three tries, and the rate before it answers for that day', async () => {
+    const store = openMarket(':memory:');
+    const { asked, fetchFn } = failingOn(async () => new Response('', { status: 500 }));
+    await pulls(store, fetchFn, 2);
+    expect(tcmb.wants!({ store, fetch: fetchFn, need })).toBe(true);
+    await pulls(store, fetchFn, 1);
+    expect(asked.failing).toBe(3);
+    expect(tcmb.wants!({ store, fetch: fetchFn, need })).toBe(false);
+    expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2026-10-27', '2026-10-29', '2026-10-30']);
+    await refresh(tcmb, { store, fetch: fetchFn, need }, 3 * minute + tcmb.ttl);
+    expect(asked.failing).toBe(3);
+    expect(store.source('tcmb').error).toBeNull();
+  });
+
+  it('counts a request that never answers, and a bulletin that can\'t be read', async () => {
+    for (const fail of [() => Promise.reject(new Error('timed out')), async () => new Response('<html>busy</html>')]) {
+      const store = openMarket(':memory:');
+      const { asked, fetchFn } = failingOn(fail);
+      await pulls(store, fetchFn, 5);
+      expect(asked.failing).toBe(3);
+    }
+  });
+
+  it('gives up for this run only: the day isn\'t recorded as having no bulletin', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'outpace-tcmb-'));
+    try {
+      const path = join(dir, 'market.db');
+      const store = openMarket(path);
+      const { asked, fetchFn } = failingOn(async () => new Response('', { status: 500 }));
+      await pulls(store, fetchFn, 3);
+      expect(store.missed(FX_SERIES.USD, d('2026-10-28'))).toBe(false);
+      await pulls(openMarket(path), fetchFn, 1);
+      expect(asked.failing).toBe(4);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
