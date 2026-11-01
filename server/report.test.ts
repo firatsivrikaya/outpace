@@ -648,6 +648,29 @@ describe('a chain through awkward days', () => {
   });
 });
 
+describe('a buy from cash not yet deposited', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const on = ['2025-01-01', '2025-04-01', '2025-07-01', '2025-10-01', '2026-01-02'];
+  const line = (values: number[]) => series('step', pts(on.map((day, i) => [day, values[i], values[i]])));
+  const usd = line([30, 34, 39, 45, 50]);
+  const market: Market = {
+    prices: new Map([[fund.id, line([100, 110, 125, 120, 150])], ...CASH_ASSETS.map((a): [AssetId, typeof FLAT] => [a.id, FLAT])]),
+    fx: { USD: usd, EUR: usd },
+    cpi: series('cpi', pts([['2024-12-01', 100], ['2026-01-01', 140]])),
+  };
+  const buy = (day: string, qty: number, price: number, funding: 'cash' | 'external'): Txn => ({ id: String(++n), day: d(day), broker: 'manual', kind: 'buy', asset: fund.id, qty, price, ccy: 'TRY', fee: 0, funding });
+  const buys = (funding: 'cash' | 'external') => [buy(on[0], 10, 100, funding), buy(on[1], 10, 110, funding), buy(on[2], 5, 125, funding)];
+  const report = (funding: 'cash' | 'external') => buildReport([...CASH_ASSETS, fund], buys(funding), market, [], 'y', d(on[4]), TR).returns;
+
+  it('reads like money from outside on the day it was spent, in lira', () => {
+    expect(report('cash').home.ret).toBeCloseTo(report('external').home.ret!, 9);
+  });
+
+  it('and in dollars, however the rate moved while the debt stood', () => {
+    expect(report('cash').usd.ret).toBeCloseTo(report('external').usd.ret!, 9);
+  });
+});
+
 describe('the yearly rate', () => {
   const flow = (day: string, amount: number) => ({ day: d(day), amount });
 

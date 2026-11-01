@@ -141,6 +141,10 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
 
   const cash = assets.filter((a) => a.market === 'CASH');
   const depositsNotEnteredOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
+  // Counted in each cash's own currency and turned into `ccy` once, at the day's rate. The difference of two totals
+  // would also count the rate's move as money arriving.
+  const depositsMissedBetween = (before: Day, day: Day, ccy: Ccy) =>
+    cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0) - Math.max(-qtyOn(a.id, before), 0), a.quote, ccy, day), 0);
   const cashDays = [...new Set(inWindow.filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:')).map((p) => p.day))];
 
   const generalFees = inWindow.filter((p) => p.account.kind === 'expense' && p.account.of === null);
@@ -148,7 +152,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
   const held = period === 'all' ? positions(assets, counted, convert, [...new Set<Ccy>([home, 'USD', ...display])], market.splits, t1, (id) => splitBasis(market.prices.get(id), t1)) : new Map<AssetId, Position>();
 
   const yearLong = inForAYear(flowsOf(all, home), t1);
-  return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays, generalFees, held, yearLong };
+  return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, depositsMissedBetween, cashDays, generalFees, held, yearLong };
 }
 
 // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
@@ -171,11 +175,12 @@ function gainOnMostAtWork(book: Book, gain: number, worth: number, ccy: Ccy) {
   return most > 0 ? Math.max(gain / mostGrownByYardstick, -1) : null;
 }
 
-function timeWeighted({ t0, t1, home, valueOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays }: Book, scope: Scope, ccy: Ccy, s: Series) {
+function timeWeighted({ t0, t1, home, valueOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, depositsMissedBetween, cashDays }: Book, scope: Scope, ccy: Ccy, s: Series) {
   const moves = movesOf(scope, ccy);
   const owed = (day: Day, c = ccy) => (scope === null ? depositsNotEnteredOn(day, c) : 0);
   const at0 = (day: Day, c = ccy) => valueOf(scope, day, c) + owed(day, c);
-  const debtDays = scope === null ? cashDays.filter((day) => owed(day) !== owed(addDays(day, -1))) : [];
+  const missed = (before: Day, day: Day) => (scope === null ? depositsMissedBetween(before, day, ccy) : 0);
+  const debtDays = cashDays.filter((day) => missed(addDays(day, -1), day) !== 0);
   const moved = new Set([...moves.keys(), ...debtDays]);
   const marks = [...new Set([t0, ...[...moved].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
   let grown: number | null = null;
@@ -185,7 +190,7 @@ function timeWeighted({ t0, t1, home, valueOf, movesOf, holdingsFromValuedAt, de
     }
     const before = marks[i - 1];
     const { cameIn, wentOut, fees } = moves.get(day) ?? { cameIn: 0, wentOut: 0, fees: 0 };
-    const newDebt = moved.has(day) ? owed(day) - owed(before) : 0;
+    const newDebt = moved.has(day) ? missed(before, day) : 0;
     const start = at0(before);
     const money = {
       start,
