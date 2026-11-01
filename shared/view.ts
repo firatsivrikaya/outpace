@@ -11,7 +11,8 @@ export const asCcy = (s: string | null | undefined) => CCYS.find((c) => c === s)
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 export type ClassId = 'gold' | 'fx' | 'deposit' | 'fund' | 'bist' | 'crypto' | 'us';
 export const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
-export type Unit = 'g' | 'piece' | 'share' | 'coin' | 'cash';
+export const UNITS = ['g', 'piece', 'share', 'coin', 'cash'] as const;
+export type Unit = (typeof UNITS)[number];
 
 export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
 

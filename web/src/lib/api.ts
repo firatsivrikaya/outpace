@@ -9,13 +9,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (res === null || res.status === 502) {
     throw new Error(document.documentElement.lang === 'tr' ? 'Sunucuya ulaşılamıyor. Hiçbir şey kaydedilmedi.' : 'Can’t reach the server. Nothing was saved.');
   }
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
     // The ledger names the entry for its log; a person only needs what was wrong.
-    const message = (body.error ?? `The server answered ${res.status}`).replace(/^Entry \S+: /, '');
+    const message = (error ?? `The server answered ${res.status}`).replace(/^Entry \S+: /, '');
     throw new Error(refusal(message[0].toUpperCase() + message.slice(1)));
   }
-  return body;
+  return res.json() as Promise<T>;
 }
 
 export const api = {

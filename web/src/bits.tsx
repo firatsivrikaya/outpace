@@ -48,7 +48,7 @@ export function Labelled({ label, className, children }: { label: string; classN
 export function EnterBy({ s, value, onChange }: { s: Strings; value: Enter; onChange: (by: Enter) => void }) {
   return (
     <Labelled label={s.tx.balance.by}>
-      <NativeSelect value={value} onChange={(e) => onChange(e.target.value as Enter)}>
+      <NativeSelect value={value} onChange={(e) => onChange(e.target.value === 'units' ? 'units' : 'amount')}>
         <option value="amount">{s.tx.fields.amount}</option>
         <option value="units">{s.tx.fields.qty}</option>
       </NativeSelect>

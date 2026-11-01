@@ -154,7 +154,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
       <CardContent>
         <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Labelled label={s.detail.tradeCols.kind}>
-            <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            <NativeSelect value={kind} onChange={(e) => setKind(KINDS.find((k) => k === e.target.value) ?? kind)}>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
                   {s.tx.kinds[k]}

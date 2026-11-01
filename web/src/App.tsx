@@ -12,8 +12,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatter } from './lib/format.ts';
-import { STRINGS, type Lang } from './lib/i18n.ts';
-import { usePrefs, type Theme } from './lib/prefs.ts';
+import { STRINGS } from './lib/i18n.ts';
+import { pick, usePrefs } from './lib/prefs.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { Overview } from './Overview.tsx';
 import { Transactions } from './pages/Transactions.tsx';
@@ -78,7 +78,7 @@ export function App() {
                 {s.sample}
               </Badge>
             )}
-            <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && set('lang', v as Lang)} aria-label="Language">
+            <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && set('lang', pick(() => v).lang)} aria-label="Language">
               <ToggleGroupItem value="en">EN</ToggleGroupItem>
               <ToggleGroupItem value="tr">TR</ToggleGroupItem>
             </ToggleGroup>
@@ -90,7 +90,7 @@ export function App() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{s.theme.label}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => set('theme', v as Theme)}>
+                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => set('theme', pick(() => v).theme)}>
                   <DropdownMenuRadioItem value="system">{s.theme.system}</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="light">{s.theme.light}</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="dark">{s.theme.dark}</DropdownMenuRadioItem>

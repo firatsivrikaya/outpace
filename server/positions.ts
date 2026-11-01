@@ -37,7 +37,7 @@ export interface Position {
   lots: Lot[];
   costBasis: Money;
   avgCost: { amount: number; ccy: Ccy };
-  firstBought: Day;
+  firstBought: Day | null;
 }
 
 interface Open {
@@ -45,7 +45,8 @@ interface Open {
   trades: TradeView[];
   lots: Lot[];
   sales: SaleView[];
-  openedOn?: Day;
+  openedOn: Day | null;
+  firstTraded: Day | null;
 }
 
 interface Terms {
@@ -58,7 +59,7 @@ interface Terms {
 
 type Trade = Extract<Txn, { kind: 'buy' | 'sell' }>;
 
-const nothingOpen = (quote: Ccy): Open => ({ quote, trades: [], lots: [], sales: [] });
+const nothingOpen = (quote: Ccy): Open => ({ quote, trades: [], lots: [], sales: [], openedOn: null, firstTraded: null });
 const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy') - Number(a.kind === 'buy') : 0);
 
 function takeOldest(lots: Lot[], qty: number, grown: (lot: Lot) => number = () => 1, taken: (lot: Lot, units: number) => void = () => {}) {
@@ -79,6 +80,7 @@ function takeOldest(lots: Lot[], qty: number, grown: (lot: Lot) => number = () =
 
 function applyTrade(t: Trade, p: Open, { convert, display, splits, shown }: Terms) {
   const worth = t.qty * t.price;
+  p.firstTraded ??= t.day;
   if (t.kind === 'buy') {
     p.openedOn ??= t.day;
     p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, p.quote, t.day), shown: shown(t.price, t.ccy, t.day) });
@@ -90,7 +92,7 @@ function applyTrade(t: Trade, p: Open, { convert, display, splits, shown }: Term
       }
     });
     if (p.lots.length === 0) {
-      p.openedOn = undefined;
+      p.openedOn = null;
     }
     if (t.broker !== BALANCE) {
       const proceeds = shown(worth, t.ccy, t.day);
@@ -114,13 +116,12 @@ function applyTrade(t: Trade, p: Open, { convert, display, splits, shown }: Term
 // arrivals go first, as with buys.
 function applyCash(open: Map<AssetId, Open>, txns: Txn[], until: Day, { shown }: Terms) {
   const cash = txns
-    .flatMap((t) => expand(t).map((p) => ({ ...p, earned: t.kind === 'interest' })))
-    .filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:') && p.day <= until && p.qty !== 0)
+    .flatMap((t) => expand(t).flatMap((p) => (p.account.kind === 'holding' && p.account.of.startsWith('CASH:') && p.day <= until && p.qty !== 0 ? [{ ...p, id: p.account.of, earned: t.kind === 'interest' }] : [])))
     .sort((a, b) => (a.day === b.day ? Math.sign(b.qty) - Math.sign(a.qty) : a.day < b.day ? -1 : 1));
   // A balance can dip below zero, and the next arrival fills that hole before it becomes a lot.
   const overdrawn = new Map<AssetId, number>();
   for (const p of cash) {
-    const id = (p.account as { of: AssetId }).of;
+    const { id } = p;
     const held = open.get(id) ?? nothingOpen(p.ccy);
     if (p.qty > 0) {
       const filled = Math.min(p.qty, overdrawn.get(id) ?? 0);
@@ -141,7 +142,7 @@ function applyCash(open: Map<AssetId, Open>, txns: Txn[], until: Day, { shown }:
 }
 
 function positionOf(id: AssetId, p: Open, { display, splits, basis }: Terms): Position {
-  const firstBought = p.openedOn ?? p.lots[0]?.day ?? (p.trades[0]?.day as Day);
+  const firstBought = p.openedOn ?? p.lots[0]?.day ?? p.firstTraded;
   const lots = p.lots.map((lot) => {
     const k = grownBetween(splits.get(id), lot.day, basis(id));
     return { ...lot, qty: lot.qty * k, cost: lot.cost / k, shown: inEach(display, (c) => lot.shown[c] / k) };

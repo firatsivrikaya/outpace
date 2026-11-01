@@ -1,5 +1,6 @@
 import type { SourceRow, MarketDb } from '../db.ts';
 import { addDays, type Day } from '../domain.ts';
+import type { Freshness } from '../../shared/view.ts';
 
 // One item failing mustn't cost the others their prices, and the source still shows the problem afterwards.
 export function keepGoing() {
@@ -56,8 +57,6 @@ export function asPositive(raw: unknown, what: string) {
   }
   return n;
 }
-
-export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 
 // What the report about to be built will look up.
 export interface Need {

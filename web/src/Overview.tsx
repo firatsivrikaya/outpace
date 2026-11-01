@@ -11,7 +11,7 @@ import { Targets, TargetsForm } from './Targets.tsx';
 import { Freshness, Signed, Warning } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
-import type { Show } from './lib/prefs.ts';
+import { pick, type Show } from './lib/prefs.ts';
 import { benchmarksFor, returnsIn } from './lib/returns.ts';
 
 interface CcyToggleProps {
@@ -124,7 +124,7 @@ export function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, s
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} />
-          <ToggleGroup type="single" variant="outline" size="sm" value={period} onValueChange={(v) => v && setPeriod(v as Period)} aria-label={s.periodLabel} className="grid w-full grid-cols-6 sm:flex sm:w-auto">
+          <ToggleGroup type="single" variant="outline" size="sm" value={period} onValueChange={(v) => v && setPeriod(pick(() => v).period)} aria-label={s.periodLabel} className="grid w-full grid-cols-6 sm:flex sm:w-auto">
             {PERIODS.map((p) => (
               <ToggleGroupItem key={p} value={p} className="px-1 whitespace-nowrap sm:px-3" aria-label={s.periods[p]}>
                 <span className="sm:hidden">{s.periodsShort[p]}</span>

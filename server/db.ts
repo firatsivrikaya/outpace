@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseAssetId, parseCcy, parseDay, parseTxn, type Asset, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
 import type { Point } from './series.ts';
+import { UNITS } from '../shared/view.ts';
 
 const MARKET_SCHEMA = `
 CREATE TABLE IF NOT EXISTS assets (
@@ -69,7 +70,7 @@ const toAsset = (r: Row): Asset => ({
   market: String(r.market),
   symbol: String(r.symbol),
   quote: parseCcy(String(r.quote)),
-  unit: oneOf(r.unit, ['share', 'g', 'piece', 'coin', 'cash']),
+  unit: oneOf(r.unit, UNITS),
   names: { en: String(r.name_en), tr: String(r.name_tr) },
   priceSeries: String(r.price_series),
 });

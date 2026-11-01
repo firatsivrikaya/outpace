@@ -12,7 +12,7 @@ import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
-import { SHOWS, type Show } from './lib/prefs.ts';
+import { pick, SHOWS, type Show } from './lib/prefs.ts';
 import { returnsIn } from './lib/returns.ts';
 import { UpdatePanel } from './UpdatePanel.tsx';
 
@@ -84,7 +84,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
       <CardHeader>
         <CardTitle className="max-[380px]:sr-only">{s.holdings}</CardTitle>
         <CardAction className="flex items-center gap-2">
-          <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show} className="md:hidden">
+          <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(pick(() => v).show)} aria-label={s.show} className="md:hidden">
             {SHOWS.map((k) => (
               <ToggleGroupItem key={k} value={k} className="px-2">
                 {s.cols[k]}

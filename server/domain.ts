@@ -1,4 +1,4 @@
-import type { AssetId, Ccy, Day, Money, Period, Txn } from '../shared/view.ts';
+import type { AssetId, Ccy, Day, Money, Period, Txn, Unit } from '../shared/view.ts';
 import { asCcy, PERIODS } from '../shared/view.ts';
 
 export type { AssetId, Ccy, Day, Period, Txn };
@@ -21,7 +21,7 @@ export interface Asset {
   market: string;
   symbol: string;
   quote: Ccy;
-  unit: 'share' | 'g' | 'piece' | 'coin' | 'cash';
+  unit: Unit;
   names: { en: string; tr: string };
   priceSeries: string;
 }

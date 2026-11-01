@@ -71,7 +71,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
           value={mode}
           onValueChange={(v) => {
             if (v) {
-              setMode(v as Mode);
+              setMode(v === 'price' ? 'price' : 'hold');
               setValue('');
               reset();
             }

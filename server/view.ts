@@ -1,6 +1,6 @@
 import type { Benchmark } from './benchmarks.ts';
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, US_MARKETS, inEach, todayIn, type Asset, type AssetId, type Ccy, type Day, type Profile, type Txn } from './domain.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, US_MARKETS, inEach, todayIn, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
@@ -212,15 +212,19 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const edits = priceEditsOf(ledger);
   const market = marketOf(store, assets, txns, edits);
   const benchmarks = benchmarksOf(store, ledger, market, home);
-  const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
+  const reportOf = (p: Period) => buildReport(assets, txns, market, benchmarks, p, today, profile);
+  const latest = reportOf('d');
   const convert = converter(market.fx, home);
   const held = positions(assets, txns, convert, display, market.splits, today, (id) => splitBasis(market.prices.get(id), today));
   const scene: Scene = { home, display, today, convert, market, byId: new Map(assets.map((a) => [a.id, a])), held, edits };
-  const latest = reports[0];
-  const periods = {} as View['periods'];
-  for (const r of reports) {
-    periods[r.period] = periodOf(r, scene);
-  }
+  const periods: View['periods'] = {
+    d: periodOf(latest, scene),
+    w: periodOf(reportOf('w'), scene),
+    m: periodOf(reportOf('m'), scene),
+    ytd: periodOf(reportOf('ytd'), scene),
+    y: periodOf(reportOf('y'), scene),
+    all: periodOf(reportOf('all'), scene),
+  };
   const holdings = latest.holdings.map((h) => holdingOf(h, scene));
   const limits = limitsOf(ledger);
   const targets = targetsOf(ledger);
