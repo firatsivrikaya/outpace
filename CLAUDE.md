@@ -21,7 +21,7 @@ Read `README.md` for what it does, `docs/architecture.md` for how, and `DESIGN.m
 
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.
 - `npm run verify:money` checks the money invariants on generated ledgers.
-- After a change to returns, compare old and new code on one frozen copy of `data/`, and print ratios only.
+- `npm run compare <commit>` runs a commit and the working tree on one frozen copy of `data/`, and prints counts and ratios only.
 
 ## pstack
 

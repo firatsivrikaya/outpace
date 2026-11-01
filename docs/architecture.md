@@ -75,7 +75,7 @@ A benchmark exposes three things. `worth` is its shadow, which the ranked list a
 |---|---|---|
 | Total, since purchase, money in for a year on average | `yearlyReturn` | Answers "did my money, moved when I moved it, beat X?" |
 | Total, since purchase, until then | `gainOnMostAtWork`, the gain over the most money ever in | A chain would let small early amounts speak for the rest. |
-| Holding, since purchase | `sinceBought`, open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing. Real trades gave +619.7%. |
+| Holding, since purchase | `sinceBought`, open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing. Real trades gave far too high. |
 | Holding or total, shorter period | `timeWeighted` | The same reason, and a large deposit otherwise waters down what was already invested. |
 | Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. |
 
