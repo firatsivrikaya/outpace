@@ -487,3 +487,21 @@ describe('a yearly rate with nothing to rate', () => {
     expect(yearlyReturn([{ day, amount: 100 }, { day, amount: -100 }], 0, d('2026-01-01'), FLAT)).toBeNull();
   });
 });
+
+describe('a holding\'s yearly return', () => {
+  const fund = asset('TEFAS:TTE', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2024-01-02', 100], ['2026-01-02', 144]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2023-12-01', 100], ['2026-02-01', 130]])),
+  };
+  const report = (today: string) => buildReport([fund], [txn('TEFAS:TTE', '2024-01-02', 'buy', 10, 100)], market, [], 'all', d(today), TR).holdings[0].returns.home.perYear;
+
+  it('turns +44% over two years into +20% a year', () => {
+    expect(report('2026-01-02')).toBeCloseTo(0.2, 2);
+  });
+
+  it('stays empty under a year, where it would be a guess', () => {
+    expect(report('2024-06-01')).toBeNull();
+  });
+});

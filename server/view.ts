@@ -137,6 +137,11 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
       };
     });
 
+  const suspects = assets.flatMap((a) => {
+    const s = market.prices.get(a.id);
+    const kept = s?.points.at(-1);
+    return s?.held && kept && held.get(a.id)?.lots.length ? [{ ticker: a.symbol, day: s.held.day, price: s.held.bid, kept: kept.bid, ccy: a.quote }] : [];
+  });
   const sum = (sales: SaleView[], field: 'gain' | 'cost') => inEach(display, (c) => sales.reduce((total, x) => total + x[field][c], 0));
   const sold = [...held].filter(([, p]) => p.sales.length > 0).map(([id, p]) => ({ id, sales: p.sales, a: byId.get(id) }));
   const everySale = sold.flatMap((x) => x.sales);
@@ -159,6 +164,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     holdings,
     realized,
     order: orderOf(ledger),
+    suspects,
     risks: risksOf(holdings, home, limitsOf(ledger)),
     limits: limitsOf(ledger),
     ui: uiOf(ledger),

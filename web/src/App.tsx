@@ -251,6 +251,8 @@ function Empty({ s, go }: { s: (typeof STRINGS)['en']; go: (to: string) => void 
   );
 }
 
+const MOVES = 5;
+
 function Sources({ sources, lang, now, s, f }: { sources: SourceView[]; lang: Lang; now: number; s: (typeof STRINGS)['en']; f: Format }) {
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-1">
@@ -296,6 +298,12 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const dollars = ccy === 'USD';
   const ret = dollars ? tot.returns.usd : tot.returns.home;
   const real = dollars ? tot.returns.realUsd : tot.returns.real;
+  // The biggest moves, largest first. Under one unit of money it's rounding, not news.
+  const moves = view.holdings
+    .map((h) => ({ ticker: h.label?.[lang] ?? h.ticker, gain: tot.holdings[h.id]?.[dollars ? 'usd' : 'home'].gain ?? 0 }))
+    .filter((m) => Math.abs(m.gain) >= 1)
+    .sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))
+    .slice(0, MOVES);
   const inflationId = dollars ? 'uscpi' : 'cpi';
   const inflation = tot.benchmarks.find((b) => b.id === inflationId);
   // Each currency is compared with what idle money earns in that currency.
@@ -355,6 +363,30 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
           );
         })}
       </section>
+
+      {period !== 'all' && moves.length > 0 && (
+        <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+          <h2 className="font-medium">{s.chart.moved}</h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+            {moves.map((m) => (
+              <li key={m.ticker}>
+                {m.ticker} <Signed value={m.gain} text={f.gain(m.gain, ccy)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {view.suspects.length > 0 && (
+        <Alert className="border-warn-border bg-warn-bg text-foreground">
+          <TriangleAlert className="text-warn" />
+          <AlertDescription className="text-foreground">
+            {view.suspects.map((x) => (
+              <p key={x.ticker}>{s.suspect(x.ticker, f.price(x.price, x.ccy), f.price(x.kept, x.ccy))}</p>
+            ))}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {view.unpriced.length > 0 && (
         <Alert className="border-warn-border bg-warn-bg text-foreground">

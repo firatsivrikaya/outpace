@@ -152,6 +152,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       h={h}
                       src={view.sources.find((x) => x.id === h.source)}
                       returns={view.periods[period].holdings[h.id]}
+                      sincePurchase={view.periods.all.holdings[h.id]}
                       home={view.home}
                       isOpen={open === h.id}
                       now={now}
@@ -182,12 +183,13 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   h: HoldingView;
   src: SourceView | undefined;
   returns: View['periods'][Period]['returns'];
+  sincePurchase: View['periods'][Period]['returns'] | undefined;
   home: Ccy;
   isOpen: boolean;
   reorder?: { up?: () => void; down?: () => void };
 };
 
-function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onChanged, today, sample }: RowProps) {
+function Row({ h, src, returns: r, sincePurchase, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onChanged, today, sample }: RowProps) {
   const [updating, setUpdating] = useState(false);
   const [notice, setNotice] = useState('');
   const cash = h.unit === 'cash' && h.cls !== 'deposit';
@@ -202,6 +204,8 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
   const hasSpread = (h.cls === 'gold' || h.cls === 'fx') && bid !== '—' && spread > 0;
   const value = h.value[ccy];
   const ageLabel = src ? sourceAge(src, now, s, f) : '';
+  const yearly = (ccy === 'USD' ? sincePurchase?.usd : sincePurchase?.home)?.perYear;
+  const realYearly = (ccy === 'USD' ? sincePurchase?.realUsd : sincePurchase?.real)?.perYear;
   const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : cash ? f.num(h.qty, 2) : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
   const measured = (k: Show) => (k === 'ret' ? (ccy === 'USD' ? r.usd : r.home) : ccy === 'USD' ? r.realUsd : r.real);
@@ -258,6 +262,8 @@ function Row({ h, src, returns: r, home, reorder, isOpen, now, lang, ccy, s, f, 
               {h.costBasis && <Item label={s.detail.paid} value={f.money(h.costBasis[ccy], ccy)} />}
               {h.costBasis && <Item label={s.detail.gain} value={f.gain(value - h.costBasis[ccy], ccy)} />}
               {h.avgCost && <Item label={s.detail.cost} value={f.price(h.avgCost.amount, h.avgCost.ccy)} />}
+              {yearly !== null && yearly !== undefined && <Item label={s.chart.perYear} value={f.pct(yearly)} />}
+              {realYearly !== null && realYearly !== undefined && <Item label={s.chart.realPerYear} value={f.pct(realYearly)} />}
               {h.firstBought && <Item label={s.detail.bought} value={f.date(h.firstBought)} />}
               {src && (
                 <Item label={s.detail.source} value={`${src.names[lang]} · ${ageLabel}`} className="col-span-2 sm:col-span-1 xl:col-span-2" />

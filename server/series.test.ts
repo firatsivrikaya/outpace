@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Day } from './domain.ts';
 import { converter } from './money.ts';
-import { at, series } from './series.ts';
+import { at, screened, series } from './series.ts';
 
 const d = (s: string) => s as Day;
 
@@ -69,5 +69,34 @@ describe('convert', () => {
   it('uses the rate of the day asked: $100 on 2 January is ₺4,000', () => {
     expect(convert(100, 'USD', 'TRY', d('2026-01-02'))).toBe(4000);
     expect(convert(123, 'TRY', 'TRY', today)).toBe(123);
+  });
+});
+
+describe('a price that jumps too far', () => {
+  const d = (n: number) => `2026-01-${String(n).padStart(2, '0')}` as Day;
+  const steps = (...bids: number[]) => series('step', bids.map((bid, i) => ({ day: d(i + 1), bid })));
+
+  it('drops a one-day typo, and later prices carry on', () => {
+    expect(screened(steps(5, 5.1, 0.51, 5.2, 5.3, 5.2), 0.3).points.map((p) => p.bid)).toEqual([5, 5.1, 5.2, 5.3, 5.2]);
+  });
+
+  it('holds back the newest price while nothing confirms it', () => {
+    const s = screened(steps(5, 5.1, 50), 0.3);
+    expect(s.points.at(-1)?.bid).toBe(5.1);
+    expect(s.held?.bid).toBe(50);
+  });
+
+  it('believes a new level once two later prices agree', () => {
+    const s = screened(steps(5, 5.1, 9, 9.1, 9.2), 0.3);
+    expect(s.points.map((p) => p.bid)).toEqual([5, 5.1, 9, 9.1, 9.2]);
+    expect(s.held).toBeUndefined();
+  });
+
+  it('expects a split: a 10-for-1 at a tenth of the price is no jump', () => {
+    expect(screened(steps(100, 101, 10.2), 0.3, [{ day: d(3), bid: 10 }]).points.map((p) => p.bid)).toEqual([100, 101, 10.2]);
+  });
+
+  it('lets ordinary moves through', () => {
+    expect(screened(steps(100, 120, 100, 125), 0.3).held).toBeUndefined();
   });
 });

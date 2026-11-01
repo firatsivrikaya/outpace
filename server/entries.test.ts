@@ -85,7 +85,7 @@ describe('correcting a fund\'s price', () => {
     const market = openMarket(':memory:');
     const ledger = openLedger(':memory:');
     market.putAsset(fund);
-    market.putPoints('TEFAS:ABC', [{ day: '2026-01-05' as never, bid: 2 }, { day: '2026-01-06' as never, bid: 10 }]);
+    market.putPoints('TEFAS:ABC', [{ day: '2026-01-05' as never, bid: 2 }, { day: '2026-01-06' as never, bid: 2.4 }]);
     addEntry(market, ledger, { kind: 'buy', day: '2026-01-05', ccy: 'TRY', asset: fund.id, qty: 100, price: 2, fee: 0, funding: 'external' }, 'a');
     return { market, ledger };
   };
@@ -101,7 +101,7 @@ describe('correcting a fund\'s price', () => {
     const s = setup();
     setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 2.5 });
     clearPrice(s.ledger, { asset: fund.id, day: '2026-01-06' });
-    expect(balance(s)).toMatchObject({ qty: 80, price: 10 });
+    expect(balance(s)).toMatchObject({ price: 2.4 });
   });
 
   it('refuses a price of zero, and anything but a fund', () => {

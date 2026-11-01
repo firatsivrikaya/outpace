@@ -105,7 +105,7 @@ Each file has one writer: only the scheduler writes market prices, and only API 
 - **Entries are immutable.** An edit supersedes the old row. A removal is a tombstone row with body `null`. Both queries and history stay simple, and an entry can come back.
 - **Holdings are derived.** Nothing computed is stored, so a fixed calculation corrects every past figure at once.
 - **Writes are keyed by `(series, day)`,** so a repeated or crashed fetch is harmless.
-- **A failed fetch only logs.** The last good value stays, and the source shows as failed. Each market write is all or nothing. Parsers reject values that aren't positive, and rates whose ask is below the bid. There's no check for an implausible jump.
+- **A failed fetch only logs.** The last good value stays, and the source shows as failed. Each market write is all or nothing. Parsers reject values that aren't positive, and rates whose ask is below the bid. `screened()` in `server/series.ts` keeps a price that jumps past its limit out of the totals until two later prices agree, at read time, so nothing stored changes.
 - **Freshness is computed,** by `stateOf()` in `feed.ts`:
 
 | State | Meaning |
@@ -167,7 +167,6 @@ Switching period, currency or column needs no request.
 
 - The shadow-based figures are pulled toward zero by recent money. See [limits](limits.md#returns).
 - TEFAS, TCMB and İş Yatırım are public pages, not contracted APIs, and can change without notice. A change shows up as a failed source, not a wrong price, as long as the parser rejects the new shape.
-- There's no check for an implausible jump in a price.
 - Reads of the ledger order a day's entries by when they were recorded, so an edit moves an entry to the end of its day.
 - Backups share one disk with the live data.
 - Profiles aren't stored. `DEFAULT_PROFILE` applies, and a home other than lira has no rates to use.

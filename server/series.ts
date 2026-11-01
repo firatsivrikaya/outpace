@@ -11,6 +11,35 @@ export interface Point {
 export interface Series {
   mode: 'step' | 'cpi';
   points: Point[];
+  // The newest price, when it looks wrong and is being kept out until later prices confirm it.
+  held?: Point;
+}
+
+// How many later prices must agree before a sudden new level is believed.
+const CONFIRM = 2;
+
+const apart = (a: number, b: number) => Math.max(a / b, b / a) - 1;
+
+// A source's typo would otherwise go straight into every total. A jump past the limit is dropped unless the prices after
+// it agree: a real move stays, and one bad day doesn't. A split is a jump everyone expects, so it's taken out first.
+export function screened(s: Series, limit: number, splits: Point[] = []): Series {
+  const kept: Point[] = [];
+  let held: Point | undefined;
+  s.points.forEach((p, i) => {
+    const last = kept.at(-1);
+    const split = splits.filter((x) => last && x.day > last.day && x.day <= p.day).reduce((k, x) => k * x.bid, 1);
+    if (!last || apart(p.bid * split, last.bid) <= limit) {
+      kept.push(p);
+      return;
+    }
+    const after = s.points.slice(i + 1, i + 1 + CONFIRM);
+    if (after.length === CONFIRM && after.every((q) => apart(q.bid, p.bid) <= limit)) {
+      kept.push(p);
+    } else if (after.length < CONFIRM) {
+      held = p;
+    }
+  });
+  return { ...s, points: kept, ...(held ? { held } : {}) };
 }
 
 interface Quote {

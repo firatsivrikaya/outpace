@@ -318,6 +318,11 @@ describe('the overview', () => {
     await phone.close();
   });
 
+  it('names what moved over the period', async () => {
+    await page.goto(`${app.url}/?sample&period=m`);
+    await page.getByText('What moved').waitFor();
+  });
+
   it('keeps a new order after a reload', async () => {
     await page.goto(app.url);
     await page.getByRole('button', { name: 'Reorder' }).click();

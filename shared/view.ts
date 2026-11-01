@@ -117,6 +117,16 @@ export interface RiskView {
   limit: number;
 }
 
+// A price kept out of the totals because it jumped too far, until later prices confirm it.
+export interface SuspectView {
+  ticker: string;
+  day: string;
+  price: number;
+  // The price still in use.
+  kept: number;
+  ccy: Ccy;
+}
+
 export interface SourceView {
   id: string;
   names: Names;
@@ -195,6 +205,7 @@ export interface View {
   holdings: HoldingView[];
   realized: { total: Money; fees: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };
   order: Order;
+  suspects: SuspectView[];
   risks: RiskView[];
   limits: Limits;
   // The screen choices last made on any device: language, theme, period, column and currency.

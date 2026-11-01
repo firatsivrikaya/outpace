@@ -172,6 +172,15 @@ export function buildReport(
     return cost > 0 ? valueOf({ kind: 'asset', id }, t1, ccy) / cost - 1 : null;
   };
 
+  // As a yearly rate: each open lot is money that went in on its day. Under a year it would be a guess.
+  const lotsPerYear = (id: AssetId, ccy: Ccy, s: Series) => {
+    const lots = held.get(id)?.lots ?? [];
+    if (lots.length === 0 || addMonths(lots[0].day, 12) > t1) {
+      return null;
+    }
+    return yearlyReturn(lots.map((lot) => ({ day: lot.day, amount: lot.qty * lot.shown[ccy] })), valueOf({ kind: 'asset', id }, t1, ccy), t1, s);
+  };
+
   // Over a window, cash does what its currency did. Chaining it fails: a balance that keeps passing through zero
   // has nothing to compound.
   const currencyMove = (id: AssetId, ccy: Ccy, s: Series) => {
@@ -193,7 +202,8 @@ export function buildReport(
     const measure = (ccy: Ccy, s: Series): Measured => {
       const { gain } = against(scope, ccy, s);
       if (scope.kind === 'asset') {
-        return { gain, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) };
+        const ret = sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s);
+        return period === 'all' ? { gain, ret, perYear: lotsPerYear(scope.id, ccy, s) } : { gain, ret };
       }
       const chained = { gain, ret: timeWeighted(scope, ccy, s) };
       return period === 'all' && yearLong ? { ...chained, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) } : chained;

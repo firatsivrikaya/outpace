@@ -15,15 +15,13 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
-- **Bad-price check and interest on cash:** both are under Parked with their details.
+- **Interest on cash:** under Parked with its details.
 - **Install as an app** on phone and desktop, and an offline copy. `PRODUCT.md` promises both.
-- **Annualized returns on holdings:** the total has them now, and single holdings don't.
 - **Price alerts,** only if tickr can't cover them.
 
 ## Parked
 
 - **Broker connections, social features, tax reports:** other apps have them, but Midas offers no connection, the owner's data stays private, and Turkish tax rules are a project of their own.
-- **Bad-price check:** hold back a price that jumps more than a set limit in a day, say 50%, and show the source as needing attention. Without it, a wrong but positive price goes straight into the totals. It has to allow for splits and give small coins a wider limit, and accept a new level that persists for a few days.
 - **Automatic sync from tickr:** skipped because the entries are few and it would tie the two apps together. Prices already match tickr's within 0.15% in the last check.
 - **Bank gold's spread:** the owner chose market value, so the bank's discount isn't applied.
 - **Bank gold as its own row:** it adds a row and changes no answer.
@@ -45,6 +43,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Daily backups, 14 days kept.
 - [x] Realized P&L by asset and year.
 - [x] Risk warnings with limits the owner sets.
+- [x] Bad-price check, what moved, and yearly returns on holdings.
 - [x] Gold, dollars, BIST 100 and a money market fund as benchmarks, with clickable chart lines.
 - [x] Chart of value over time, and yearly returns on the total.
 - [x] Edit an entry, and Sell all.
