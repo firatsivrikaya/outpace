@@ -1,5 +1,6 @@
+import type { Benchmark } from './benchmarks.ts';
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, US_MARKETS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, US_MARKETS, inEach, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
 import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
@@ -8,8 +9,9 @@ import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
+import { positions } from './positions.ts';
 import { fundSeries, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
-import { buildReport, inEach, positions, type Benchmark } from './report.ts';
+import { buildReport } from './report.ts';
 import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
 import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';

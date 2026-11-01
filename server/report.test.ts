@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
+import type { Benchmark } from './benchmarks.ts';
 import { converter } from './money.ts';
-import { buildReport, positions, type Benchmark, type Market } from './report.ts';
+import { positions } from './positions.ts';
+import { buildReport, type Market } from './report.ts';
 import { at, FLAT, series, type Point } from './series.ts';
 import { yearlyReturn } from './outpace.ts';
 

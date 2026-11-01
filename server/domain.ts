@@ -1,10 +1,13 @@
-import type { Ccy, Period } from '../shared/view.ts';
+import type { Ccy, Money, Period } from '../shared/view.ts';
 import { PERIODS } from '../shared/view.ts';
 
 export type { Ccy, Period };
 export { PERIODS };
 export type Day = string & { readonly __day: unique symbol };
 export type AssetId = string & { readonly __assetId: unique symbol };
+
+// One amount per display currency.
+export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
 
 export interface Profile {
   // Amounts convert through it, and the real return uses its CPI.

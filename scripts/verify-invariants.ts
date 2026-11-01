@@ -5,11 +5,13 @@
 //   node scripts/verify-invariants.ts [--runs 1500] [--seed 20261101] [--only R1,L1] [--json]
 //
 // Exit 0: every check passes, or fails only as a known finding. Exit 1: anything else.
+import type { Benchmark } from '../server/benchmarks.ts';
 import { CASH_ASSETS, addDays, cashOf, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from '../server/domain.ts';
 import { accrual, depositAsset, expand } from '../server/ledger.ts';
 import { converter, type FxSeries } from '../server/money.ts';
 import { shadow, yearlyReturn, type Flow } from '../server/outpace.ts';
-import { DUST, buildReport, grownBy, positions, type Benchmark, type Market } from '../server/report.ts';
+import { DUST, grownBy, positions } from '../server/positions.ts';
+import { buildReport, type Market } from '../server/report.ts';
 import { FLAT, at, pricedDay, series, type Point, type Series } from '../server/series.ts';
 
 const flag = (name: string) => {

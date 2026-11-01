@@ -1,8 +1,8 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
+import { DUST, grownBy } from './positions.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
-import { DUST, grownBy } from './report.ts';
 import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
 import { CLASSES, type ClassId, type EntryView, type Limits, type Order, type Targets } from '../shared/view.ts';
