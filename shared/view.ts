@@ -89,6 +89,7 @@ export interface HoldingView {
 export interface SaleView {
   day: string;
   qty: number;
+  price: Money;
   cost: Money;
   gain: Money;
 }

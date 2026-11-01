@@ -51,6 +51,9 @@ export function Realized({ realized, ccy, lang, s, f }: Props) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-6">{s.cols.asset}</TableHead>
+              <TableHead className="hidden sm:table-cell">{s.realized.date}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{s.cols.qty}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{s.cols.price}</TableHead>
               <TableHead className="text-right">{s.realized.gain}</TableHead>
               <TableHead className="pr-6 text-right">{s.realized.pct}</TableHead>
             </TableRow>
@@ -82,6 +85,7 @@ export function Realized({ realized, ccy, lang, s, f }: Props) {
                         </div>
                       </div>
                     </TableCell>
+                    <TableCell className="hidden sm:table-cell" colSpan={3} />
                     <TableCell className="text-right">{money(f, a.gain[ccy], ccy)}</TableCell>
                     <TableCell className="pr-6 text-right">
                       <Signed value={a.gain[ccy]} text={f.pct(a.cost[ccy] > 0 ? a.gain[ccy] / a.cost[ccy] : null)} />
@@ -90,9 +94,15 @@ export function Realized({ realized, ccy, lang, s, f }: Props) {
                   {isOpen &&
                     a.sales.map((x, i) => (
                       <TableRow key={`${x.day}${i}`} className="hover:bg-transparent">
-                        <TableCell className="pl-12 text-xs text-muted-foreground">
-                          {f.date(x.day)} · {f.qty(x.qty)}
+                        <TableCell className="pl-6 text-xs text-muted-foreground sm:pl-12">
+                          <span className="block sm:hidden">{f.date(x.day)}</span>
+                          <span className="block sm:hidden">
+                            {f.qty(x.qty)} × {f.price(x.price[ccy], ccy)}
+                          </span>
                         </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">{f.date(x.day)}</TableCell>
+                        <TableCell className="hidden text-right text-xs sm:table-cell">{f.qty(x.qty)}</TableCell>
+                        <TableCell className="hidden text-right text-xs sm:table-cell">{f.price(x.price[ccy], ccy)}</TableCell>
                         <TableCell className="text-right text-xs">{money(f, x.gain[ccy], ccy)}</TableCell>
                         <TableCell className="pr-6 text-right text-xs">
                           <Signed value={x.gain[ccy]} text={f.pct(x.cost[ccy] > 0 ? x.gain[ccy] / x.cost[ccy] : null)} />

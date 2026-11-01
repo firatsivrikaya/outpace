@@ -85,6 +85,7 @@ const tr = {
     gain: 'Kâr/Zarar',
     pct: 'Getiri',
     count: (n: number) => (n === 1 ? '1 kez satıldı' : `${n} kez satıldı`),
+    date: 'Tarih',
   },
   chart: {
     title: 'Zaman içinde değer',
@@ -252,6 +253,7 @@ const en: typeof tr = {
     gain: 'P&L',
     pct: 'Return',
     count: (n: number) => (n === 1 ? 'Sold once' : `Sold ${n} times`),
+    date: 'Date',
   },
   chart: {
     title: 'Value over time',

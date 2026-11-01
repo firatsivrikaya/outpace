@@ -425,7 +425,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
         p.since = undefined;
       }
       if (t.broker !== BALANCE) {
-        p.sales.push({ day: t.day, qty: t.qty, cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
+        p.sales.push({ day: t.day, qty: t.qty, price: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)), cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
       }
     }
     p.trades.push({
