@@ -1,0 +1,22 @@
+#!/bin/sh
+# The checks CI would run, on this machine before anything leaves it. Nothing runs on GitHub. It checks the commit being
+# pushed, not the working folder, so unfinished edits can't change the result. Docs alone can't break anything, so they
+# go at once. `git push --no-verify` skips this in an emergency.
+set -e
+root=$(pwd)
+none=0000000000000000000000000000000000000000
+while read -r _ local_sha _ remote_sha; do
+  if [ "$local_sha" = "$none" ]; then
+    continue
+  fi
+  if [ "$remote_sha" != "$none" ] && git cat-file -e "$remote_sha" 2>/dev/null && ! git diff --name-only --no-renames "$remote_sha" "$local_sha" | grep -qvE '\.md$'; then
+    continue
+  fi
+  echo "pre-push: typecheck, tests, browser tests and build on $(git rev-parse --short "$local_sha")"
+  tree=$(mktemp -d)
+  trap 'rm -rf "$tree"' EXIT
+  git archive "$local_sha" | tar -x -C "$tree"
+  ln -s "$root/node_modules" "$tree/node_modules"
+  (cd "$tree" && npm run -s typecheck && npm test -s && npm run -s test:e2e && npx vite build --logLevel warn)
+  rm -rf "$tree"
+done

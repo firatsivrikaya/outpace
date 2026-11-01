@@ -15,7 +15,7 @@ There's one process, and you start it yourself. It only updates prices and takes
 
 To open it on your phone, share it with your own devices through [Tailscale](https://tailscale.com): run `tailscale serve --bg --https=8443 8790` once, and it's at `https://<machine>.<tailnet>.ts.net:8443`, reachable only from your tailnet. Don't use `tailscale funnel`, and don't invite others to your tailnet, because anyone who can reach the app can read and change the ledger.
 
-`npm run dev` runs the API with hot reload on port 5317, for working on the code. `npm test` runs the unit tests, and `npm run test:e2e` drives the real app in Chromium on made-up data. Both run with the typecheck before every commit, through `.githooks/pre-commit`, which `npm install` switches on. Run one or the other. Add `?sample` to the address to see a made-up portfolio.
+`npm run dev` runs the API with hot reload on port 5317, for working on the code. `npm test` runs the unit tests, and `npm run test:e2e` drives the real app in Chromium on made-up data. Both run with the typecheck and the build before every push, on this machine, through `.githooks/pre-push`, which `npm install` switches on. Nothing runs on GitHub, and a push that fails doesn't leave. Run one or the other. Add `?sample` to the address to see a made-up portfolio.
 
 **Install it** on your phone or computer for an icon and a full-screen window. On an iPhone, open the address in Safari, tap Share, then Add to Home Screen. In Chrome, choose Install. It needs the HTTPS address above or `localhost`. No app store is involved, and new versions arrive by themselves.
 
