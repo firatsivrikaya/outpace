@@ -249,7 +249,7 @@ describe('the overview', () => {
 
   it('draws the chart, reads a day with the keyboard, and hides it on Today', async () => {
     await page.goto(app.url);
-    const chart = page.getByRole('img', { name: /Value over time/ });
+    const chart = page.getByRole('img', { name: /Gain over time/ });
     await chart.waitFor();
     await chart.focus();
     await page.keyboard.press('ArrowLeft');
@@ -274,7 +274,7 @@ describe('the overview', () => {
 
   it('reads any day in the list beside the chart, with the keyboard', async () => {
     await page.goto(`${app.url}/?sample`);
-    const chart = page.getByRole('img', { name: /Value over time/ });
+    const chart = page.getByRole('img', { name: /Gain over time/ });
     await chart.waitFor();
     const portfolio = page.getByRole('button', { name: 'Your portfolio' });
     const today = await portfolio.textContent();
@@ -456,7 +456,7 @@ describe('the overview', () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const touch = await context.newPage();
     await touch.goto(`${app.url}/?sample&lang=en`);
-    const chart = touch.getByRole('img', { name: /Value over time/ });
+    const chart = touch.getByRole('img', { name: /Gain over time/ });
     await chart.scrollIntoViewIfNeeded();
     const portfolio = touch.getByRole('button', { name: 'Your portfolio' });
     const today = await portfolio.textContent();

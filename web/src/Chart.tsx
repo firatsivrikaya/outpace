@@ -39,7 +39,6 @@ interface Line {
   color: string;
   points: number[];
   strong?: boolean;
-  dashed?: boolean;
 }
 
 interface Props {
@@ -82,10 +81,11 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
 
   const lines = useMemo(() => {
     const data = chart.lines[ccy];
-    const benchmark = (id: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: data.benchmarks[id] }] : []);
+    // Every line carries the same deposits, which dwarf what the money did. Taking them out leaves only the gain.
+    const gain = (points: number[]) => points.map((v, i) => v - data.invested[i]);
+    const benchmark = (id: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: gain(data.benchmarks[id]) }] : []);
     return [
-      { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: data.value, strong: true },
-      { id: 'invested', name: s.chart.invested, color: 'var(--muted-foreground)', points: data.invested, dashed: true },
+      { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: gain(data.value), strong: true },
       ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap(benchmark),
     ] as Line[];
   }, [chart, ccy, inflationId, moneyId, names, lang, s]);
@@ -104,9 +104,9 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const fade = (l: Line) => (focus && focus !== l.id ? 0.15 : 1);
 
   // The scale follows what's on, so a high line that's off can't squash the rest.
-  const every = (lit.length > 0 ? lit : lines).flatMap((l) => l.points);
-  const ticks = ticksFor(Math.min(...every), Math.max(...every));
-  const low = ticks[0];
+  const every = [0, ...(lit.length > 0 ? lit : lines).flatMap((l) => l.points)];
+  const low = Math.min(...every);
+  const ticks = ticksFor(low, Math.max(...every)).filter((t) => t >= low);
   const high = ticks.at(-1)!;
   const right = width - RIGHT;
   const last = chart.days.length - 1;
@@ -143,7 +143,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
       toggle(id);
     }
   };
-  const summary = lit.map((l) => `${l.name} ${f.money(l.points[last], ccy)}`).join(', ');
+  const summary = lit.map((l) => `${l.name} ${f.gain(l.points[last], ccy)}`).join(', ');
 
   return (
     <section className="space-y-3">
@@ -172,7 +172,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
               </clipPath>
               {ticks.map((t) => (
                 <g key={t}>
-                  <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke="var(--border)" />
+                  <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--muted-foreground)' : 'var(--border)'} />
                   <text x={LEFT - 8} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
                     {short(t)}
                   </text>
@@ -193,7 +193,6 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                     stroke={stroke(l)}
                     opacity={fade(l)}
                     strokeWidth={l.id === focus ? 3 : l.strong ? 2.5 : off.has(l.id) ? 1 : 2}
-                    strokeDasharray={l.dashed ? '5 4' : undefined}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     className="transition-opacity"
@@ -233,7 +232,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                 <button
                   type="button"
                   aria-pressed={on}
-                  className={`flex h-10 w-full items-center gap-2 rounded-md px-1.5 hover:bg-muted lg:h-7 ${on ? 'text-foreground' : 'text-muted-foreground'}`}
+                  className={`flex h-10 w-full items-center gap-1.5 rounded-md px-1 hover:bg-muted lg:h-7 lg:gap-2 lg:px-1.5 ${on ? 'text-foreground' : 'text-muted-foreground'}`}
                   onPointerEnter={() => setFocus(l.id)}
                   onPointerLeave={() => setFocus(null)}
                   onFocus={(e) => focusRow(e, l.id)}
@@ -241,13 +240,16 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                   onClick={() => toggle(l.id)}
                 >
                   <svg width="16" height="10" className="shrink-0" aria-hidden>
-                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={l.strong ? 3 : 2} strokeLinecap="round" strokeDasharray={l.dashed ? '3 3' : undefined} />
+                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={l.strong ? 3 : 2} strokeLinecap="round" />
                   </svg>
                   <span className={`min-w-0 truncate text-left ${l.strong ? 'font-medium' : ''}`}>{l.name}</span>
                   {on && (
                     <span className="ml-auto shrink-0 tabular-nums">
-                      <span className="lg:hidden">{short(l.points[day])}</span>
-                      <span className="hidden lg:inline">{f.money(l.points[day], ccy)}</span>
+                      <span className="lg:hidden">
+                        {l.points[day] > 0 ? '+' : ''}
+                        {short(l.points[day])}
+                      </span>
+                      <span className="hidden lg:inline">{f.gain(l.points[day], ccy)}</span>
                     </span>
                   )}
                 </button>
