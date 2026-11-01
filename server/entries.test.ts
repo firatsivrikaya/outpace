@@ -139,7 +139,7 @@ describe('editing an entry', () => {
 
   it('refuses a smaller buy that would leave a later sale with too little, and changes nothing', () => {
     const { market, ledger } = setup();
-    expect(() => editEntry(market, ledger, 'a', trade('buy', '2026-01-05', 4), 'c')).toThrow('too little to sell');
+    expect(() => editEntry(market, ledger, 'a', trade('buy', '2026-01-05', 4), 'c')).toThrow('too little');
     expect(ledger.transactions().map((t) => t.id)).toEqual(['a', 'b']);
   });
 
@@ -162,12 +162,12 @@ describe('keeping the history possible', () => {
 
   it('refuses a backdated sale that leaves a later sale short', () => {
     const { market, ledger } = setup();
-    expect(() => addEntry(market, ledger, trade('sell', '2026-02-02', 5), 'c')).toThrow('too little to sell');
+    expect(() => addEntry(market, ledger, trade('sell', '2026-02-02', 5), 'c')).toThrow('too little');
   });
 
   it('refuses to delete a buy a sale depends on, and keeps it', () => {
     const { market, ledger } = setup();
-    expect(() => removeEntry(market, ledger, 'a')).toThrow('too little to sell');
+    expect(() => removeEntry(market, ledger, 'a')).toThrow('too little');
     expect(ledger.transactions()).toHaveLength(2);
   });
 

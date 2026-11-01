@@ -75,7 +75,7 @@ function checkHoldings(market: MarketDb, txns: Txn[], assets: (string | null | u
     }
     for (const sale of txns.filter((x) => x.kind === 'sell' && x.asset === asset)) {
       if (heldOn(market, txns, asset as AssetId, sale.day) < -DUST) {
-        throw new Error(`That would leave your ${sale.day} sale of ${asset.split(':')[1]} with too little to sell`);
+        throw new Error(`That would leave too little ${asset.split(':')[1]} for what you sold on ${sale.day}`);
       }
     }
   }

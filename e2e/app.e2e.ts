@@ -231,7 +231,7 @@ describe('transactions', () => {
     await open('/transactions');
     page.on('dialog', (d) => void d.accept());
     await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Remove' }).click();
-    await page.getByText('too little to sell').waitFor();
+    await page.getByText('too little').waitFor();
     expect(await app.entries()).toHaveLength(3);
   });
 });
@@ -434,6 +434,8 @@ describe('the overview', () => {
     await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 100, price: 3, fee: 0, funding: 'external' });
     await open('/');
     await page.getByText('Realized P&L').first().waitFor();
+    await page.getByText('Sold once').waitFor();
+    expect(await page.locator('body').innerText()).not.toMatch(/\bsales?\b/i);
   });
 
   it('fits a phone on every page', async () => {

@@ -79,12 +79,12 @@ const tr = {
   },
   realized: {
     title: 'Gerçekleşen Kâr/Zarar',
-    note: 'Satışlarınızın kazandırdıkları: satış tutarı eksi en eski lotların maliyeti, komisyonlar hariç.',
+    note: 'Sattıklarınızdan ne kazandığınız veya kaybettiğiniz: satış fiyatı eksi en eski lotların maliyeti, komisyonlar hariç.',
     total: 'Toplam',
     fees: 'Tüm işlem komisyonları',
     gain: 'Kâr/Zarar',
     pct: 'Getiri',
-    count: (n: number) => `${n} satış`,
+    count: (n: number) => (n === 1 ? '1 kez satıldı' : `${n} kez satıldı`),
   },
   chart: {
     title: 'Zaman içinde değer',
@@ -251,7 +251,7 @@ const en: typeof tr = {
     fees: 'All trading fees',
     gain: 'P&L',
     pct: 'Return',
-    count: (n: number) => (n === 1 ? '1 sell' : `${n} sells`),
+    count: (n: number) => (n === 1 ? 'Sold once' : `Sold ${n} times`),
   },
   chart: {
     title: 'Value over time',
