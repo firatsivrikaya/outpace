@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
+import { rmSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { backUp } from './backup.ts';
 import { openLedger } from './db.ts';
 import type { Day, Txn } from './domain.ts';
@@ -9,9 +9,17 @@ import type { Day, Txn } from './domain.ts';
 const day = (d: string) => d as Day;
 const entry: Txn = { id: 'a', day: day('2026-01-02'), broker: 'b', ccy: 'TRY', kind: 'deposit', amount: 100 };
 
+const made: string[] = [];
+const scratch = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'outpace-backup-'));
+  made.push(dir);
+  return dir;
+};
+afterAll(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
 describe('daily backups', () => {
   const setup = () => {
-    const dir = mkdtempSync(join(tmpdir(), 'outpace-backup-'));
+    const dir = scratch();
     const ledger = openLedger(join(dir, 'live.db'));
     ledger.record(entry);
     return { dir: join(dir, 'backups'), ledger };

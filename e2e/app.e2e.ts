@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startApp, type App } from './app.ts';
+import { removeBuild, startApp, type App } from './app.ts';
 
 const FUND = 'TEFAS:AAA';
 const buyFund = (qty: number, day = '2026-01-05') => ({ kind: 'buy', day, ccy: 'TRY', asset: FUND, qty, price: 2, fee: 0, funding: 'external' });
@@ -35,7 +35,10 @@ const openFund = async () => {
 beforeAll(async () => {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
 });
-afterAll(() => browser.close());
+afterAll(async () => {
+  await browser.close();
+  removeBuild();
+});
 
 beforeEach(async () => {
   app = await startApp();

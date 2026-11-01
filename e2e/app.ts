@@ -16,6 +16,9 @@ function freePort() {
   });
 }
 
+let built = '';
+export const removeBuild = () => rmSync(built, { recursive: true, force: true });
+
 const buildOnce = (() => {
   let dir = '';
   return () => {
@@ -24,6 +27,7 @@ const buildOnce = (() => {
       execFileSync('npx', ['vite', 'build', '--outDir', join(dir, 'dist'), '--emptyOutDir', '--logLevel', 'error'], { cwd: ROOT,
         env: { ...process.env, NODE_ENV: 'production' },
       });
+      built = dir;
     }
     return dir;
   };
