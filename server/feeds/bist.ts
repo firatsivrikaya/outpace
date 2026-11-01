@@ -1,6 +1,6 @@
 import { parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { earliest, fetchOk, keepGoing, pullStart, startsAfter, type Feed } from './feed.ts';
+import { asList, asObject, earliest, fetchOk, keepGoing, pullStart, startsAfter, type Feed } from './feed.ts';
 
 export const bistSeriesOf = (symbol: string) => `BIST:${symbol}`;
 export const bistSplitsOf = (symbol: string) => `BIST:${symbol}:split`;
@@ -10,19 +10,15 @@ const URL = 'https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/D
 // 10% in a day are rare enough that treating one as a split is the smaller error.
 const SPLIT_JUMP = 1.1;
 
-type Row = { END_DEGER?: unknown; HGDG_TARIH?: unknown; HG_KAPANIS?: unknown; HGDG_KAPANIS?: unknown };
-
 const isoOf = (s: string) => parseDay(s.split('-').reverse().join('-'));
 const localOf = (d: Day) => d.split('-').reverse().join('-');
 
 // HG_KAPANIS is the close as traded; HGDG_KAPANIS is rewritten after every corporate action, so it is only read for
 // what its gap to the raw close reveals. The exchange publishes no bonus issues in a form this feed can use.
 export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; index: Point[] } {
-  const answered = (body as { value?: Row[] | null }).value;
-  if (!Array.isArray(answered)) {
-    throw new Error('İş Yatırım returned no prices');
-  }
-  const rows = [...answered].sort((a, b) => (isoOf(String(a.HGDG_TARIH)) < isoOf(String(b.HGDG_TARIH)) ? -1 : 1));
+  const rows = asList(asObject(body, 'İş Yatırım answer').value, 'İş Yatırım prices')
+    .map((r) => asObject(r, 'İş Yatırım row'))
+    .sort((a, b) => (isoOf(String(a.HGDG_TARIH)) < isoOf(String(b.HGDG_TARIH)) ? -1 : 1));
   const closes: Point[] = [];
   const splits: Point[] = [];
   const index: Point[] = [];

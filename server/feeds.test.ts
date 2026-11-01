@@ -5,7 +5,7 @@ import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { bist, parseBist } from './feeds/bist.ts';
-import { alpaca, closesOf, dividendsOf, feedsAt, latestPrice, quotes, parseActions, parseBars, parseCatalog, splitsOf } from './feeds/alpaca.ts';
+import { alpaca, closesOf, dividendsOf, feedsAt, isTradingDay, latestPrice, quotes, parseActions, parseBars, parseCatalog, parseSnapshots, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
 import { crypto } from './feeds/crypto.ts';
 import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from './feeds/feed.ts';
@@ -19,12 +19,12 @@ const d = (s: string) => s as Day;
 
 describe('feed parsers on saved responses', () => {
   it('TEFAS: one price a day for TTE', () => {
-    expect(parseTefas(JSON.parse(fixture('tefas-tte.json')))).toEqual([
+    expect(parseTefas(JSON.parse(fixture('tefas-tte.json'))).points).toEqual([
       { day: '2026-10-26', bid: 0.996185 },
       { day: '2026-10-27', bid: 0.99785 },
       { day: '2026-10-28', bid: 0.988548 },
     ]);
-    expect(() => parseTefas({ resultList: null })).toThrow();
+    expect(parseTefas({ resultList: null }).points).toEqual([]);
   });
 
   it('TCMB: the bulletin date and USD and EUR forex buying and selling', () => {
@@ -150,6 +150,7 @@ describe('benchmarks', () => {
     expect(latestPrice([undefined, iex])).toBe(134.72);
     expect(latestPrice([{ dailyBar: { c: 100 } }])).toBe(100);
     expect(latestPrice([undefined])).toBeNull();
+    expect(parseSnapshots({ A: { latestTrade: { p: 2, t: '2026-10-30T20:00:00.123456789Z' }, dailyBar: null }, B: null })).toEqual({ A: { latestTrade: { p: 2, t: '2026-10-30T20:00:00.123456789Z' } } });
   });
 
   it('total return reinvests a dividend at the ex-date close: 100 → 98 with a 3 paid is +1%', () => {
@@ -231,6 +232,60 @@ describe('crypto', () => {
     await refresh(crypto, { store, fetch: fetchFn, need }, 0);
     expect(store.source('crypto')).toMatchObject({ error: null, asOf: null });
     expect(crypto.wants!({ store, fetch: fetchFn, need })).toBe(false);
+  });
+});
+
+describe('an answer of the wrong shape', () => {
+  const parsers: [string, () => unknown, RegExp][] = [
+    ['TEFAS with no list', () => parseTefas({ message: 'down' }), /TEFAS prices is not a list/],
+    ['a TEFAS row that is no object', () => parseTefas({ resultList: [1] }), /TEFAS row is not an object/],
+    ['a TEFAS price that is no number', () => parseTefas({ resultList: [{ tarih: '2026-10-29', fiyat: 'yok' }] }), /TEFAS price on 2026-10-29 is not a number/],
+    ['Binance with an object', () => parseKlines({ code: -1 }), /Binance klines is not a list/],
+    ['a Binance row that is no list', () => parseKlines([{}]), /Binance kline is not a list/],
+    ['a Binance close of zero', () => parseKlines([[1, 0, 0, 0, '0']]), /Binance close is not above zero/],
+    ['Alpaca bars with null rows', () => parseBars({ bars: { SPY: null } }), /Alpaca bars for SPY is not a list/],
+    ['an Alpaca bar with no time', () => parseBars({ bars: { SPY: [{ c: 1 }] } }), /Alpaca bar time for SPY is not text/],
+    ['an Alpaca page token that is no text', () => parseBars({ bars: {}, next_page_token: 7 }), /Alpaca page token is not text/],
+    ['Alpaca actions that are no object', () => parseActions({ corporate_actions: [] }), /Alpaca corporate actions is not an object/],
+    ['an Alpaca split with no rate', () => parseActions({ corporate_actions: { forward_splits: [{ symbol: 'A', ex_date: '2026-01-02' }] } }), /Alpaca split for A on 2026-01-02 is not a number/],
+    ['an Alpaca asset list that is no list', () => parseCatalog({ message: 'forbidden' }), /Alpaca asset list is not a list/],
+    ['an Alpaca calendar that is no list', () => isTradingDay({ message: 'forbidden' }), /Alpaca calendar is not a list/],
+    ['Alpaca snapshots that are a list', () => parseSnapshots([]), /Alpaca snapshots is not an object/],
+    ['an Alpaca trade with a bad time', () => parseSnapshots({ A: { latestTrade: { p: 1, t: 'noon' } } }), /Alpaca trade time for A is not a time/],
+    ['İş Yatırım with a null row', () => parseBist({ value: [null] }), /İş Yatırım row is not an object/],
+    ['BLS with rows that are no list', () => parseUsCpi({ Results: { series: [{ data: 5 }] } }), /BLS rows is not a list/],
+  ];
+
+  it.each(parsers)('names the problem: %s', (_, parse, message) => {
+    expect(parse).toThrow(message);
+  });
+
+  it('reads a null body as a clear error rather than a TypeError', () => {
+    for (const parse of [parseTefas, parseBist, parseBars, parseActions, parseSnapshots, parseUsCpi]) {
+      expect(() => parse(null)).toThrow(/is not an object/);
+    }
+  });
+
+  it('an Alpaca calendar that isn\'t a list shows in the source, and doesn\'t read as market closed', async () => {
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const store = openMarket(':memory:');
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return Response.json({ message: 'forbidden' });
+    }) as unknown as typeof fetch;
+    await refresh(quotes, { store, fetch: fetchFn, need: { today: d('2026-10-30'), days: [], funds: [], stocks: ['ABC'], bist: [], crypto: [] } }, 1000);
+    expect(store.source('quotes').error).toContain('Alpaca calendar is not a list');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('a TEFAS answer of the wrong shape shows in the source, and doesn\'t mark the fund missed', async () => {
+    const store = openMarket(':memory:');
+    const need: Need = { today: d('2026-10-30'), days: [], funds: ['AAA'], stocks: [], bist: [], crypto: [] };
+    await refresh(tefas, { store, fetch: (async () => Response.json({ message: 'down' })) as unknown as typeof fetch, need }, 0);
+    expect(store.source('tefas').error).toContain('TEFAS prices is not a list');
+    expect(store.missed('TEFAS:AAA', need.today)).toBe(false);
   });
 });
 

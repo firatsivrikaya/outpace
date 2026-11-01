@@ -1,6 +1,6 @@
 import { addDays, dayOfMs, msOfDay, type Day } from '../domain.ts';
 import { at, series, type Point, type Series } from '../series.ts';
-import { earliest, fetchOk, startsAfter, type Feed, type Need } from './feed.ts';
+import { asList, asPositive, earliest, fetchOk, startsAfter, type Feed, type Need } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
 // Pure gold in each product, per piece or per gram. Coins are 22 karat (22/24 fine) at their minted weight.
@@ -20,15 +20,9 @@ const PAGE = 1000;
 
 // Binance klines: [openTime, open, high, low, close, ...], one per UTC day.
 export function parseKlines(body: unknown): { points: Point[]; next: Day | null } {
-  if (!Array.isArray(body)) {
-    throw new Error('Binance returned no klines');
-  }
-  const points = body.map((k: unknown[]) => {
-    const bid = Number(k[4]);
-    if (!(bid > 0)) {
-      throw new Error(`PAXG close ${String(k[4])}`);
-    }
-    return { day: dayOfMs(Number(k[0])), bid };
+  const points = asList(body, 'Binance klines').map((raw) => {
+    const k = asList(raw, 'Binance kline');
+    return { day: dayOfMs(asPositive(k[0], 'Binance kline time')), bid: asPositive(k[4], 'Binance close') };
   });
   return { points, next: points.length === PAGE ? addDays(points.at(-1)!.day, 1) : null };
 }
