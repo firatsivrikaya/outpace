@@ -28,6 +28,38 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
   };
 }
 
+const EVERY = 60_000;
+
+// A pass starts a minute after the last one ends, or at once after a write, and never overlaps itself.
+export function scheduler(pass: () => Promise<void>) {
+  let warm = false;
+  let running = false;
+  let again = false;
+  let timer: ReturnType<typeof setTimeout>;
+  async function now() {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    clearTimeout(timer);
+    try {
+      await pass();
+    } catch (e) {
+      console.error('Scheduler pass failed', e);
+    }
+    warm = true;
+    running = false;
+    if (again) {
+      again = false;
+      void now();
+    } else {
+      timer = setTimeout(now, EVERY);
+    }
+  }
+  return { now, warm: () => warm };
+}
+
 // Prices for something the ledgers don't hold yet, fetched while someone waits on the form. A source that can't answer
 // just leaves the form without a suggested price.
 export async function fetchPrices(market: MarketDb, asset: AssetId, day: Day, fetchFn: typeof fetch = fetch) {

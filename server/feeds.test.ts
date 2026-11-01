@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { needOf, tick } from './schedule.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { needOf, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
@@ -430,6 +430,64 @@ describe('the scheduler', () => {
     await tick(market, [ledger], fetchFn, Date.parse('2026-10-29T12:00:00Z'));
     expect(market.points('TEFAS:TTE')).toHaveLength(3);
     expect(market.source('tcmb').error).toContain('503');
+  });
+});
+
+describe('the pass loop', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const counted = () => {
+    const ends: (() => void)[] = [];
+    const pass = vi.fn(() => new Promise<void>((end) => ends.push(end)));
+    return { pass, ends };
+  };
+
+  it('is cold until the first pass ends, and starts the next a minute later', async () => {
+    vi.useFakeTimers();
+    const { pass, ends } = counted();
+    const passes = scheduler(pass);
+    void passes.now();
+    expect(passes.warm()).toBe(false);
+    ends[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(passes.warm()).toBe(true);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(pass).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).toHaveBeenCalledTimes(2);
+  });
+
+  it('never overlaps: writes during a pass become one more pass, straight after', async () => {
+    vi.useFakeTimers();
+    const { pass, ends } = counted();
+    const passes = scheduler(pass);
+    void passes.now();
+    void passes.now();
+    void passes.now();
+    expect(pass).toHaveBeenCalledTimes(1);
+    ends[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pass).toHaveBeenCalledTimes(2);
+    ends[1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pass).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on after a pass that throws', async () => {
+    vi.useFakeTimers();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const pass = vi.fn(async () => {
+      throw new Error('bad pass');
+    });
+    const passes = scheduler(pass);
+    void passes.now();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(pass).toHaveBeenCalledTimes(2);
+    expect(passes.warm()).toBe(true);
+    expect(logged).toHaveBeenCalled();
   });
 });
 
