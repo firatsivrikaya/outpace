@@ -364,7 +364,9 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
             <div key={b.id} className="min-w-0 border-t py-3 pr-2 sm:pr-4">
               <p className="truncate text-xs text-muted-foreground">{b.names[lang]}</p>
               <p className={`text-base font-medium tracking-tight sm:text-xl ${(ahead ?? 0) >= 0 ? 'text-gain' : 'text-loss'}`}>{ahead === null ? '—' : ahead >= 0 ? s.ahead(amount) : s.behind(amount)}</p>
-              <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.theirs(f.pct(own)) : f.pct(own)}</p>
+              <p className="truncate text-xs text-muted-foreground" title={yearly ? s.chart.theirsNote(b.names[lang]) : undefined}>
+                {yearly ? s.chart.theirs(f.pct(own)) : f.pct(own)}
+              </p>
             </div>
           );
         })}
