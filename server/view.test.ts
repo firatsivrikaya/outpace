@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { openLedger, openMarket } from './db.ts';
+import { DEFAULT_PROFILE, type Asset, type AssetId, type Day } from './domain.ts';
+import { addEntry } from './entries.ts';
+import { closesOf, splitsOf } from './feeds/alpaca.ts';
+import { CPI_SERIES } from './feeds/cpi.ts';
+import { FX_SERIES } from './feeds/tcmb.ts';
+import { view } from './view.ts';
+
+const d = (s: string) => s as Day;
+const NOW = Date.parse('2026-06-15T12:00:00Z');
+
+const setup = () => {
+  const market = openMarket(':memory:');
+  const ledger = openLedger(':memory:');
+  market.putPoints(FX_SERIES.USD, [{ day: d('2025-01-01'), bid: 40, ask: 40 }]);
+  market.putPoints(FX_SERIES.EUR, [{ day: d('2025-01-01'), bid: 45, ask: 45 }]);
+  market.putPoints(CPI_SERIES, [{ day: d('2025-01-01'), bid: 100 }, { day: d('2026-01-01'), bid: 130 }]);
+  return { market, ledger };
+};
+
+describe('what moved, as the screen gets it', () => {
+  it('names a fee with no asset as Fees, in both languages and every currency', () => {
+    const { market, ledger } = setup();
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 1000 }, 'money');
+    addEntry(market, ledger, { kind: 'fee', day: '2026-06-01', ccy: 'TRY', asset: null, amount: 80 }, 'charge');
+    const { moved } = view(market, ledger, DEFAULT_PROFILE, NOW).periods.m;
+    expect(moved.find((m) => m.id === 'fees')).toEqual({ id: 'fees', ticker: 'Fees', label: { en: 'Fees', tr: 'Ücretler' }, gain: { TRY: -80, USD: -2 } });
+  });
+
+  it('leaves the row out when there was no such fee', () => {
+    const { market, ledger } = setup();
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 1000 }, 'money');
+    expect(view(market, ledger, DEFAULT_PROFILE, NOW).periods.m.moved.map((m) => m.id)).not.toContain('fees');
+  });
+});
+
+describe('a holding on an ex-date, before that day\'s first price', () => {
+  const stock: Asset = { id: 'NASDAQ:ABC' as AssetId, market: 'NASDAQ', symbol: 'ABC', quote: 'USD', unit: 'share', names: { en: 'ABC', tr: 'ABC' }, priceSeries: closesOf('ABC') };
+  const trade = (day: string, qty: number, price: number) => ({ kind: 'buy', day, ccy: 'USD', asset: stock.id, qty, price, fee: 0, funding: 'external' });
+  const onTheMorning = () => {
+    const { market, ledger } = setup();
+    market.putAsset(stock);
+    market.putPoints(closesOf('ABC'), [{ day: d('2026-01-05'), bid: 100 }, { day: d('2026-06-12'), bid: 120 }]);
+    market.putPoints(splitsOf('ABC'), [{ day: d('2026-06-15'), bid: 2 }]);
+    addEntry(market, ledger, trade('2026-01-05', 10, 100), 'old');
+    return { market, ledger };
+  };
+  const row = ({ market, ledger }: ReturnType<typeof onTheMorning>) => view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === stock.id)!;
+
+  it('pairs the old quantity with the old average cost', () => {
+    const { qty, avgCost, costBasis } = row(onTheMorning());
+    expect([qty, avgCost]).toEqual([10, { amount: 100, ccy: 'USD' }]);
+    expect(costBasis?.USD).toBeCloseTo(1000, 9);
+  });
+
+  it('counts shares bought that morning in old shares too: 4 at $50 are 2 at $100', () => {
+    const setup = onTheMorning();
+    addEntry(setup.market, setup.ledger, trade('2026-06-15', 4, 50), 'new');
+    const { qty, avgCost } = row(setup);
+    expect([qty, avgCost]).toEqual([12, { amount: 100, ccy: 'USD' }]);
+  });
+
+  it('moves both to the new shares once the price arrives', () => {
+    const setup = onTheMorning();
+    setup.market.putPoints(closesOf('ABC'), [{ day: d('2026-06-15'), bid: 60 }]);
+    const { qty, avgCost } = row(setup);
+    expect([qty, avgCost]).toEqual([20, { amount: 50, ccy: 'USD' }]);
+  });
+});

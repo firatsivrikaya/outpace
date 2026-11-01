@@ -5,11 +5,13 @@
 //   node scripts/verify-invariants.ts [--runs 1500] [--seed 20261101] [--only R1,L1] [--json]
 //
 // Exit 0: every check passes, or fails only as a known finding. Exit 1: anything else.
+import type { Benchmark } from '../server/benchmarks.ts';
 import { CASH_ASSETS, addDays, cashOf, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from '../server/domain.ts';
 import { accrual, depositAsset, expand } from '../server/ledger.ts';
 import { converter, type FxSeries } from '../server/money.ts';
 import { shadow, yearlyReturn, type Flow } from '../server/outpace.ts';
-import { DUST, buildReport, grownBy, positions, type Benchmark, type Market } from '../server/report.ts';
+import { DUST, grownBy, positions } from '../server/positions.ts';
+import { buildReport, type Market } from '../server/report.ts';
 import { FLAT, at, pricedDay, series, type Point, type Series } from '../server/series.ts';
 
 const flag = (name: string) => {
@@ -715,7 +717,7 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'R1-lag',
       invariant: 'The same floor holds on an ex-date whose first post-split price has not arrived.',
       harm: 'For the hours before that price, a holding sold on its ex-date shows a return below -100% and a negative value.',
-      covers: 'qtyOnDay split basis in buildReport against positions',
+      covers: 'qtyOn split basis in buildReport against positions',
       cases: lagged,
       broken: floorBroken,
     },
@@ -734,7 +736,7 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'L1',
       invariant: 'Open lots sum to the quantity the entries give, for stocks and deposits, through splits and FIFO sales. Cash lots sum to a positive balance. The report holds that quantity too.',
       harm: 'Cost basis, average cost and the return since purchase are worked out over the wrong shares.',
-      covers: 'positions, buildReport qtyOnDay, buysFirst, overdrawn',
+      covers: 'positions, buildReport qtyOn, buysFirst, overdrawn',
       cases: both,
       broken: lotsBroken,
     },
@@ -752,11 +754,11 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'L3-lag',
       invariant: 'Open lots sum to the quantity the report shows on an ex-date whose first post-split price has not arrived.',
       harm: 'The holdings row pairs the old quantity and old price with an average cost already cut by the split.',
-      covers: 'positions grow(FOREVER) against qtyOnDay pricedDay basis',
+      covers: 'positions basis against qtyOn pricedDay basis',
       cases: lagged,
       broken: (s) => {
-        const { assets } = dressed(s);
-        const held = positions(assets, countedIn(s), converter(s.fx, PROFILE.home), PROFILE.display, s.splits, s.today);
+        const { assets, market } = dressed(s);
+        const held = positions(assets, countedIn(s), converter(s.fx, PROFILE.home), PROFILE.display, s.splits, s.today, (id) => pricedDay(market.prices.get(id)!, s.today));
         const h = report(s, 'all').holdings.find((x) => x.assetId === STOCK);
         const lots = (held.get(STOCK)?.lots ?? []).reduce((sum, lot) => sum + lot.qty, 0);
         const qty = h?.qty ?? 0;
@@ -786,7 +788,7 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'H1',
       invariant: 'The holdings listed sum to the portfolio total, in every period and display currency.',
       harm: 'The headline number disagrees with the rows under it, and negative cash can inflate it unseen.',
-      covers: 'buildReport holdings, valueOnDay',
+      covers: 'buildReport holdings, valueOf',
       cases: both,
       broken: holdingsBroken,
     },
@@ -795,7 +797,7 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'H2',
       invariant: 'The total equals the entries\' quantities at the day\'s bid, added up independently of the report.',
       harm: 'The headline number is wrong even when it agrees with its own rows.',
-      covers: 'buildReport valueOnDay, qtyOnDay, converter',
+      covers: 'buildReport valueOf, qtyOn, converter',
       cases: both,
       broken: valueBroken,
     },
@@ -804,7 +806,7 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
       id: 'G1',
       invariant: 'The gain over a window is the change in value less the money that came in.',
       harm: 'A deposit reads as profit, or a withdrawal as a loss.',
-      covers: 'buildReport flowsOnKey, against; shadow; ledger inside',
+      covers: 'buildReport flowsOf, against; shadow; ledger inside',
       cases: both,
       broken: gainBroken,
     },
@@ -924,8 +926,6 @@ const checks: Check<any>[] = [
 // still has one here prints PASS, so nothing hides it.
 const FINDINGS: Record<string, string> = {
   'R1-lag': 'F1: a sale on an ex-date before its first price goes negative',
-  'L3-lag': 'F2: lots count a split before the report does',
-  G3: 'F4: a fee with no asset is in no asset\'s gain',
 };
 
 const results = [];

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
+import type { Benchmark } from './benchmarks.ts';
 import { converter } from './money.ts';
-import { buildReport, positions, type Benchmark, type Market } from './report.ts';
+import { positions } from './positions.ts';
+import { buildReport, type Market } from './report.ts';
 import { at, FLAT, series, type Point } from './series.ts';
 import { yearlyReturn } from './outpace.ts';
 
@@ -545,6 +547,50 @@ describe('money that joins on a day it can\'t be priced at the close', () => {
     const buy = txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100);
     expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'sell', 12, 100)])).toBe('2026-01-02');
     expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'sell', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'buy', 5, 100)])).toBe('2026-02-10');
+  });
+});
+
+describe('a day money joins while the dollar moves', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2026-01-01', 100], ['2026-03-05', 120]]))]]),
+    fx: { USD: series('step', pts([['2000-01-01', 40], ['2026-03-05', 50]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2024-01-01', 100], ['2026-01-01', 110]])),
+  };
+  const returns = (paid: number) => buildReport([fund], [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-03-05', 'buy', 10, paid)], market, [], 'm', d('2026-03-10'), TR).returns;
+
+  it('reads the same in dollars as in lira over the rate, when ₺110 was a fair price: 1.20 × 40/50', () => {
+    const { home, usd } = returns(110);
+    expect(home.ret).toBeCloseTo(0.2, 12);
+    expect(usd.ret).toBeCloseTo(1.2 * (40 / 50) - 1, 12);
+  });
+
+  it('does the same when ₺130 was more than fair and the new money lost at once', () => {
+    const { home, usd } = returns(130);
+    expect(1 + usd.ret!).toBeCloseTo((1 + home.ret!) * (40 / 50), 12);
+    expect(home.ret).toBeLessThan(0.2);
+  });
+});
+
+describe('a fee that names no asset', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([['2026-01-01', 100], ['2026-03-05', 120]]))], ...CASH_ASSETS.map((a): [AssetId, typeof FLAT] => [a.id, FLAT])]),
+    fx: { USD: series('step', pts([['2000-01-01', 40]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2024-01-01', 100], ['2026-01-01', 110]])),
+  };
+  const fee = (id: string, day: string, amount: number): Txn => ({ id, day: d(day), broker: 'manual', kind: 'fee', asset: null, ccy: 'TRY', amount });
+  const moved = (txns: Txn[]) => buildReport([...CASH_ASSETS, fund], txns, market, [], 'm', d('2026-03-10'), TR);
+  const buy = txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100);
+
+  it('gets its own row in what moved, so the rows add up to the gain', () => {
+    const r = moved([buy, fee('old', '2026-01-03', 5), fee('a', '2026-03-02', 7), fee('b', '2026-03-03', 3)]);
+    expect(r.moved.map((m) => [m.assetId, m.gain.TRY])).toEqual([['CASH:TRY', 0], ['TEFAS:AAA', 200], [null, -10]]);
+    expect(r.moved.reduce((sum, m) => sum + m.gain.TRY, 0)).toBeCloseTo(r.returns.home.gain, 9);
+  });
+
+  it('adds no row when none fell in the window', () => {
+    expect(moved([buy, fee('old', '2026-01-03', 5)]).moved.map((m) => m.assetId)).toEqual(['CASH:TRY', 'TEFAS:AAA']);
   });
 });
 

@@ -1,5 +1,6 @@
+import type { Benchmark } from './benchmarks.ts';
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, US_MARKETS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, US_MARKETS, inEach, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
 import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
@@ -8,8 +9,9 @@ import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
+import { positions, splitBasis } from './positions.ts';
 import { fundSeries, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
-import { buildReport, inEach, positions, type Benchmark } from './report.ts';
+import { buildReport } from './report.ts';
 import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
 import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
@@ -39,6 +41,8 @@ const CLASS_OF: Record<string, ClassId> = {
   AMEX: 'us',
   BATS: 'us',
 };
+
+const FEES_ROW = { id: 'fees', ticker: 'Fees', label: { en: 'Fees', tr: 'Ücretler' } };
 
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
 export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
@@ -91,7 +95,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
-  const held = positions(assets, txns, convert, display, splits, today);
+  const held = positions(assets, txns, convert, display, splits, today, (id) => splitBasis(market.prices.get(id), today));
   const rate = (ccy: string) => {
     const { bid, ask } = at(fx[ccy], today);
     return { bid, ask };
@@ -110,7 +114,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
       returns: r.returns,
       benchmarks: r.benchmarks,
       holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])),
-      moved: r.moved.map((m) => ({ id: m.assetId, ...tickerOf(byId.get(m.assetId)!), gain: m.gain })),
+      moved: r.moved.map((m) => (m.assetId === null ? { ...FEES_ROW, gain: m.gain } : { id: m.assetId, ...tickerOf(byId.get(m.assetId)!), gain: m.gain })),
     };
   }
 
@@ -187,5 +191,3 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     }),
   };
 }
-
-// Lowercases by Turkish rules and drops accents, so "yollari" finds "Yolları" and "is" finds "İş".

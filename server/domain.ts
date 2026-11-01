@@ -1,10 +1,13 @@
-import type { Ccy, Period } from '../shared/view.ts';
+import type { Ccy, Money, Period } from '../shared/view.ts';
 import { PERIODS } from '../shared/view.ts';
 
 export type { Ccy, Period };
 export { PERIODS };
 export type Day = string & { readonly __day: unique symbol };
 export type AssetId = string & { readonly __assetId: unique symbol };
+
+// One amount per display currency.
+export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
 
 export interface Profile {
   // Amounts convert through it, and the real return uses its CPI.
@@ -30,13 +33,13 @@ export const US_MARKETS = ['NASDAQ', 'NYSE', 'NYSEARCA', 'AMEX', 'BATS'];
 
 export const cashOf = (ccy: Ccy) => `CASH:${ccy}` as AssetId;
 
-// Cash is held like any other asset, at a price of 1 in its own currency.
 // Who recorded a Set balance. Its fund movements are money coming and going, not trades someone chose to make.
 export const BALANCE = 'balance';
 
 // Funds and BIST stocks have no list here, so a code becomes an asset the first time it's used.
 export const CREATED_ON_USE = ['TEFAS', 'BIST'];
 
+// Cash is held like any other asset, at a price of 1 in its own currency.
 export const CASH_ASSETS: Asset[] = (
   [
     ['TRY', 'Turkish lira', 'Türk lirası'],

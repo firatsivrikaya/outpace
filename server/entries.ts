@@ -1,16 +1,13 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
+import { DUST, grownBy } from './positions.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
-import { DUST, grownBy } from './report.ts';
 import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
 import { CLASSES, type ClassId, type EntryView, type Limits, type Order, type Targets } from '../shared/view.ts';
 
 export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse() as EntryView[];
-
-// A manual entry. The server gives it its id, and a TEFAS or BIST code it hasn't seen joins the catalog: there is
-// no list of either to check against, so the price feed finds out whether the code is real.
 
 const fundOf = (body: Record<string, unknown>) => {
   const asset = parseAssetId(String(body.asset));
@@ -50,7 +47,6 @@ function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
 }
 
 const OLDEST = '2005-01-01';
-// Fractional shares add up to a little float noise.
 const CURRENCIES = CASH_ASSETS.map((a) => a.quote);
 
 // No rates or inflation reach further back, and nothing can have happened after today.
@@ -109,6 +105,7 @@ function checkEntry(market: MarketDb, t: Txn, others: Txn[]) {
 
 const isKnown = (market: MarketDb, id: AssetId) => BUILT_IN_ASSETS.some((a) => a.id === id) || market.asset(id) !== null;
 
+// There is no list of TEFAS or BIST codes to check against, so the price feed finds out whether a code is real.
 function ensureAsset(market: MarketDb, t: Txn) {
   const asset = assetOf(t);
   if (asset && !isKnown(market, asset)) {
