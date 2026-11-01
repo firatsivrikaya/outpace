@@ -1,8 +1,6 @@
 export interface DayMoney {
-  // What the day opened with, and what it closed with plus anything taken out.
   start: number;
-  end: number;
-  // What the opening holdings were worth at the day's closing prices.
+  closing: number;
   carried: number;
   cameIn: number;
   wentOut: number;
@@ -11,19 +9,20 @@ export interface DayMoney {
 
 const between = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
 
-// What one day did to the money at work. The opening holdings' move is the day's return, so a large deposit can't water
-// it down. New money that paid anywhere between the old price and the close paid a fair price. What it lost beyond that,
-// and every fee, is charged against all the money at work, so a day can never lose more than everything.
-export function dayReturn({ start, end, carried, cameIn, wentOut, fees }: DayMoney) {
-  const closed = end + wentOut;
+export function dayReturn({ start, closing, carried, cameIn, wentOut, fees }: DayMoney) {
+  const allMoney = closing + wentOut;
   if (start <= 0) {
-    return cameIn > 0 ? closed / cameIn : 1;
+    return cameIn > 0 ? allMoney / cameIn : 1;
   }
   if (cameIn <= 0) {
-    return closed / start;
+    return allMoney / start;
   }
-  const move = carried / start;
-  const traded = Math.max(cameIn - fees, 0);
-  const paid = traded > 0 ? (closed - carried) / traded : 1;
-  return (move * closed) / (carried + traded * between(paid, 1, move) + (cameIn - traded));
+  const marketMove = carried / start;
+  const newMoneyInvested = Math.max(cameIn - fees, 0);
+  const feesPaid = cameIn - newMoneyInvested;
+  const pricePaid = newMoneyInvested > 0 ? (allMoney - carried) / newMoneyInvested : 1;
+  const fairPrice = between(pricePaid, 1, marketMove);
+  const moneyAtWork = carried + newMoneyInvested * fairPrice + feesPaid;
+  const lossBeyondFair = allMoney / moneyAtWork;
+  return marketMove * lossBeyondFair;
 }

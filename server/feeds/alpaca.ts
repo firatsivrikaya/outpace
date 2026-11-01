@@ -161,7 +161,7 @@ const REGULAR = [9.5 * 60, 16 * 60];
 // Tickr's window: pre-market opens at 4 am and the last after-hours prints land 15 minutes past 8 pm.
 const EXTENDED = [4 * 60, 20 * 60 + 15];
 
-type Snapshot = { latestTrade?: { p: number; t: string }; dailyBar?: { c: number } };
+type Snapshot = { latestTrade?: { p: number; t: string }; dailyBar?: { c: number; t?: string } };
 
 function newYorkClock(now: number) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now));
@@ -187,10 +187,8 @@ export function latestPrice(snapshots: (Snapshot | undefined)[]) {
   return newest?.p ?? snapshots[0]?.dailyBar?.c ?? null;
 }
 
-// Yesterday's last trade is yesterday's price, even when it's read today. Dated today it would count as a price from
-// after a split that hasn't traded yet.
 const tradedOn = (snapshots: (Snapshot | undefined)[]) => {
-  const newest = snapshots.flatMap((s) => (s?.latestTrade ? [Date.parse(s.latestTrade.t)] : [])).sort().at(-1);
+  const newest = snapshots.flatMap((s) => [s?.latestTrade?.t ?? s?.dailyBar?.t ?? []].flat()).map((t) => Date.parse(t)).sort((a, b) => a - b).at(-1);
   return newest === undefined ? null : parseDay(newYorkClock(newest).date);
 };
 

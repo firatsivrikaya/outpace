@@ -38,7 +38,6 @@ export interface BenchmarkView {
   // The benchmark's own return on the same money, shown in either display currency.
   ret: Record<Ccy, number | null>;
   worth: Record<Ccy, number | null>;
-  // Its own yearly rate, under the same condition as Measured.perYear.
   retPerYear?: Record<Ccy, number | null>;
   estimated: boolean;
 }
@@ -206,7 +205,6 @@ export interface Order {
   holdings: string[];
 }
 
-// Raise this when a change to View would break a saved copy, so an offline device waits instead of crashing.
 export const VIEW_VERSION = 2;
 
 export interface View {

@@ -125,8 +125,6 @@ export function buildReport(
     const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
     return postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account)).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
   });
-  // Each entry nets to one amount, and a day's entries stay gross, so a same-day buy and sell don't cancel into a small
-  // base. Fees are read from the ledger, because a price can't tell them from a day's move.
   const movesOnKey = remembered((key) => {
     const [id, ccy] = key.split('|');
     const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
@@ -179,22 +177,26 @@ export function buildReport(
     }, 0);
   });
 
-  // Negative cash is a deposit not entered yet, so it counts as money that arrived when it was spent, and filling it
-  // isn't new money. A loss can't be made out of money that was never there.
   const cash = assets.filter((a) => a.market === 'CASH');
-  const owedOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
+  const depositsNotEnteredOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
   const cashDays = [...new Set(postings.filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:') && p.day > t0 && p.day <= t1).map((p) => p.day))];
 
-  // Since purchase, until the money has been in for a year, a chain would let small early amounts speak for the rest.
   const mostAtWork = (ccy: Ccy) => {
     const flows = [...flowsOf({ kind: 'all' }, ccy)].sort((a, b) => (a.day < b.day ? -1 : 1));
     const days = [...new Set([...flows.map((f) => f.day), ...cashDays])].sort();
-    return days.reduce((most, day) => Math.max(most, flows.reduce((sum, f) => (f.day <= day ? sum + f.amount : sum), 0) + owedOn(day, ccy)), 0);
+    return days.reduce((most, day) => Math.max(most, flows.reduce((sum, f) => (f.day <= day ? sum + f.amount : sum), 0) + depositsNotEnteredOn(day, ccy)), 0);
+  };
+
+  const gainOnMostAtWork = (gain: number, worth: number, ccy: Ccy) => {
+    const most = mostAtWork(ccy);
+    const moneyIn = flowsOf({ kind: 'all' }, ccy).reduce((sum, f) => sum + f.amount, 0);
+    const mostGrownByYardstick = most + worth - moneyIn;
+    return most > 0 ? Math.max(gain / mostGrownByYardstick, -1) : null;
   };
 
   const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
     const moves = movesOf(scope, ccy);
-    const owed = (day: Day) => (scope.kind === 'all' ? owedOn(day, ccy) : 0);
+    const owed = (day: Day) => (scope.kind === 'all' ? depositsNotEnteredOn(day, ccy) : 0);
     const at0 = (day: Day) => valueOf(scope, day, ccy) + owed(day);
     const debtDays = scope.kind === 'all' ? cashDays.filter((day) => owed(day) !== owed(addDays(day, -1))) : [];
     const moved = new Set([...moves.keys(), ...debtDays]);
@@ -210,13 +212,13 @@ export function buildReport(
       const start = at0(before);
       const money = {
         start,
-        end: at0(day),
+        closing: at0(day),
         cameIn: Math.max(cameIn + newDebt, 0),
         wentOut: wentOut + Math.max(-cameIn - newDebt, 0),
         fees,
       };
       const firstMoney = start <= 0;
-      const nothingToMeasure = money.cameIn <= DUST || money.end + money.wentOut <= DUST;
+      const nothingToMeasure = money.cameIn <= DUST || money.closing + money.wentOut <= DUST;
       if (firstMoney && nothingToMeasure) {
         continue;
       }
@@ -280,9 +282,7 @@ export function buildReport(
       if (yearLong) {
         return { ...chained, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) };
       }
-      const most = mostAtWork(ccy);
-      const moneyIn = flowsOf(all, ccy).reduce((sum, f) => sum + f.amount, 0);
-      return { gain, ret: most > 0 ? Math.max(gain / (most + worth - moneyIn), -1) : null };
+      return { gain, ret: gainOnMostAtWork(gain, worth, ccy) };
     };
     const afterInflation = (ccy: Ccy, s: Series | undefined) => (reaches(s) ? { ...measure(ccy, s), estimated: at(s, t1).estimated } : { ret: null, gain: 0, estimated: true });
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: afterInflation(home, market.cpi), realUsd: afterInflation('USD', market.usCpi) };

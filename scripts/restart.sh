@@ -1,5 +1,4 @@
 #!/bin/sh
-# Rebuilds and restarts the running app, and waits until it answers.
 set -e
 pid=$(pgrep -f '^node server/index\.ts$' || true)
 if [ -n "$pid" ]; then

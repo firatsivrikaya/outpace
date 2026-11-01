@@ -1,5 +1,4 @@
-// The server explains itself in English, and what it refuses is worded here for a Turkish page.
-const TURKISH: [RegExp, string][] = [
+export const TURKISH_REFUSALS: [RegExp, string][] = [
   [/^You held (.+) on that day, so you can't sell (.+)$/, 'O gün elinizde $1 vardı, $2 satamazsınız'],
   [/^That would leave too little (.+) for what you sold on (.+)$/, '$2 tarihli satışınız için yeterli $1 kalmaz'],
   [/^A date has to be between (.+) and today$/, 'Tarih $1 ile bugün arasında olmalı'],
@@ -19,6 +18,6 @@ export function refusal(message: string) {
   if (document.documentElement.lang !== 'tr') {
     return message;
   }
-  const known = TURKISH.find(([english]) => english.test(message));
+  const known = TURKISH_REFUSALS.find(([english]) => english.test(message));
   return known ? message.replace(known[0], known[1]) : message;
 }
