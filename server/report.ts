@@ -124,7 +124,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
     }, 0),
   );
 
-  const crossing =(scope: Scope) => inWindow.filter((p) => inside(scope, p.account));
+  const crossing = (scope: Scope) => inWindow.filter((p) => inside(scope, p.account));
   const flowsOf = remembered((scope: Scope, ccy: Ccy): Flow[] => crossing(scope).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) })));
   const movesOf = remembered((scope: Scope, ccy: Ccy) => dayMoves(crossing(scope), (p) => convert(p.amount, p.ccy, ccy, p.day)));
 
