@@ -177,7 +177,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 
 ### Hierarchy
 - **Display** (600, 1.875rem, tight tracking): the summary row's figures, 1.25rem on phones. The total itself is 3.75rem, 2.25rem on phones.
-- **Chart text** (11px): axis labels and line names inside the chart, the only text below 12px.
+- **Chart text** (11px): axis labels inside the chart, the only text below 12px.
 - **Headline** (600, 1.5rem, tight tracking): the page title.
 - **Title** (600, 1rem, line-height 1): card titles (Holdings, Benchmarks, Price sources) and the wordmark.
 - **Body** (400 or 500, 0.875rem): table cells, descriptions, alert text. Holding names and values use 500.
@@ -258,7 +258,8 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - A card under Holdings, hidden until something is sold: the total, then each year, then one row per asset that opens to its sales.
 
 ### Value chart
-- Hand-drawn SVG between the summary row and the warnings. The portfolio is the one heavy line in the foreground color, money put in is gray, and inflation and the two indices take the three chart colors. A legend always shows, and names sit at the line ends from 620px wide. Hovering a line, its legend name or its name at the line's end fades the others, and clicking any of them turns it on or off. Off lines stay grey behind the rest. Four lines start off, and on phones the two US indices do too. A crosshair and tooltip follow the pointer, and arrow keys step through days.
+- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls: to the right from lg, in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off has a hollow ring, muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
+- The portfolio is the one heavy line in the foreground colour, so black in light mode and white in dark. Money put in is dashed gray, so it can't be mistaken for an off line. The rest take the chart colours. Hovering a line or its row fades the others, and clicking either switches it. Five lines start off, and on phones the two US indices do too. The scale follows the lines that are on, so an off line above it is cut at the edge. On touch, a tap on the chart reads a day and only the list switches lines.
 
 ### Update panel
 - A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**; cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.

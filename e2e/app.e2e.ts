@@ -253,7 +253,6 @@ describe('the overview', () => {
     await chart.waitFor();
     await chart.focus();
     await page.keyboard.press('ArrowLeft');
-    await page.getByText('Money put in').last().waitFor();
     await page.getByRole('radio', { name: 'Today' }).click();
     await chart.waitFor({ state: 'detached' });
   });
@@ -273,13 +272,27 @@ describe('the overview', () => {
     expect(await spx.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('turns a line on and off from its name beside the chart', async () => {
+  it('reads any day in the list beside the chart, with the keyboard', async () => {
+    await page.goto(`${app.url}/?sample`);
+    const chart = page.getByRole('img', { name: /Value over time/ });
+    await chart.waitFor();
+    const portfolio = page.getByRole('button', { name: 'Your portfolio' });
+    const today = await portfolio.textContent();
+    await chart.focus();
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('ArrowLeft');
+    }
+    await expect.poll(() => portfolio.textContent()).not.toBe(today);
+  });
+
+  it('shows a value only for lines that are on', async () => {
     await page.goto(`${app.url}/?sample`);
     const gold = page.getByRole('button', { name: 'Gold' });
     await gold.waitFor();
-    expect(await gold.getAttribute('aria-pressed')).toBe('false');
-    await page.locator('svg text', { hasText: 'Gold' }).click();
+    expect(await gold.textContent()).toBe('Gold');
+    await gold.click();
     expect(await gold.getAttribute('aria-pressed')).toBe('true');
+    expect(await gold.textContent()).toMatch(/Gold.*₺/);
   });
 
   it('turns a line off by clicking it, and remembers', async () => {
@@ -332,6 +345,32 @@ describe('the overview', () => {
     await page.reload();
     await page.locator('tbody tr').first().waitFor();
     expect(await page.locator('tbody tr').first().textContent()).toBe(first);
+  });
+
+  it('reads a tapped day on touch, and switches lines only from the list', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const touch = await context.newPage();
+    await touch.goto(`${app.url}/?sample&lang=en`);
+    const chart = touch.getByRole('img', { name: /Value over time/ });
+    await chart.scrollIntoViewIfNeeded();
+    const portfolio = touch.getByRole('button', { name: 'Your portfolio' });
+    const today = await portfolio.textContent();
+    const onLine = await touch.evaluate<{ x: number; y: number }>(`(() => {
+      const svg = document.querySelector('svg[role=img]');
+      const line = svg.querySelector('path[stroke="transparent"]');
+      const point = line.getPointAtLength(line.getTotalLength() * 0.6);
+      const box = svg.getBoundingClientRect();
+      return { x: box.x + point.x, y: box.y + point.y };
+    })()`);
+    await touch.touchscreen.tap(onLine.x, onLine.y);
+    await expect.poll(() => portfolio.textContent()).not.toBe(today);
+    expect(await portfolio.getAttribute('aria-pressed')).toBe('true');
+
+    const gold = touch.getByRole('button', { name: 'Gold' });
+    await gold.tap();
+    await expect.poll(() => gold.getAttribute('aria-pressed')).toBe('true');
+    expect(await touch.locator('svg[role=img] path[opacity]:not([opacity="1"])').count()).toBe(0);
+    await context.close();
   });
 
   it('fits a phone on every page', async () => {
