@@ -29,16 +29,17 @@ export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1
   return { t0, t1: today };
 }
 
-const all: Scope = { kind: 'all' };
+const all: Scope = null;
 
 type Posted = Posting & { entry: string };
 
 // A report asks for the same quantities and values thousands of times over, so each is worked out once.
-const remembered = <T>(work: (key: string) => T) => {
+const remembered = <Args extends (string | null)[], T>(work: (...args: Args) => T) => {
   const known = new Map<string, T>();
-  return (key: string) => {
+  return (...args: Args) => {
+    const key = args.join('|');
     if (!known.has(key)) {
-      known.set(key, work(key));
+      known.set(key, work(...args));
     }
     return known.get(key)!;
   };
@@ -110,8 +111,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
   const reaches = (s: Series | undefined): s is Series => s !== undefined && s.points.length > (s.mode === 'cpi' ? 1 : 0) && s.points[0].day <= firstDay;
 
   const byHolding = holdingPostings(postings);
-  const qtyOnDay = remembered((key) => {
-    const [id, day] = key.split('|') as [AssetId, Day];
+  const qtyOn = remembered((id: AssetId, day: Day) => {
     // A split counts from the first price after it. New York opens hours after Istanbul's day starts, and doubling the
     // shares against the old price would double the value until then.
     const prices = market.prices.get(id);
@@ -119,46 +119,31 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
     const splits = market.splits?.get(id);
     return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + (p.qty * grownBy(splits, p.day, basis)) / grownBy(splits, basis, p.day) : q), 0);
   });
-  const qtyOn = (id: AssetId, day: Day) => qtyOnDay(`${id}|${day}`);
 
-  const valueOnDay = remembered((key) => {
-    const [scopeId, day, ccy] = key.split('|') as [string, Day, Ccy];
-    return assets.reduce((sum, a) => {
-      if (scopeId !== '' && scopeId !== a.id) {
-        return sum;
-      }
+  const assetsIn = (scope: Scope) => assets.filter((a) => scope === null || a.id === scope);
+  const valueOf = remembered((scope: Scope, day: Day, ccy: Ccy) =>
+    assetsIn(scope).reduce((sum, a) => {
       const q = qtyOn(a.id, day);
       return Math.abs(q) < DUST || !hasPrice(a) ? sum : sum + convert(q * quote(a, day).bid, a.quote, ccy, day);
-    }, 0);
-  });
-  const valueOf = (scope: Scope, day: Day, ccy: Ccy) => valueOnDay(`${scope.kind === 'asset' ? scope.id : ''}|${day}|${ccy}`);
+    }, 0),
+  );
 
   // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
   // against one series.
-  const flowsOnKey = remembered((key) => {
-    const [id, ccy] = key.split('|');
-    const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
-    return inWindow.filter((p) => inside(scope, p.account)).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
-  });
-  const movesOnKey = remembered((key) => {
-    const [id, ccy] = key.split('|');
-    const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
-    return dayMoves(inWindow.filter((p) => inside(scope, p.account)), (p) => convert(p.amount, p.ccy, ccy, p.day));
-  });
-  const movesOf = (scope: Scope, ccy: Ccy) => movesOnKey(`${scope.kind === 'asset' ? scope.id : ''}|${ccy}`);
-  const flowsOf = (scope: Scope, ccy: Ccy): Flow[] => flowsOnKey(`${scope.kind === 'asset' ? scope.id : ''}|${ccy}`);
+  const crossing = (scope: Scope) => inWindow.filter((p) => inside(scope, p.account));
+  const flowsOf = remembered((scope: Scope, ccy: Ccy): Flow[] => crossing(scope).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) })));
+  const movesOf = remembered((scope: Scope, ccy: Ccy) => dayMoves(crossing(scope), (p) => convert(p.amount, p.ccy, ccy, p.day)));
 
-  const holdingsFromValuedAt = remembered((key) => {
-    const [scopeId, from, to, ccy] = key.split('|') as [string, Day, Day, Ccy];
-    return assets.reduce((sum, a) => {
-      const q = scopeId === '' || scopeId === a.id ? qtyOn(a.id, from) : 0;
+  const holdingsFromValuedAt = remembered((scope: Scope, from: Day, to: Day, ccy: Ccy) =>
+    assetsIn(scope).reduce((sum, a) => {
+      const q = qtyOn(a.id, from);
       if (q < DUST || !hasPrice(a)) {
         return sum;
       }
       const k = grownBy(market.splits?.get(a.id), pricedDay(market.prices.get(a.id)!, from), pricedDay(market.prices.get(a.id)!, to));
       return sum + convert(q * k * quote(a, to).bid, a.quote, ccy, to);
-    }, 0);
-  });
+    }, 0),
+  );
 
   const cash = assets.filter((a) => a.market === 'CASH');
   const depositsNotEnteredOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
@@ -190,9 +175,9 @@ function gainOnMostAtWork(book: Book, gain: number, worth: number, ccy: Ccy) {
 
 function timeWeighted({ t0, t1, valueOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays }: Book, scope: Scope, ccy: Ccy, s: Series) {
   const moves = movesOf(scope, ccy);
-  const owed = (day: Day) => (scope.kind === 'all' ? depositsNotEnteredOn(day, ccy) : 0);
+  const owed = (day: Day) => (scope === null ? depositsNotEnteredOn(day, ccy) : 0);
   const at0 = (day: Day) => valueOf(scope, day, ccy) + owed(day);
-  const debtDays = scope.kind === 'all' ? cashDays.filter((day) => owed(day) !== owed(addDays(day, -1))) : [];
+  const debtDays = scope === null ? cashDays.filter((day) => owed(day) !== owed(addDays(day, -1))) : [];
   const moved = new Set([...moves.keys(), ...debtDays]);
   const marks = [...new Set([t0, ...[...moved].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
   let grown: number | null = null;
@@ -216,7 +201,7 @@ function timeWeighted({ t0, t1, valueOf, movesOf, holdingsFromValuedAt, deposits
     if (firstMoney && nothingToMeasure) {
       continue;
     }
-    const carried = money.cameIn > 0 ? holdingsFromValuedAt(`${scope.kind === 'asset' ? scope.id : ''}|${before}|${day}|${ccy}`) : start;
+    const carried = money.cameIn > 0 ? holdingsFromValuedAt(scope, before, day, ccy) : start;
     const yardstick = firstMoney ? 1 : at(s, day).bid / at(s, before).bid;
     grown = (grown ?? 1) * (dayReturn({ ...money, carried }) / yardstick);
   }
@@ -228,13 +213,13 @@ function timeWeighted({ t0, t1, valueOf, movesOf, holdingsFromValuedAt, deposits
 function sinceBought({ t1, held, valueOf }: Book, id: AssetId, ccy: Ccy, s: Series) {
   const lots = held.get(id)?.lots ?? [];
   const cost = lots.reduce((sum, lot) => sum + lot.qty * lot.shown[ccy] * (at(s, t1).bid / at(s, lot.day).bid), 0);
-  return cost > 0 ? valueOf({ kind: 'asset', id }, t1, ccy) / cost - 1 : null;
+  return cost > 0 ? valueOf(id, t1, ccy) / cost - 1 : null;
 }
 
 // As a yearly rate: each open lot is money that went in on its day. Under a year it would be a guess.
 function lotsPerYear({ t1, held, valueOf }: Book, id: AssetId, ccy: Ccy, s: Series) {
   const flows = (held.get(id)?.lots ?? []).map((lot) => ({ day: lot.day, amount: lot.qty * lot.shown[ccy] }));
-  return inForAYear(flows, t1) ? yearlyReturn(flows, valueOf({ kind: 'asset', id }, t1, ccy), t1, s) : null;
+  return inForAYear(flows, t1) ? yearlyReturn(flows, valueOf(id, t1, ccy), t1, s) : null;
 }
 
 // Over a window, cash does what its currency did. Chaining it fails: a balance that keeps passing through zero
@@ -251,16 +236,16 @@ function windowReturn(book: Book, id: AssetId, ccy: Ccy, s: Series) {
   if (book.period === 'all') {
     return null;
   }
-  return id.startsWith('CASH:') ? currencyMove(book, id, ccy, s) : timeWeighted(book, { kind: 'asset', id }, ccy, s);
+  return id.startsWith('CASH:') ? currencyMove(book, id, ccy, s) : timeWeighted(book, id, ccy, s);
 }
 
 function returnsOf(book: Book, scope: Scope) {
   const { period, t1, home, market, yearLong, reaches, valueOf, flowsOf } = book;
   const measure = (ccy: Ccy, s: Series): Measured => {
     const { gain, worth } = against(book, scope, ccy, s);
-    if (scope.kind === 'asset') {
-      const ret = sinceBought(book, scope.id, ccy, s) ?? windowReturn(book, scope.id, ccy, s);
-      return period === 'all' ? { gain, ret, perYear: lotsPerYear(book, scope.id, ccy, s) } : { gain, ret };
+    if (scope !== null) {
+      const ret = sinceBought(book, scope, ccy, s) ?? windowReturn(book, scope, ccy, s);
+      return period === 'all' ? { gain, ret, perYear: lotsPerYear(book, scope, ccy, s) } : { gain, ret };
     }
     const chained = { gain, ret: timeWeighted(book, scope, ccy, s) };
     if (period !== 'all') {
@@ -309,13 +294,13 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
         bid,
         ask,
         value: inEach(display, (c) => convert(qty * bid, a.quote, c, t1)),
-        returns: returnsOf(book, { kind: 'asset', id: a.id }),
+        returns: returnsOf(book, a.id),
       };
     });
 
   const moved = assets
-    .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf({ kind: 'asset', id: a.id }, home).length > 0))
-    .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against(book, { kind: 'asset', id: a.id }, c, FLAT).gain) }));
+    .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf(a.id, home).length > 0))
+    .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against(book, a.id, c, FLAT).gain) }));
 
   return {
     period,
