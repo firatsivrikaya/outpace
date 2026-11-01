@@ -50,8 +50,9 @@ export function formatter(lang: Lang) {
     const plain = v.toLocaleString('en', { useGrouping: false, maximumFractionDigits: 12 });
     return lang === 'tr' ? plain.replace('.', ',') : plain;
   };
+  const dayShort = (iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
   const moment = (ms: number) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(ms);
-  return { num, money, price, pct, qty, gain, date, shortDate, moment, symbol, parse, editable };
+  return { num, money, price, pct, qty, gain, date, shortDate, dayShort, moment, symbol, parse, editable };
 }
 
 export type Format = ReturnType<typeof formatter>;

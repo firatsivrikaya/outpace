@@ -420,7 +420,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
 
       <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onChanged={onChanged} />
       <Targets allocation={view.allocation} targets={view.targets} ccy={ccy} s={s} f={f} />
-      <Realized realized={view.realized} ccy={ccy} s={s} f={f} />
+      <Realized realized={view.realized} ccy={ccy} lang={lang} s={s} f={f} />
 
       <footer className="space-y-2 text-xs text-muted-foreground">
         <Sources sources={late} lang={lang} now={now} s={s} f={f} />

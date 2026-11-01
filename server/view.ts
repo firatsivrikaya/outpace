@@ -152,14 +152,14 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     return s?.held && kept && held.get(a.id)?.lots.length ? [{ ticker: a.symbol, day: s.held.day, price: s.held.bid, kept: kept.bid, ccy: a.quote }] : [];
   });
   const sum = (sales: SaleView[]) => inEach(display, (c) => sales.reduce((total, x) => total + x.gain[c], 0));
-  const sold = [...held].filter(([, p]) => p.sales.length > 0).map(([id, p]) => ({ id, sales: p.sales, a: byId.get(id) }));
+  const sold = [...held].filter(([, p]) => p.sales.length > 0).map(([id, p]) => ({ id, sales: p.sales, trades: p.trades, a: byId.get(id) }));
   const everySale = sold.flatMap((x) => x.sales);
   const realized = {
     total: sum(everySale),
     fees: inEach(display, (c) => txns.reduce((total, t) => (t.kind === 'buy' || t.kind === 'sell' ? total + convert(t.fee, t.ccy, c, t.day) : total), 0)),
     byYear: [...new Set(everySale.map((x) => x.day.slice(0, 4)))].sort().reverse().map((year) => ({ year, gain: sum(everySale.filter((x) => x.day.startsWith(year))) })),
     assets: sold
-      .map((x) => ({ id: x.id, ticker: x.a?.symbol ?? x.id, sales: [...x.sales].reverse() }))
+      .map((x) => ({ id: x.id, ticker: x.a?.symbol ?? x.id, names: x.a?.names ?? { en: x.id, tr: x.id }, sales: [...x.sales].reverse(), trades: x.trades }))
       .sort((p, q) => (p.sales[0].day < q.sales[0].day ? 1 : -1)),
   };
 

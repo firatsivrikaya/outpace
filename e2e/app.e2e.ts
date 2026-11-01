@@ -363,6 +363,44 @@ describe('the overview', () => {
     expect((await fetch(`${app.url}/sw.js`)).headers.get('cache-control')).toBe('no-cache');
   });
 
+  it('sorts what was sold, filters it by year, and opens one asset\'s history', async () => {
+    await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 40, price: 3, fee: 0, funding: 'external' });
+    await app.post('/entries', { kind: 'sell', day: '2026-02-03', ccy: 'TRY', asset: FUND, qty: 10, price: 3, fee: 0, funding: 'external' });
+    await app.post('/balance', { asset: FUND, units: 45, day: '2026-02-10' });
+    await open('/');
+    const card = page.locator('[data-slot=card]', { hasText: 'Realized P&L' });
+    const quantities = () => card.locator('tbody tr td:nth-child(3)').allInnerTexts();
+    await expect.poll(quantities).toEqual(['10', '40']);
+    await card.getByRole('button', { name: 'Date' }).click();
+    await expect.poll(quantities).toEqual(['40', '10']);
+    await expect.poll(() => card.getByRole('columnheader', { name: 'Date' }).getAttribute('aria-sort')).toBe('ascending');
+    await card.getByRole('button', { name: /^2026/ }).click();
+    await expect.poll(() => card.getByRole('button', { name: /^2026/ }).getAttribute('aria-pressed')).toBe('true');
+
+    await card.getByRole('button', { name: 'Show AAA history' }).first().click();
+    await card.getByRole('heading', { name: 'AAA' }).waitFor();
+    await expect.poll(() => page.evaluate('document.activeElement?.tagName')).toBe('H3');
+    await card.getByRole('cell', { name: /^Buy/ }).waitFor();
+    await card.getByRole('cell', { name: /^Balance change/ }).waitFor();
+    await card.getByText('Still held').waitFor();
+    await expect.poll(() => card.locator('tbody tr').first().locator('td').last().innerText()).toBe('45');
+    await card.getByRole('button', { name: 'All assets' }).click();
+    await expect.poll(() => card.getByRole('cell', { name: /^Buy/ }).count()).toBe(0);
+    await expect.poll(() => page.evaluate('document.activeElement?.textContent')).toContain('All assets');
+  });
+
+  it('picks an asset from the menu, and sorts on a phone', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 40, price: 3, fee: 0, funding: 'external' });
+    await open('/');
+    const card = page.locator('[data-slot=card]', { hasText: 'Realized P&L' });
+    await card.getByRole('button', { name: 'Sort' }).click();
+    await page.getByRole('menuitemradio', { name: 'Biggest gain' }).click();
+    await card.getByRole('button', { name: 'All assets' }).click();
+    await page.getByRole('menuitemradio', { name: 'AAA' }).click();
+    await card.getByRole('heading', { name: 'AAA' }).waitFor();
+  });
+
   it('carries choices to another device', async () => {
     await page.goto(app.url);
     await page.getByRole('radio', { name: '$ USD' }).click();
@@ -435,7 +473,7 @@ describe('the overview', () => {
     await open('/');
     await page.getByText('Realized P&L').first().waitFor();
     await page.getByRole('columnheader', { name: 'Sold for' }).waitFor();
-    await page.getByRole('cell', { name: '2 February 2026' }).waitFor();
+    await page.getByRole('cell', { name: '2 Feb 2026' }).waitFor();
     await page.getByRole('cell', { name: /^₺3/ }).first().waitFor();
     expect(await page.locator('body').innerText()).not.toMatch(/\bsales?\b/i);
   });

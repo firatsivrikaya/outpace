@@ -425,7 +425,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
         p.since = undefined;
       }
       if (t.broker !== BALANCE) {
-        p.sales.push({ day: t.day, qty: t.qty, price: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)), proceeds: inEach(display, (c) => convert(worth, t.ccy, c, t.day)), cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
+        p.sales.push({ id: t.id, day: t.day, qty: t.qty, price: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)), proceeds: inEach(display, (c) => convert(worth, t.ccy, c, t.day)), cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
       }
     }
     p.trades.push({
@@ -436,6 +436,8 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
       price: t.price,
       ccy: t.ccy,
       amount: inEach(display, (c) => convert(worth, t.ccy, c, t.day)),
+      held: p.lots.reduce((sum, lot) => sum + lot.qty * grownBy(splits.get(t.asset), lot.day, t.day), 0),
+      ...(t.broker === BALANCE ? { balance: true } : {}),
     });
     open.set(t.asset, p);
   }

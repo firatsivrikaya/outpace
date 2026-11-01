@@ -55,6 +55,10 @@ export interface TradeView {
   ccy: Ccy;
   // What changed hands, at that day's bank rate.
   amount: Money;
+  // What was held once this was done.
+  held: number;
+  // Recorded by setting a balance, so it isn't a trade with a result of its own.
+  balance?: boolean;
 }
 
 export interface HoldingView {
@@ -87,6 +91,8 @@ export interface HoldingView {
 
 // What one sale made: its proceeds against the oldest lots it closed, fees apart, at each day's rate.
 export interface SaleView {
+  // The entry behind it, which is also a trade.
+  id: string;
   day: string;
   qty: number;
   price: Money;
@@ -99,7 +105,9 @@ export interface SaleView {
 export interface RealizedView {
   id: string;
   ticker: string;
+  names: Names;
   sales: SaleView[];
+  trades: TradeView[];
 }
 
 // How much of the portfolio may sit in one place before it's worth saying so, as shares of 1.
