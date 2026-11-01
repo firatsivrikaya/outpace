@@ -368,7 +368,7 @@ describe('the overview', () => {
     await app.post('/entries', { kind: 'sell', day: '2026-02-03', ccy: 'TRY', asset: FUND, qty: 10, price: 3, fee: 0, funding: 'external' });
     await app.post('/balance', { asset: FUND, units: 45, day: '2026-02-10' });
     await open('/');
-    const card = page.locator('[data-slot=card]', { hasText: 'Realized P&L' });
+    const card = page.locator('[data-slot=card]', { hasText: 'What you made or lost' });
     const quantities = () => card.locator('tbody tr td:nth-child(3)').allInnerTexts();
     await expect.poll(quantities).toEqual(['10', '40']);
     await card.getByRole('button', { name: 'Date' }).click();
@@ -396,7 +396,7 @@ describe('the overview', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 40, price: 3, fee: 0, funding: 'external' });
     await open('/');
-    const card = page.locator('[data-slot=card]', { hasText: 'Realized P&L' });
+    const card = page.locator('[data-slot=card]', { hasText: 'What you made or lost' });
     await card.getByRole('button', { name: 'Sort' }).click();
     await page.getByRole('menuitemradio', { name: 'Biggest gain' }).click();
     await card.getByRole('button', { name: 'All assets' }).click();
@@ -413,6 +413,14 @@ describe('the overview', () => {
     expect(amounts.length).toBeGreaterThan(3);
     expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
     expect(await page.getByText(/^Same money/).count()).toBe(0);
+  });
+
+  it('shows what an open holding has made, and its whole record', async () => {
+    await open('/');
+    await page.getByText('Unrealized P&L').first().waitFor();
+    await page.getByRole('row', { name: /^.*AAA/ }).first().click();
+    await page.getByRole('columnheader', { name: 'Held after' }).waitFor();
+    await page.getByRole('cell', { name: /^Buy/ }).waitFor();
   });
 
   it('carries choices to another device', async () => {
@@ -485,7 +493,7 @@ describe('the overview', () => {
   it('keeps Realized P&L on the page after selling everything', async () => {
     await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 100, price: 3, fee: 0, funding: 'external' });
     await open('/');
-    await page.getByText('Realized P&L').first().waitFor();
+    await page.getByText('What you made or lost').waitFor();
     await page.getByRole('columnheader', { name: 'Sold for' }).waitFor();
     await page.getByRole('cell', { name: '2 Feb 2026' }).waitFor();
     await page.getByRole('cell', { name: /^₺3/ }).first().waitFor();

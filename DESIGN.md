@@ -242,6 +242,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - Stock shadcn alert recolored with warn-bg, warn-border and an amber warning icon. Title plus a short bulleted list, one line per troubled source. Text stays foreground color.
 
 ### Holdings table
+- The card opens with total Unrealized P&L, the mirror of Realized P&L's total. Each row carries its P&L in money from md up. An open row leads with its results, the only coloured figures, then quiet facts, then the same Ledger Realized P&L uses, so an asset's record reads the same open or closed.
 - Grouped by asset class. Each group starts with a muted row giving the class name, its share of the portfolio and its total.
 - **Asset cell (ticker headline, name and specs as subtitle):** the ticker leads in 500 weight: THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text: the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), the quantity on screens below lg, then the freshness dot and age. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
 - **Columns:** Asset, Value, Return, After inflation, all in the chosen currency. A class's total sits under Value. Since purchase, Return reads Total return. Quantity and price live in the opened row, so the list stays scannable.

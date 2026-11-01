@@ -39,6 +39,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Set cash balance, and a sale can't exceed what was held.
 - [x] Reordering classes and holdings, saved on the server.
 - [x] Daily backups, 14 days kept.
+- [x] Unrealized P&L on Holdings, with one shared record for every asset.
 - [x] Realized P&L as a sortable statement, filtered by year or asset, with each asset's full history.
 - [x] Installable on phone and desktop, with a read-only offline copy.
 - [x] Target allocation by class.

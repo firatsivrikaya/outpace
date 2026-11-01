@@ -5,7 +5,8 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Period, type SourceView, type View } from '../../shared/view.ts';
+import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Period, type SaleView, type SourceView, type View } from '../../shared/view.ts';
+import { Ledger } from './Realized.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
@@ -59,6 +60,9 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
   const [reordering, setReordering] = useState(false);
   useEffect(() => setOrder(view.order), [view.order]);
 
+  const held = view.holdings.filter((h) => h.costBasis);
+  const unrealized = held.reduce((sum, h) => sum + h.value[ccy] - h.costBasis![ccy], 0);
+
   const classes = ordered(
     CLASSES.filter((c) => view.holdings.some((h) => h.cls === c)),
     order.classes,
@@ -94,12 +98,21 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="px-0">
+      <CardContent className="space-y-4 px-0">
+        {held.length > 0 && (
+          <dl className="px-6 tabular-nums">
+            <dt className="text-xs text-muted-foreground">{s.detail.gain}</dt>
+            <dd className="text-xl font-semibold tracking-tight">
+              <Signed value={unrealized} text={f.gain(unrealized, ccy)} />
+            </dd>
+          </dl>
+        )}
         <Table className="tabular-nums">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-6">{s.cols.asset}</TableHead>
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
+              <TableHead className="hidden text-right md:table-cell">{s.realized.gain}</TableHead>
               {RETURNS.map((k) => (
                 <TableHead key={k} className={retClass(k, show, reordering)}>
                   {k === 'ret' && period === 'all' ? s.cols.retTotal : s.cols[k]}
@@ -133,6 +146,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                         )}
                       </span>
                     </TableCell>
+                    <TableCell className="hidden md:table-cell" />
                     {RETURNS.map((k) => (
                       <TableCell key={k} className={retClass(k, show, reordering)} />
                     ))}
@@ -152,6 +166,8 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       src={view.sources.find((x) => x.id === h.source)}
                       returns={view.periods[period].holdings[h.id]}
                       sincePurchase={view.periods.all.holdings[h.id]}
+                      sales={view.realized.assets.find((a) => a.id === h.id)?.sales ?? []}
+                      period={period}
                       home={view.home}
                       isOpen={open === h.id}
                       now={now}
@@ -183,12 +199,14 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   src: SourceView | undefined;
   returns: View['periods'][Period]['returns'];
   sincePurchase: View['periods'][Period]['returns'] | undefined;
+  sales: SaleView[];
+  period: Period;
   home: Ccy;
   isOpen: boolean;
   reorder?: { up?: () => void; down?: () => void };
 };
 
-function Row({ h, src, returns: r, sincePurchase, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onChanged, today, sample }: RowProps) {
+function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onChanged, today, sample }: RowProps) {
   const [updating, setUpdating] = useState(false);
   const [notice, setNotice] = useState('');
   const cash = h.unit === 'cash' && h.cls !== 'deposit';
@@ -208,6 +226,18 @@ function Row({ h, src, returns: r, sincePurchase, home, reorder, isOpen, now, la
   const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : cash ? f.num(h.qty, 2) : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
   const measured = (k: Show) => (k === 'ret' ? (ccy === 'USD' ? r.usd : r.home) : ccy === 'USD' ? r.realUsd : r.real);
+  const open = h.costBasis ? value - h.costBasis[ccy] : null;
+  // Since purchase it's what the open lots made, like a broker. Over a window it's what the holding made in it.
+  const pnl = period === 'all' ? open : measured('ret').gain;
+  const since = ccy === 'USD' ? sincePurchase?.usd.ret : sincePurchase?.home.ret;
+  const sinceReal = ccy === 'USD' ? sincePurchase?.realUsd.ret : sincePurchase?.real.ret;
+  const results: [string, number][] = [
+    ...(open === null ? [] : ([[s.detail.gain, open]] as [string, number][])),
+    ...(typeof since === 'number' ? ([[s.cols.retTotal, since]] as [string, number][]) : []),
+    ...(typeof sinceReal === 'number' ? ([[s.cols.real, sinceReal]] as [string, number][]) : []),
+    ...(typeof yearly === 'number' ? ([[s.chart.perYear, yearly]] as [string, number][]) : []),
+    ...(typeof realYearly === 'number' ? ([[s.chart.realPerYear, realYearly]] as [string, number][]) : []),
+  ];
   return (
     <>
       <TableRow
@@ -238,6 +268,7 @@ function Row({ h, src, returns: r, sincePurchase, home, reorder, isOpen, now, la
           </div>
         </TableCell>
         <TableCell className={cn('text-right font-medium', reorder && 'pr-6 md:pr-2')}>{f.money(value, ccy)}</TableCell>
+        <TableCell className="hidden text-right md:table-cell">{pnl === null ? '—' : <Signed value={pnl} text={f.gain(pnl, ccy)} />}</TableCell>
         {RETURNS.map((k) => (
           <TableCell key={k} className={retClass(k, show, !!reorder)}>
             {cash && h.quote === ccy && k === 'ret' ? '—' : <Signed value={measured(k).ret ?? 0} text={f.pct(measured(k).ret)} />}
@@ -246,7 +277,19 @@ function Row({ h, src, returns: r, sincePurchase, home, reorder, isOpen, now, la
       </TableRow>
       {isOpen && (
         <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={9} className="px-6 pb-4 whitespace-normal">
+          <TableCell colSpan={9} className="max-w-0 px-6 pb-4 whitespace-normal">
+            {results.length > 0 && (
+              <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
+                {results.map(([label, v], i) => (
+                  <div key={label}>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className={cn('mt-0.5 font-medium', i === 0 && 'text-base')}>
+                      <Signed value={v} text={i === 0 && open !== null ? f.gain(v, ccy) : f.pct(v)} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
               {qty && <Item label={s.cols.qty} value={qty} />}
               {hasSpread ? (
@@ -259,40 +302,18 @@ function Row({ h, src, returns: r, sincePurchase, home, reorder, isOpen, now, la
                 bid !== '—' && <Item label={s.cols.price} value={h.priceEdit ? `${bid} · ${s.update.yours}` : bid} />
               )}
               {h.costBasis && <Item label={s.detail.paid} value={f.money(h.costBasis[ccy], ccy)} />}
-              {h.costBasis && <Item label={s.detail.gain} value={f.gain(value - h.costBasis[ccy], ccy)} />}
               {h.avgCost && <Item label={s.detail.cost} value={f.price(h.avgCost.amount, h.avgCost.ccy)} />}
-              {yearly !== null && yearly !== undefined && <Item label={s.chart.perYear} value={f.pct(yearly)} />}
-              {realYearly !== null && realYearly !== undefined && <Item label={s.chart.realPerYear} value={f.pct(realYearly)} />}
               {h.firstBought && <Item label={s.detail.bought} value={f.date(h.firstBought)} />}
               {src && (
-                <Item label={s.detail.source} value={`${src.names[lang]} · ${ageLabel}`} className="col-span-2 sm:col-span-1 xl:col-span-2" />
+                <Item label={s.detail.source} value={`${src.names[lang]} · ${ageLabel}`} className="col-span-2 sm:col-span-1" />
               )}
             </dl>
             {h.trades.length > 0 && (
               <div className="mt-4">
                 <h3 className="text-xs font-medium text-muted-foreground">{s.detail.trades}</h3>
-                <table className="mt-1.5 w-full text-sm">
-                  <thead className="text-xs text-muted-foreground">
-                    <tr className="border-b">
-                      <th className="py-1.5 text-left font-normal">{s.detail.tradeCols.day}</th>
-                      <th className="py-1.5 text-left font-normal">{s.detail.tradeCols.kind}</th>
-                      <th className="py-1.5 text-right font-normal">{s.detail.tradeCols.qty}</th>
-                      <th className="hidden py-1.5 text-right font-normal sm:table-cell">{s.detail.tradeCols.price}</th>
-                      <th className="py-1.5 text-right font-normal">{s.detail.tradeCols.amount}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="tabular-nums">
-                    {h.trades.map((t) => (
-                      <tr key={t.id} className="border-b last:border-0">
-                        <td className="py-1.5">{f.date(t.day)}</td>
-                        <td className={cn('py-1.5', t.kind === 'sell' && 'text-muted-foreground')}>{s.detail.kinds[t.kind]}</td>
-                        <td className="py-1.5 text-right">{f.qty(t.qty)}</td>
-                        <td className="hidden py-1.5 text-right sm:table-cell">{f.price(t.price, t.ccy)}</td>
-                        <td className="py-1.5 text-right">{f.money(t.amount[ccy], ccy)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="-mx-6 mt-1.5">
+                  <Ledger trades={h.trades} sales={sales} ccy={ccy} s={s} f={f} />
+                </div>
               </div>
             )}
             {hasSpread && <p className="mt-3 text-xs text-muted-foreground">{s.detail.valuedAt}</p>}

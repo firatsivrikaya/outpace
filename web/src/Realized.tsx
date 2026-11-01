@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import type { Ccy, View } from '../../shared/view.ts';
+import type { Ccy, SaleView, TradeView, View } from '../../shared/view.ts';
 import { Signed } from './bits.tsx';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
@@ -209,36 +209,12 @@ function Statement({ assets, year, ccy, s, f, open, menu }: { assets: Asset[]; y
 }
 
 // One asset's whole record, newest first, so each row's Held after follows from the one below it. That's why it doesn't sort.
-function History({ asset, ccy, lang, s, f, heading, back }: { asset: Asset; ccy: Ccy; lang: Lang; s: Strings; f: Format; heading: React.Ref<HTMLHeadingElement>; back: ReactNode }) {
+export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]; sales: SaleView[]; ccy: Ccy; s: Strings; f: Format }) {
   const [all, setAll] = useState(false);
-  const sales = new Map(asset.sales.map((x) => [x.id, x]));
-  const rows = [...asset.trades].reverse();
-  const worth = (kind: 'buy' | 'sell') => asset.trades.reduce((sum, t) => (t.kind === kind ? sum + t.amount[ccy] : sum), 0);
-  const figures: [string, ReactNode][] = [
-    [s.realized.title, money(f, asset.sales.reduce((sum, x) => sum + x.gain[ccy], 0), ccy)],
-    [s.realized.bought, f.money(worth('buy'), ccy)],
-    [s.realized.sold, f.money(worth('sell'), ccy)],
-    [s.realized.held, f.qty(rows[0].held)],
-  ];
+  const sales = new Map(sold.map((x) => [x.id, x]));
+  const rows = [...trades].reverse();
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3 px-6">
-        <div className="min-w-0">
-          <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold outline-none">
-            {asset.ticker}
-          </h3>
-          <p className="text-xs text-muted-foreground">{asset.names[lang]}</p>
-        </div>
-        {back}
-      </div>
-      <dl className="flex flex-wrap gap-x-8 gap-y-2 px-6 tabular-nums">
-        {figures.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-sm font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
       <Table className="tabular-nums">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -284,6 +260,39 @@ function History({ asset, ccy, lang, s, f, heading, back }: { asset: Asset; ccy:
         </TableBody>
       </Table>
       <More total={rows.length} all={all} setAll={setAll} s={s} />
+    </>
+  );
+}
+
+function History({ asset, ccy, lang, s, f, heading, back }: { asset: Asset; ccy: Ccy; lang: Lang; s: Strings; f: Format; heading: React.Ref<HTMLHeadingElement>; back: ReactNode }) {
+  const rows = [...asset.trades].reverse();
+  const worth = (kind: 'buy' | 'sell') => asset.trades.reduce((sum, t) => (t.kind === kind ? sum + t.amount[ccy] : sum), 0);
+  const figures: [string, ReactNode][] = [
+    [s.realized.title, money(f, asset.sales.reduce((sum, x) => sum + x.gain[ccy], 0), ccy)],
+    [s.realized.bought, f.money(worth('buy'), ccy)],
+    [s.realized.sold, f.money(worth('sell'), ccy)],
+    [s.realized.held, f.qty(rows[0].held)],
+  ];
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-6">
+        <div className="min-w-0">
+          <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold outline-none">
+            {asset.ticker}
+          </h3>
+          <p className="text-xs text-muted-foreground">{asset.names[lang]}</p>
+        </div>
+        {back}
+      </div>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 px-6 tabular-nums">
+        {figures.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-sm font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Ledger trades={asset.trades} sales={asset.sales} ccy={ccy} s={s} f={f} />
     </>
   );
 }
