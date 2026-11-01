@@ -39,7 +39,6 @@ export interface BenchmarkView {
   ret: Record<Ccy, number | null>;
   // How far the portfolio is ahead of it, with both sides in each display currency.
   ahead: Record<Ccy, number | null>;
-  // What the same money would be worth today had it all gone here.
   worth: Record<Ccy, number | null>;
   // The same two as yearly rates, under the same condition as Measured.perYear.
   retPerYear?: Record<Ccy, number | null>;
@@ -57,10 +56,8 @@ export interface TradeView {
   ccy: Ccy;
   // What changed hands, at that day's bank rate.
   amount: Money;
-  // What was held once this was done.
-  held: number;
-  // Recorded by setting a balance, so it isn't a trade with a result of its own.
-  balance?: boolean;
+  heldAfter: number;
+  fromBalance?: boolean;
 }
 
 export interface HoldingView {
@@ -93,8 +90,7 @@ export interface HoldingView {
 
 // What one sale made: its proceeds against the oldest lots it closed, fees apart, at each day's rate.
 export interface SaleView {
-  // The entry behind it, which is also a trade.
-  id: string;
+  tradeId: string;
   day: string;
   qty: number;
   price: Money;
@@ -159,15 +155,13 @@ export interface ChartView {
   lines: Record<Ccy, ChartLines>;
 }
 
-// The share of the portfolio each class should hold. Empty until the user sets them.
 export type Targets = Partial<Record<ClassId, number>>;
 
 export interface AllocationView {
   cls: ClassId;
   share: number;
   target: number;
-  // What buying or selling would take to reach the target. Negative is a sale.
-  change: Money;
+  toBuy: Money;
 }
 
 export interface PeriodView {

@@ -92,9 +92,8 @@ function serveWeb(path: string, res: ServerResponse) {
     res.writeHead(503, { 'Content-Type': 'text/plain' });
     return res.end('The web app is not built. Run npm start.');
   }
-  // These two decide what an installed app runs, so they're always asked for afresh.
-  const fresh = file.endsWith('sw.js') || file.endsWith('index.html') ? { 'Cache-Control': 'no-cache' } : {};
-  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', ...fresh });
+  const decidesWhatRuns = file.endsWith('sw.js') || file.endsWith('index.html');
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', ...(decidesWhatRuns ? { 'Cache-Control': 'no-cache' } : {}) });
   createReadStream(file).pipe(res);
 }
 

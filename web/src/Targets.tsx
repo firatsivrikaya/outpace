@@ -8,7 +8,6 @@ import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
 
-// Half a point off is drift nobody should trade on.
 const CLOSE_ENOUGH = 0.005;
 
 interface Props {
@@ -27,8 +26,8 @@ export function Targets({ allocation, targets, ccy, s, f }: Props) {
     if (Math.abs(a.target - a.share) < CLOSE_ENOUGH) {
       return <span className="text-muted-foreground">{s.targets.onTarget}</span>;
     }
-    const amount = f.money(Math.abs(a.change[ccy]), ccy);
-    return a.change[ccy] > 0 ? s.targets.buy(amount) : s.targets.sell(amount);
+    const amount = f.money(Math.abs(a.toBuy[ccy]), ccy);
+    return a.toBuy[ccy] > 0 ? s.targets.buy(amount) : s.targets.sell(amount);
   };
   return (
     <Card className="gap-4">

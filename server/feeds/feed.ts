@@ -1,6 +1,23 @@
 import type { SourceRow, MarketDb } from '../db.ts';
 import { addDays, type Day } from '../domain.ts';
 
+// One item failing mustn't cost the others their prices, and the source still shows the problem afterwards.
+export function keepGoing() {
+  let failure: unknown;
+  return {
+    attempt: <T>(work: Promise<T>) =>
+      work.catch((e: unknown) => {
+        failure = e;
+        return null;
+      }),
+    rethrow() {
+      if (failure) {
+        throw failure;
+      }
+    },
+  };
+}
+
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 
 // What the report about to be built will look up.

@@ -63,25 +63,24 @@ const isWeekend = (d: Day) => [0, 6].includes(new Date(msOfDay(d)).getUTCDay());
 
 const pastDays = (days: Day[], today: Day) => [...new Set(days)].filter((d) => d < today).sort();
 
-// Fetched a few at a time, so filling in years of history doesn't hold up the first pass or lean on TCMB's archive.
-const BATCH = 50;
+const RATES_PER_PULL = 50;
 
-// The ledger's days first, then every weekday from the oldest known day, because a chart or a gold price can fall on
-// any of them and carrying the last stored rate across a gap can be months out of date.
-function wantedDays(s: MarketDb, need: Need) {
-  const days = pastDays(need.days, need.today);
-  const stored = s.points(FX_SERIES.USD)[0]?.day;
-  const from = stored && (!days[0] || stored < days[0]) ? stored : days[0];
-  const between: Day[] = [];
-  for (let d = from; d !== undefined && d < need.today; d = addDays(d, 1)) {
+function weekdaysFrom(from: Day | undefined, today: Day) {
+  const days: Day[] = [];
+  for (let d = from; d !== undefined && d < today; d = addDays(d, 1)) {
     if (!isWeekend(d)) {
-      between.push(d);
+      days.push(d);
     }
   }
-  return [...days, ...between];
+  return days;
 }
 
-// Stores the bulletin behind each day that lacks one, up to `budget` requests.
+function wantedDays(s: MarketDb, need: Need) {
+  const ledgerDays = pastDays(need.days, need.today);
+  const oldestKnown = [ledgerDays[0], s.points(FX_SERIES.USD)[0]?.day].filter((d) => d !== undefined).sort()[0];
+  return [...ledgerDays, ...weekdaysFrom(oldestKnown, need.today)];
+}
+
 export async function fetchRates(s: MarketDb, fetch: typeof globalThis.fetch, days: Day[], budget = Infinity) {
   const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
   let asked = 0;
@@ -123,7 +122,7 @@ export const tcmb: Feed = {
         s.forgetMiss(FX_SERIES.USD, d);
       }
     }
-    await fetchRates(s, fetch, wantedDays(s, need), BATCH);
+    await fetchRates(s, fetch, wantedDays(s, need), RATES_PER_PULL);
     return latest.day;
   },
 };

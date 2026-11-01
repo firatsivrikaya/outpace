@@ -164,7 +164,6 @@ export function setLimits(ledger: Ledger, body: Record<string, unknown>) {
 
 export const targetsOf = (ledger: Ledger) => ledger.pref<Targets>('targets', {});
 
-// Shares of the whole, so they add up to everything, or to nothing when the targets are being removed.
 export function setTargets(ledger: Ledger, body: Record<string, unknown>) {
   const entries = Object.entries(body);
   if (entries.some(([cls, v]) => !CLASSES.includes(cls as ClassId) || typeof v !== 'number' || !(v >= 0 && v <= 1))) {

@@ -39,8 +39,6 @@ export function risksOf(holdings: Pick<HoldingView, 'id' | 'ticker' | 'cls' | 'u
   return risks.sort((a, b) => b.share - b.limit - (a.share - a.limit));
 }
 
-// Every class that's held or has a target, the furthest from its target first. Each amount is in its own currency,
-// so the page can follow the currency toggle.
 export function allocationOf(holdings: Pick<HoldingView, 'cls' | 'value'>[], targets: Targets, home: string, display: string[]): AllocationView[] {
   const worth = holdings.filter((h) => h.value[home] > 0);
   const sum = (list: typeof worth, ccy: string) => list.reduce((total, h) => total + h.value[ccy], 0);
@@ -53,7 +51,7 @@ export function allocationOf(holdings: Pick<HoldingView, 'cls' | 'value'>[], tar
         cls,
         share: total > 0 ? sum(inClass, home) / total : 0,
         target,
-        change: Object.fromEntries(display.map((c) => [c, target * sum(worth, c) - sum(inClass, c)])),
+        toBuy: Object.fromEntries(display.map((c) => [c, target * sum(worth, c) - sum(inClass, c)])),
       };
     })
     .sort((a, b) => Math.abs(b.target - b.share) - Math.abs(a.target - a.share));

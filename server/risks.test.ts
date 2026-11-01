@@ -54,14 +54,14 @@ describe('target allocation', () => {
     const rows = allocationOf(held, { bist: 0.4, gold: 0.35, fund: 0.25 }, 'TRY', ['TRY', 'USD']);
     expect(rows.map((r) => r.cls)).toEqual(['bist', 'fund', 'gold']);
     expect(rows[0]).toMatchObject({ share: 0.7, target: 0.4 });
-    expect(rows[0].change.TRY).toBeCloseTo(-300, 9);
-    expect(rows[0].change.USD).toBeCloseTo(-6, 9);
-    expect(rows[1]).toMatchObject({ share: 0, target: 0.25, change: { TRY: 250, USD: 5 } });
-    expect(rows[2].change.TRY).toBeCloseTo(50, 9);
+    expect(rows[0].toBuy.TRY).toBeCloseTo(-300, 9);
+    expect(rows[0].toBuy.USD).toBeCloseTo(-6, 9);
+    expect(rows[1]).toMatchObject({ share: 0, target: 0.25, toBuy: { TRY: 250, USD: 5 } });
+    expect(rows[2].toBuy.TRY).toBeCloseTo(50, 9);
   });
 
   it('reads a held class with no target as a target of nothing', () => {
-    expect(allocationOf(held, { bist: 1 }, 'TRY', ['TRY']).find((r) => r.cls === 'gold')).toMatchObject({ target: 0, change: { TRY: -300 } });
+    expect(allocationOf(held, { bist: 1 }, 'TRY', ['TRY']).find((r) => r.cls === 'gold')).toMatchObject({ target: 0, toBuy: { TRY: -300 } });
   });
 
   it('leaves negative cash out of the shares', () => {

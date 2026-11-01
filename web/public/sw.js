@@ -1,15 +1,12 @@
-// Keeps the app and the last numbers on this device, so it opens when the computer can't be reached. The server always
-// goes first: a saved copy is only ever a fallback, and the page says when one is showing.
 const SHELL = 'outpace-shell-1';
 const DATA = 'outpace-data-1';
 const SAVED = ['/api/v1/view', '/api/v1/entries'];
-// Waits this long for a page and for numbers. A sleeping computer doesn't refuse, it just never answers.
+// A sleeping computer doesn't refuse, it just never answers.
 const PAGE_WAIT = 3_000;
 const DATA_WAIT = 6_000;
 
 const assetsIn = (html) => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
 
-// A new build brings new file names, so the old files go with the old page.
 async function keepShell(res) {
   const cache = await caches.open(SHELL);
   const html = await res.clone().text();
@@ -84,6 +81,13 @@ const stamped = async (res) => {
   return new Response(await res.clone().blob(), { status: 200, headers });
 };
 
+async function restamp(cache, path) {
+  const kept = await cache.match(path);
+  if (kept) {
+    await cache.put(path, await stamped(kept));
+  }
+}
+
 async function numbers(request, path) {
   const cache = await caches.open(DATA);
   let res = null;
@@ -93,12 +97,8 @@ async function numbers(request, path) {
       await cache.put(path, await stamped(res));
       return res;
     }
-    // Unchanged numbers are still fresh numbers.
     if (res.status === 304) {
-      const kept = await cache.match(path);
-      if (kept) {
-        await cache.put(path, await stamped(kept));
-      }
+      await restamp(cache, path);
       return res;
     }
     if (res.status < 500) {

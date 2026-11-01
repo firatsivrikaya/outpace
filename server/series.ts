@@ -43,7 +43,6 @@ export function screened(s: Series, limit: number, splits: Point[] = []): Series
   return { ...s, points: kept, ...(held ? { held } : {}) };
 }
 
-// The day of the price a day uses, so a quantity can be put on the same basis as it.
 export const pricedDay = (s: Series, day: Day) => s.points[floor(s.points, day)]?.day ?? day;
 
 interface Quote {

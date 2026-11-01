@@ -1,6 +1,6 @@
 import { addDays, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, type Feed, type Need } from './feed.ts';
+import { fetchOk, keepGoing, type Feed, type Need } from './feed.ts';
 
 export const bistSeriesOf = (symbol: string) => `BIST:${symbol}`;
 export const bistSplitsOf = (symbol: string) => `BIST:${symbol}:split`;
@@ -24,7 +24,6 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; in
   if (!Array.isArray(answered)) {
     throw new Error('İş Yatırım returned no prices');
   }
-  // Rows can arrive out of date order, and a bonus issue only shows between neighbouring days.
   const rows = [...answered].sort((a, b) => (isoOf(String(a.HGDG_TARIH)) < isoOf(String(b.HGDG_TARIH)) ? -1 : 1));
   const closes: Point[] = [];
   const splits: Point[] = [];
@@ -43,7 +42,6 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; in
     const day = isoOf(String(r.HGDG_TARIH));
     closes.push({ day, bid });
     const factor = adjusted / bid;
-    // A consolidation is the same jump the other way, with fewer shares than before.
     if (lastFactor !== null && (factor / lastFactor >= SPLIT_JUMP || lastFactor / factor >= SPLIT_JUMP)) {
       splits.push({ day, bid: factor / lastFactor });
     }
@@ -70,14 +68,10 @@ export const bist: Feed = {
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
     const start = localOf(startOf([...need.days, need.today]));
-        let failure: unknown;
+    const failures = keepGoing();
     for (const symbol of new Set([CARRIER, ...need.bist])) {
       const url = `${URL}?hisse=${encodeURIComponent(symbol)}&startdate=${start}&enddate=${localOf(need.today)}`;
-      // One stock's failure mustn't cost the others their prices. The source still shows the problem afterwards.
-      const answer = await fetchOk(fetch, url).then((res) => res.json()).then(parseBist).catch((e: unknown) => {
-        failure = e;
-        return null;
-      });
+      const answer = await failures.attempt(fetchOk(fetch, url).then((res) => res.json()).then(parseBist));
       if (!answer) {
         continue;
       }
@@ -90,8 +84,8 @@ export const bist: Feed = {
         }
         store.putPoints(bistSeriesOf(symbol), closes);
         store.putPoints(bistSplitsOf(symbol), splits);
-        // Listed after the ledger's first day, so that history will never come.
-        if (closes[0].day > earliest(need)) {
+        const listedLater = closes[0].day > earliest(need);
+        if (listedLater) {
           store.putMiss(bistSeriesOf(symbol), need.today);
         }
         newest.push(closes.at(-1)!.day);
@@ -100,9 +94,7 @@ export const bist: Feed = {
     if ((store.points(BIST_100)[0]?.day ?? '9999') > earliest(need)) {
       store.putMiss(BIST_100, need.today);
     }
-    if (failure) {
-      throw failure;
-    }
+    failures.rethrow();
     // The market's own date: a stock that stopped trading is no sign that the source has.
     return store.points(BIST_100).at(-1)?.day ?? newest.sort().at(-1) ?? null;
   },

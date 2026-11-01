@@ -1,6 +1,6 @@
 import { parseAssetId, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { fetchOk, keepGoing, type Feed } from './feed.ts';
 
 const URL = 'https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir';
 // In months. 60 is the longest the API answers; 120 comes back with no rows.
@@ -33,17 +33,15 @@ export const tefas: Feed = {
   wants: ({ store, need }) => need.funds.some((f) => store.points(seriesOf(f)).length === 0 && !store.missed(seriesOf(f), need.today)),
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
-    let failure: unknown;
+    const failures = keepGoing();
     for (const fund of need.funds) {
-      // One fund's failure mustn't cost the others their prices. The source still shows the problem afterwards.
-      const body: unknown = await fetchOk(fetch, URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
-      }).then((res) => res.json()).catch((e: unknown) => {
-        failure = e;
-        return null;
-      });
+      const body: unknown = await failures.attempt(
+        fetchOk(fetch, URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
+        }).then((res) => res.json()),
+      );
       if (body === null) {
         continue;
       }
@@ -65,10 +63,7 @@ export const tefas: Feed = {
       const last = points.reduce((max, p) => (p.day > max ? p.day : max), points[0].day);
       newest.push(last);
     }
-    if (failure) {
-      throw failure;
-    }
-    // The market's own date: a fund that closed is no sign that TEFAS has stopped.
+    failures.rethrow();
     return newest.sort().at(-1) ?? null;
   },
 };

@@ -1,7 +1,4 @@
 #!/bin/sh
-# The checks CI would run, on this machine before anything leaves it. Nothing runs on GitHub. It checks the commit being
-# pushed, not the working folder, so unfinished edits can't change the result. Docs alone can't break anything, so they
-# go at once. `git push --no-verify` skips this in an emergency.
 set -e
 root=$(pwd)
 none=0000000000000000000000000000000000000000

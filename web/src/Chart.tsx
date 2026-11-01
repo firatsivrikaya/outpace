@@ -8,7 +8,6 @@ const TOP = 8;
 const BOTTOM = 24;
 const LEFT = 60;
 const RIGHT = 8;
-// Below this width only the essentials start switched on.
 const NARROW = 620;
 const COLORS: Record<string, string> = {
   cpi: 'var(--series-1)',
@@ -81,7 +80,6 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
 
   const lines = useMemo(() => {
     const data = chart.lines[ccy];
-    // Every line carries the same deposits, which dwarf what the money did. Taking them out leaves only the gain.
     const gain = (points: number[]) => points.map((v, i) => v - data.invested[i]);
     const benchmark = (id: string): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: gain(data.benchmarks[id]) }] : []);
     return [
@@ -103,7 +101,6 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const stroke = (l: Line) => (off.has(l.id) && focus !== l.id ? 'var(--border)' : l.color);
   const fade = (l: Line) => (focus && focus !== l.id ? 0.15 : 1);
 
-  // The scale follows what's on, so a high line that's off can't squash the rest.
   const every = [0, ...(lit.length > 0 ? lit : lines).flatMap((l) => l.points)];
   const low = Math.min(...every);
   const ticks = ticksFor(low, Math.max(...every)).filter((t) => t >= low);
@@ -137,8 +134,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
       setFocus(id);
     }
   };
-  // A tap on the chart reads a day. Touch switches lines from the list.
-  const clickLine = (e: MouseEvent, id: string) => {
+  const toggleUnlessTouch = (e: MouseEvent, id: string) => {
     if ((e.nativeEvent as globalThis.PointerEvent).pointerType !== 'touch') {
       toggle(id);
     }
@@ -209,7 +205,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                     className="cursor-pointer"
                     onPointerEnter={() => setFocus(l.id)}
                     onPointerLeave={() => setFocus(null)}
-                    onClick={(e) => clickLine(e, l.id)}
+                    onClick={(e) => toggleUnlessTouch(e, l.id)}
                   />
                 ))}
               </g>

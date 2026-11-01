@@ -234,7 +234,7 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 
 ### Installed app (`web/public/`)
 
-The installed app is the same site with `sw.js` in front of it, plus `manifest.webmanifest` and the icons. The server always goes first. It gets 3 seconds for a page and 6 for numbers, because a sleeping computer doesn't refuse, it just never answers. The app's files and the last answers from `/api/v1/view` and `/api/v1/entries` stay on the device as a fallback, marked with `X-Saved-At` so the page can say how old they are. Writes pass straight through and fail plainly when there's no server. Registration only happens in a built app, because in development it would serve old code.
+The installed app is the same site with `sw.js` in front of it, plus `manifest.webmanifest` and the icons. The server always goes first. It gets 3 seconds for a page and 6 for numbers, because a sleeping computer doesn't refuse, it just never answers. The app's files and the last answers from `/api/v1/view` and `/api/v1/entries` stay on the device as a fallback, marked with `X-Saved-At` so the page can say how old they are. Writes pass straight through and fail plainly when there's no server.
 
 ## Where things live
 

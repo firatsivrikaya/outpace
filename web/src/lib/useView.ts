@@ -10,7 +10,6 @@ export const forceSample = new URLSearchParams(location.search).has('sample');
 export function useView() {
   const [view, setView] = useState<View | null>(null);
   const [down, setDown] = useState(false);
-  // When the numbers on screen were saved, if they come from this device rather than the server.
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const etag = useRef('');

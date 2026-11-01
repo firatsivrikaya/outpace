@@ -227,17 +227,18 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
   const title = h.label ? h.label[lang] : h.ticker;
   const measured = (k: Show) => (k === 'ret' ? (ccy === 'USD' ? r.usd : r.home) : ccy === 'USD' ? r.realUsd : r.real);
   const open = h.costBasis ? value - h.costBasis[ccy] : null;
-  // Since purchase it's what the open lots made, like a broker. Over a window it's what the holding made in it.
   const pnl = period === 'all' ? open : measured('ret').gain;
   const since = ccy === 'USD' ? sincePurchase?.usd.ret : sincePurchase?.home.ret;
   const sinceReal = ccy === 'USD' ? sincePurchase?.realUsd.ret : sincePurchase?.real.ret;
-  const results: [string, number][] = [
-    ...(open === null ? [] : ([[s.detail.gain, open]] as [string, number][])),
-    ...(typeof since === 'number' ? ([[s.cols.retTotal, since]] as [string, number][]) : []),
-    ...(typeof sinceReal === 'number' ? ([[s.cols.real, sinceReal]] as [string, number][]) : []),
-    ...(typeof yearly === 'number' ? ([[s.chart.perYear, yearly]] as [string, number][]) : []),
-    ...(typeof realYearly === 'number' ? ([[s.chart.realPerYear, realYearly]] as [string, number][]) : []),
-  ];
+  const results = (
+    [
+      [s.detail.gain, open],
+      [s.cols.retTotal, since],
+      [s.cols.real, sinceReal],
+      [s.chart.perYear, yearly],
+      [s.chart.realPerYear, realYearly],
+    ] as const
+  ).filter((r): r is readonly [string, number] => typeof r[1] === 'number');
   return (
     <>
       <TableRow

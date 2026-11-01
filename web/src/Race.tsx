@@ -13,7 +13,6 @@ interface Props {
   f: Format;
 }
 
-// One question, in money: what would you have today had it all gone there? Best first, with the portfolio in its place.
 export function Race({ benchmarks, value, ccy, lang, s, f }: Props) {
   const others = benchmarks.flatMap((b) => {
     const worth = b.worth[ccy];

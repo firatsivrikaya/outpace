@@ -39,14 +39,24 @@ export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1
   return { t0, t1: today };
 }
 
-// Quantities and money below this are float dust left after selling or spending everything. A sale may round up to
-// this much above what was held, so what that leaves counts as nothing too.
 export const DUST = 1e-6;
 
 const FOREVER = '9999-12-31' as Day;
 
 // One amount per display currency.
 export const inEach = (display: Ccy[], f: (ccy: Ccy) => number): Money => Object.fromEntries(display.map((c) => [c, f(c)]));
+
+const between = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
+
+function returnWithNewMoney(start: number, carried: number, end: number, cameIn: number) {
+  if (carried <= 0) {
+    return end / (start + cameIn);
+  }
+  const marketMove = carried / start;
+  const paidForEachUnit = (end - carried) / cameIn;
+  const fairPrice = between(paidForEachUnit, 1, marketMove);
+  return (marketMove * end) / (carried + cameIn * fairPrice);
+}
 
 export function buildReport(
   assets: Asset[],
@@ -134,8 +144,7 @@ export function buildReport(
     return { worth, gain: valueOf(scope, t1, ccy) - worth };
   };
 
-  // What yesterday's holdings are worth at today's prices, so a day's move can be told from the money that joined it.
-  const carriedOnDay = remembered((key) => {
+  const holdingsFromValuedAt = remembered((key) => {
     const [scopeId, from, to, ccy] = key.split('|') as [string, Day, Day, Ccy];
     return assets.reduce((sum, a) => {
       const q = scopeId === '' || scopeId === a.id ? qtyOn(a.id, from) : 0;
@@ -147,9 +156,6 @@ export function buildReport(
     }, 0);
   });
 
-  // What was invested did this, chained from one day money moved to the next. Dividing by the money still
-  // in fails for a position traded in and out: taking profits leaves almost nothing to divide by. Money out counts at
-  // the end of its day, so selling everything doesn't divide by nothing either.
   const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
     const netOn = new Map<Day, number>();
     for (const f of flowsOf(scope, ccy)) {
@@ -168,25 +174,18 @@ export function buildReport(
       const wentOut = Math.max(-net, 0);
       const start = valueOf(scope, before, ccy);
       const end = valueOf(scope, day, ccy) + wentOut;
-      // A total below nothing means a deposit hasn't been entered yet. That's missing money, not a loss.
-      if (end < 0) {
+      const depositMissing = end < 0;
+      if (depositMissing) {
         continue;
       }
-      if (start <= 0) {
-        // The first money has no earlier day, and the yardstick may not reach that far back.
+      const firstMoney = start <= 0;
+      if (firstMoney) {
         if (cameIn > DUST) {
           grown = (grown ?? 1) * (end / cameIn);
         }
         continue;
       }
-      const kept = cameIn > 0 ? carriedOnDay(`${scope.kind === 'asset' ? scope.id : ''}|${before}|${day}|${ccy}`) : start;
-      const move = kept / start;
-      // New money anywhere between the old price and the close paid a fair price, so the day is the old money's move:
-      // a large deposit doesn't water it down. What it lost beyond that, a fee or a dealer's premium, is charged
-      // against all the money at work rather than against a small balance, so a day can never lose more than everything.
-      const paid = cameIn > 0 ? (end - kept) / cameIn : 1;
-      const fair = Math.min(Math.max(paid, Math.min(1, move)), Math.max(1, move));
-      const dayReturn = kept > 0 ? (move * end) / (kept + cameIn * fair) : end / (start + cameIn);
+      const dayReturn = cameIn > 0 ? returnWithNewMoney(start, holdingsFromValuedAt(`${scope.kind === 'asset' ? scope.id : ''}|${before}|${day}|${ccy}`), end, cameIn) : end / start;
       grown = (grown ?? 1) * (dayReturn / (at(s, day).bid / at(s, before).bid));
     }
     return grown === null ? null : grown - 1;
@@ -270,7 +269,6 @@ export function buildReport(
       };
     });
 
-  // Everything that gained or lost in the window, a holding sold out of along the way included.
   const moved = assets
     .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf({ kind: 'asset', id: a.id }, home).length > 0))
     .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against({ kind: 'asset', id: a.id }, c, FLAT).gain) }));
@@ -382,8 +380,7 @@ const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy'
 // have a day, and lots leave oldest first, so a day's buys going before its sells gives the same lots.
 export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map(), until: Day = FOREVER) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
-  // `since` is the buy that opened the position, which a partial sale doesn't change and a full one ends.
-  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[]; sales: SaleView[]; since?: Day }>();
+  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[]; sales: SaleView[]; openedOn?: Day }>();
   const grow = (id: AssetId, lots: Lot[], to: Day) => {
     for (const lot of lots) {
       const k = grownBy(splits.get(id), lot.day, to);
@@ -404,7 +401,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
     const p = open.get(t.asset) ?? { trades: [], lots: [], sales: [] };
     const worth = t.qty * t.price;
     if (t.kind === 'buy') {
-      p.since ??= t.day;
+      p.openedOn ??= t.day;
       p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, quote, t.day), shown: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)) });
     } else {
       let left = t.qty;
@@ -423,10 +420,10 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
         }
       }
       if (p.lots.length === 0) {
-        p.since = undefined;
+        p.openedOn = undefined;
       }
       if (t.broker !== BALANCE) {
-        p.sales.push({ id: t.id, day: t.day, qty: t.qty, price: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)), proceeds: inEach(display, (c) => convert(worth, t.ccy, c, t.day)), cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
+        p.sales.push({ tradeId: t.id, day: t.day, qty: t.qty, price: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)), proceeds: inEach(display, (c) => convert(worth, t.ccy, c, t.day)), cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
       }
     }
     p.trades.push({
@@ -437,8 +434,8 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
       price: t.price,
       ccy: t.ccy,
       amount: inEach(display, (c) => convert(worth, t.ccy, c, t.day)),
-      held: p.lots.reduce((sum, lot) => sum + lot.qty * grownBy(splits.get(t.asset), lot.day, t.day), 0),
-      ...(t.broker === BALANCE ? { balance: true } : {}),
+      heldAfter: p.lots.reduce((sum, lot) => sum + lot.qty * grownBy(splits.get(t.asset), lot.day, t.day), 0),
+      ...(t.broker === BALANCE ? { fromBalance: true } : {}),
     });
     open.set(t.asset, p);
   }
@@ -480,7 +477,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   }
   return new Map(
     [...open].map(([id, p]): [AssetId, Position] => {
-      const firstBought = p.since ?? p.lots[0]?.day ?? (p.trades[0]?.day as Day);
+      const firstBought = p.openedOn ?? p.lots[0]?.day ?? (p.trades[0]?.day as Day);
       const bought = p.lots.map((lot) => ({ ...lot }));
       grow(id, bought, FOREVER);
       const qty = bought.reduce((sum, lot) => sum + lot.qty, 0);

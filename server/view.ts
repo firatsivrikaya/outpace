@@ -98,7 +98,6 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   };
   const byId = new Map(assets.map((a) => [a.id, a]));
   const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
-  // Cash keeps the pair ticker people know it by.
   const tickerOf = (a: Asset) => ({
     ticker: foreignCash(a) ? `${a.quote}${home}` : a.symbol,
     ...(a.market === 'DEPOSIT' ? { label: { en: a.names.en.split(' · ')[0], tr: a.names.tr.split(' · ')[0] } } : {}),

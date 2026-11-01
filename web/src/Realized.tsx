@@ -39,8 +39,7 @@ interface Sold {
 type Key = Exclude<keyof Sold, 'id'>;
 type Sort = { key: Key; down: boolean };
 
-// The orders a phone can pick from, because most columns aren't on its screen to click.
-const PRESETS: { id: keyof Strings['realized']['sorts']; sort: Sort }[] = [
+const PHONE_SORTS: { id: keyof Strings['realized']['sorts']; sort: Sort }[] = [
   { id: 'newest', sort: { key: 'day', down: true } },
   { id: 'oldest', sort: { key: 'day', down: false } },
   { id: 'gain', sort: { key: 'gain', down: true } },
@@ -116,7 +115,7 @@ function Statement({ assets, year, ccy, s, f, open, menu }: { assets: Asset[]; y
     ),
     sort,
   );
-  const preset = PRESETS.find((p) => p.sort.key === sort.key && p.sort.down === sort.down);
+  const preset = PHONE_SORTS.find((p) => p.sort.key === sort.key && p.sort.down === sort.down);
 
   const head = (key: Key, label: string, className: string, end = true) => {
     const on = sort.key === key;
@@ -146,8 +145,8 @@ function Statement({ assets, year, ccy, s, f, open, menu }: { assets: Asset[]; y
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuRadioGroup value={preset?.id ?? ''} onValueChange={(id) => setSort(PRESETS.find((p) => p.id === id)!.sort)}>
-                {PRESETS.map((p) => (
+              <DropdownMenuRadioGroup value={preset?.id ?? ''} onValueChange={(id) => setSort(PHONE_SORTS.find((p) => p.id === id)!.sort)}>
+                {PHONE_SORTS.map((p) => (
                   <DropdownMenuRadioItem key={p.id} value={p.id}>
                     {s.realized.sorts[p.id]}
                   </DropdownMenuRadioItem>
@@ -208,10 +207,9 @@ function Statement({ assets, year, ccy, s, f, open, menu }: { assets: Asset[]; y
   );
 }
 
-// One asset's whole record, newest first, so each row's Held after follows from the one below it. That's why it doesn't sort.
 export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]; sales: SaleView[]; ccy: Ccy; s: Strings; f: Format }) {
   const [all, setAll] = useState(false);
-  const sales = new Map(sold.map((x) => [x.id, x]));
+  const sales = new Map(sold.map((x) => [x.tradeId, x]));
   const rows = [...trades].reverse();
   return (
     <>
@@ -236,7 +234,7 @@ export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]
             return (
               <TableRow key={t.id}>
                 <TableCell className="pl-6 whitespace-normal">
-                  {t.balance ? <div className="font-medium">{s.realized.balance}</div> : <div className={cn('font-medium', t.kind === 'buy' ? 'text-gain' : 'text-loss')}>{s.tx.kinds[t.kind]}</div>}
+                  {t.fromBalance ? <div className="font-medium">{s.realized.balance}</div> : <div className={cn('font-medium', t.kind === 'buy' ? 'text-gain' : 'text-loss')}>{s.tx.kinds[t.kind]}</div>}
                   <div className="text-xs text-muted-foreground md:hidden">{f.dayShort(t.day)}</div>
                   <div className="text-xs text-muted-foreground md:hidden">
                     {f.qty(t.qty)} × <span className="whitespace-nowrap">{price}</span> <span className="whitespace-nowrap">= {f.money(t.amount[ccy], ccy)}</span>
@@ -247,10 +245,10 @@ export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]
                 <TableCell className="hidden text-right md:table-cell">{price}</TableCell>
                 <TableCell className="hidden text-right md:table-cell">{f.money(t.amount[ccy], ccy)}</TableCell>
                 <TableCell className="text-right">
-                  {sale ? money(f, sale.gain[ccy], ccy) : t.balance && t.kind === 'sell' ? <span title={s.realized.notSold}>—</span> : ''}
+                  {sale ? money(f, sale.gain[ccy], ccy) : t.fromBalance && t.kind === 'sell' ? <span title={s.realized.notSold}>—</span> : ''}
                 </TableCell>
                 <TableCell className="hidden text-right md:table-cell">{sale ? <Signed value={sale.gain[ccy]} text={f.pct(pct)} /> : ''}</TableCell>
-                <TableCell className="pr-6 text-right">{f.qty(t.held)}</TableCell>
+                <TableCell className="pr-6 text-right">{f.qty(t.heldAfter)}</TableCell>
               </TableRow>
             );
           })}
@@ -268,7 +266,7 @@ function History({ asset, ccy, lang, s, f, heading, back }: { asset: Asset; ccy:
     [s.realized.title, money(f, asset.sales.reduce((sum, x) => sum + x.gain[ccy], 0), ccy)],
     [s.realized.bought, f.money(worth('buy'), ccy)],
     [s.realized.sold, f.money(worth('sell'), ccy)],
-    [s.realized.held, f.qty(rows[0].held)],
+    [s.realized.held, f.qty(rows[0].heldAfter)],
   ];
   return (
     <>
@@ -295,14 +293,10 @@ function History({ asset, ccy, lang, s, f, heading, back }: { asset: Asset; ccy:
 }
 
 // What selling has already made, which the holdings above can't show once a position is gone.
-export function Realized({ realized, ccy, lang, s, f }: Props) {
-  const [only, setOnly] = useState<string | null>(null);
-  const [year, setYear] = useState<string | null>(null);
+function useFocusFollowsView(only: string | null) {
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const opened = useRef(false);
-
-  // The control that was clicked is gone once the view changes, so focus moves with it rather than falling off the page.
   useEffect(() => {
     if (only !== null) {
       heading.current?.focus({ preventScroll: true });
@@ -313,6 +307,13 @@ export function Realized({ realized, ccy, lang, s, f }: Props) {
       opened.current = false;
     }
   }, [only]);
+  return { heading, trigger };
+}
+
+export function Realized({ realized, ccy, lang, s, f }: Props) {
+  const [only, setOnly] = useState<string | null>(null);
+  const [year, setYear] = useState<string | null>(null);
+  const { heading, trigger } = useFocusFollowsView(only);
 
   if (realized.assets.length === 0) {
     return null;
