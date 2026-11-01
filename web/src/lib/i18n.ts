@@ -84,8 +84,10 @@ const tr = {
     fees: 'Tüm işlem komisyonları',
     gain: 'Kâr/Zarar',
     pct: 'Getiri',
-    count: (n: number) => (n === 1 ? '1 kez satıldı' : `${n} kez satıldı`),
     date: 'Tarih',
+    proceeds: 'Satış tutarı',
+    cost: 'Maliyet',
+    showAll: (n: number) => `${n} kaydın tümünü göster`,
   },
   chart: {
     title: 'Zaman içinde değer',
@@ -252,8 +254,10 @@ const en: typeof tr = {
     fees: 'All trading fees',
     gain: 'P&L',
     pct: 'Return',
-    count: (n: number) => (n === 1 ? 'Sold once' : `Sold ${n} times`),
     date: 'Date',
+    proceeds: 'Proceeds',
+    cost: 'Cost basis',
+    showAll: (n: number) => `Show all ${n}`,
   },
   chart: {
     title: 'Value over time',

@@ -90,6 +90,7 @@ export interface SaleView {
   day: string;
   qty: number;
   price: Money;
+  proceeds: Money;
   cost: Money;
   gain: Money;
 }
@@ -98,10 +99,7 @@ export interface SaleView {
 export interface RealizedView {
   id: string;
   ticker: string;
-  names: Names;
   sales: SaleView[];
-  cost: Money;
-  gain: Money;
 }
 
 // How much of the portfolio may sit in one place before it's worth saying so, as shares of 1.
