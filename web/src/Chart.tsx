@@ -241,11 +241,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                   onClick={() => toggle(l.id)}
                 >
                   <svg width="16" height="10" className="shrink-0" aria-hidden>
-                    {on ? (
-                      <line x1="1" x2="15" y1="5" y2="5" stroke={l.color} strokeWidth={l.strong ? 3 : 2} strokeLinecap="round" strokeDasharray={l.dashed ? '3 3' : undefined} />
-                    ) : (
-                      <circle cx="8" cy="5" r="3.5" fill="none" stroke="currentColor" />
-                    )}
+                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={l.strong ? 3 : 2} strokeLinecap="round" strokeDasharray={l.dashed ? '3 3' : undefined} />
                   </svg>
                   <span className={`min-w-0 truncate text-left ${l.strong ? 'font-medium' : ''}`}>{l.name}</span>
                   {on && (

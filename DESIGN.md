@@ -258,7 +258,7 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 - A card under Holdings, hidden until something is sold: the total, then each year, then one row per asset that opens to its sales.
 
 ### Value chart
-- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls: to the right from lg, in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off has a hollow ring, muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
+- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls: to the right from lg, in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
 - The portfolio is the one heavy line in the foreground colour, so black in light mode and white in dark. Money put in is dashed gray, so it can't be mistaken for an off line. The rest take the chart colours. Hovering a line or its row fades the others, and clicking either switches it. Five lines start off, and on phones the two US indices do too. The scale follows the lines that are on, so an off line above it is cut at the edge. On touch, a tap on the chart reads a day and only the list switches lines.
 
 ### Update panel
