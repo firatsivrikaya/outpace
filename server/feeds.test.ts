@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { needOf, scheduler, tick } from './schedule.ts';
+import { fetchPrices, needOf, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
@@ -12,6 +12,7 @@ import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from '.
 import { binance, goldSeries, parseKlines, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
+import { fundSeries, priceOn } from './pricing.ts';
 import { at, series, totalReturn } from './series.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./feeds/fixtures/${name}`, import.meta.url), 'utf8');
@@ -430,6 +431,81 @@ describe('the scheduler', () => {
     await tick(market, [ledger], fetchFn, Date.parse('2026-10-29T12:00:00Z'));
     expect(market.points('TEFAS:TTE')).toHaveLength(3);
     expect(market.source('tcmb').error).toContain('503');
+  });
+});
+
+describe('a price asked for on a form', () => {
+  const day = d('2026-01-05');
+  const asking = () => {
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return new Response('', { status: 503 });
+    }) as unknown as typeof fetch;
+    return { asked, fetchFn };
+  };
+
+  it.each([
+    ['TEFAS:AAA', 'tefas.gov.tr'],
+    ['BIST:AAA', 'hisse=THYAO'],
+    ['CRYPTO:AAA', 'symbol=AAAUSDT'],
+  ])('%s goes to its own source', async (asset, host) => {
+    const { asked, fetchFn } = asking();
+    await fetchPrices(openMarket(':memory:'), asset as AssetId, day, fetchFn);
+    expect(asked.some((u) => u.includes(host))).toBe(true);
+  });
+
+  it('asks about a US stock only once the list knows it', async () => {
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const store = openMarket(':memory:');
+    const { asked, fetchFn } = asking();
+    await fetchPrices(store, 'NASDAQ:ABC' as AssetId, day, fetchFn);
+    expect(asked).toEqual([]);
+    store.putAsset({ id: 'NASDAQ:ABC' as AssetId, market: 'NASDAQ', symbol: 'ABC', quote: 'USD', unit: 'share', names: { en: 'ABC', tr: 'ABC' }, priceSeries: closesOf('ABC') });
+    await fetchPrices(store, 'NASDAQ:ABC' as AssetId, day, fetchFn);
+    expect(asked[0]).toContain('symbols=SPY,QQQ,BIL,ABC');
+  });
+
+  it('gold asks for the ounce and the rate, and a market with no source asks nothing', async () => {
+    const { asked, fetchFn } = asking();
+    await fetchPrices(openMarket(':memory:'), 'GOLD:GAUTRY' as AssetId, day, fetchFn);
+    expect(asked.some((u) => u.includes('PAXGUSDT'))).toBe(true);
+    expect(asked.some((u) => u.includes('tcmb.gov.tr'))).toBe(true);
+    const other = asking();
+    await fetchPrices(openMarket(':memory:'), 'CASH:USD' as AssetId, day, other.fetchFn);
+    expect(other.asked).toEqual([]);
+  });
+});
+
+describe('fund and BIST prices', () => {
+  const days = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09', '2026-01-12'].map(d);
+  const seeded = (id: string, bids: number[]) => {
+    const store = openMarket(':memory:');
+    store.putPoints(id, bids.map((bid, i) => ({ day: days[i], bid })));
+    return { store, ledger: openLedger(':memory:') };
+  };
+  const bumpy = [100, 133, 100, 100, 100, 100];
+
+  it('screens each market at its own limit', () => {
+    const fund = seeded('TEFAS:AAA', bumpy);
+    expect(fundSeries(fund.store, fund.ledger, 'TEFAS:AAA' as AssetId).points.map((p) => p.bid)).toEqual([100, 100, 100, 100, 100]);
+    const stock = seeded('BIST:AAA', bumpy);
+    expect(fundSeries(stock.store, stock.ledger, 'BIST:AAA' as AssetId).points.map((p) => p.bid)).toEqual(bumpy);
+  });
+
+  it('looks through a BIST bonus issue', () => {
+    const { store, ledger } = seeded('BIST:AAA', [100, 50, 50, 50, 50, 50]);
+    store.putPoints('BIST:AAA:split', [{ day: days[1], bid: 2 }]);
+    expect(fundSeries(store, ledger, 'BIST:AAA' as AssetId).points).toHaveLength(6);
+  });
+
+  it('puts a correction on its day, past a price the screen would have dropped', () => {
+    const { store, ledger } = seeded('TEFAS:AAA', bumpy);
+    ledger.setPref('prices', { 'TEFAS:AAA': { [days[1]]: 101 } });
+    const own = fundSeries(store, ledger, 'TEFAS:AAA' as AssetId);
+    expect(own.points.map((p) => p.bid)).toEqual([100, 101, 100, 100, 100, 100]);
+    expect(priceOn(store, ledger, 'TEFAS:AAA' as AssetId, days[1])).toBe(101);
   });
 });
 
