@@ -6,11 +6,11 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker for Turkish investors. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 6,500 lines of TypeScript plus 252 unit tests and 43 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 320 unit tests and 43 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
-- **Wire types** (`shared/view.ts`). The one module both sides import.
+- **Wire types** (`shared/view.ts`). The one module both sides import. It also holds `Txn`, and `EntryView` is derived from it.
 
 Outside sources are TEFAS, İş Yatırım, Binance, TCMB (rates and TÜFE), BLS (US CPI) and Alpaca. Only Alpaca needs keys. The ledger never goes to any of them. Alpaca and Binance receive tickers, never quantities or amounts.
 
@@ -28,15 +28,17 @@ If the port is taken, the server exits instead of staying alive with a scheduler
 
 | Abstraction | Where | What it is |
 |---|---|---|
-| `Txn` | `server/domain.ts` | What a person or broker did. It's a `buy`, `sell`, `deposit`, `withdraw`, `convert`, `dividend`, `interest`, `fee` or `depositOpen`, parsed at the boundary by `parseTxn`. |
+| `Txn` | `shared/view.ts` | What a person or broker did. It's a `buy`, `sell`, `deposit`, `withdraw`, `convert`, `dividend`, `interest`, `fee` or `depositOpen`, parsed at the boundary by `parseTxn`. |
 | `Posting` | `server/ledger.ts` | One balanced leg of a transaction, on a `holding`, `income`, `expense` or `external` account. Only `expand()` makes them. |
-| `Scope` | `server/ledger.ts` | The whole portfolio or one asset. `inside()` says which accounts belong to it. |
+| `Scope` | `server/ledger.ts` | An `AssetId` for one asset, or `null` for the whole portfolio. `inside()` says which accounts belong to it. |
 | `Series` | `server/series.ts` | Dated points read with `at()`. `step` carries the last point forward, and `cpi` interpolates. |
 | `Convert` | `server/money.ts` | Currency conversion at bank sides, always through the home currency. |
 | `Feed` | `server/feeds/feed.ts` | One outside source. It says how long a fetch stays good, how far it may lag, what it still needs, and how to pull. |
 | `Asset` | `server/domain.ts` | `MARKET:SYMBOL`, with a unit, a quote currency, names and a price series. |
+| `Ccy` | `shared/view.ts` | One of `CCYS`, the currencies Outpace has rates for. `parseCcy` checks membership at the boundary. |
+| `Position` | `server/positions.ts` | One asset's trades, sales, open lots and what they cost. |
 | `DayMoney` | `server/returns.ts` | What one day did to the money at work, which `dayReturn()` turns into that day's return. |
-| `View` | `shared/view.ts` | Everything the screens show, every period at once, already computed. |
+| `View` | `shared/view.ts` | Everything the screens show, every period at once, already computed. A holding's `cost` is one union of `cash`, `deposit` and `position`, and a risk's `kind` says what its `what` is. |
 
 ### Every return is a comparison with a shadow
 
@@ -87,9 +89,9 @@ The total's `ret` is `timeWeighted()` in every period, except on Since purchase 
 
 - **Same-day entries stay gross.** Each entry nets to one amount, and a day's entries add up as money in and money out separately, so a same-day buy and sell don't cancel into a small base.
 - **Fees are read from the ledger.** A price can't tell a fee from a day's move, so `movesOf()` takes them from the `expense` postings of entries that brought money in.
-- **Negative cash counts as money that arrived when it was spent.** It's a deposit not entered yet. On the total, what cash owes is added to the value and treated as money in on the day it appears, and filling it isn't new money. A loss can't be made out of money that was never there.
+- **Negative cash counts as money that arrived when it was spent.** It's a deposit not entered yet. On the total, what cash owes is added to the value and treated as money in on the day it appears, and filling it isn't new money. A loss can't be made out of money that was never there. `depositsMissedBetween()` counts the new debt in each cash's own currency and converts it once, at that day's rate, so a move in the rate doesn't read as money arriving.
 
-`dayReturn()` in `server/returns.ts` then works out one day. With no money coming in, it's the closing money over the opening money. On a day money comes in, the return is what yesterday's holdings did at today's prices, so a large deposit doesn't water it down. New money that paid anywhere between the old price and the close paid a fair price. What it lost beyond that, and its fee, is charged against all the money at work, so a day can't lose more than everything. With nothing at work yet, the day's return is the closing money over the new money, and a step with no money to measure is skipped. The gain in money is always `v1 − worth`, so it's the same whichever percentage is shown.
+`dayReturn()` in `server/returns.ts` then works out one day. With no money coming in, it's the closing money over the opening money. On a day money comes in, the return is what yesterday's holdings did at today's prices, so a large deposit doesn't water it down. New money that paid anywhere between the old price and the close paid a fair price. That range is always tested in the home currency, in `inHome`, so a rate move can't put one price inside it in lira and outside it in dollars. What it lost beyond that, and its fee, is charged against all the money at work, so a day can't lose more than everything. With nothing at work yet, the day's return is the closing money over the new money, and a step with no money to measure is skipped. The gain in money is always `v1 − worth`, so it's the same whichever percentage is shown.
 
 ### Flows are whatever crosses the scope's boundary
 
@@ -101,7 +103,7 @@ No transaction kind has its own branch in the return code.
 
 ### Lots
 
-`positions()` in `server/report.ts` walks the ledger first in, first out. A day's buys sort before its sells, and fees stay out of cost. A sold-out position has no open lots, and its sales stay in `sales`, which `view()` turns into Realized P&L. Cash keeps lots too, built from its postings. Interest arrives at zero cost, so it shows as a return. A balance that dips below zero is tracked, and the next arrival fills that hole before it becomes a lot.
+`positions()` in `server/positions.ts` walks the ledger first in, first out. A day's buys sort before its sells, and fees stay out of cost. A sold-out position has no open lots, and its sales stay in `sales`, which `view()` turns into Realized P&L. Cash keeps lots too, built from its postings. Interest arrives at zero cost, so it shows as a return. A balance that dips below zero is tracked, and the next arrival fills that hole before it becomes a lot.
 
 Splits are never stored in entries. Entries keep the quantities traded and prices stay raw, and `grownBy()` scales a quantity between two days. In the report, a split counts from the first price after it, because New York opens hours after Istanbul's day starts, and doubling the shares against the old price would double the value until then.
 
@@ -109,7 +111,7 @@ Splits are never stored in entries. Entries keep the quantities traded and price
 
 Node runs one thread, and `node:sqlite` is synchronous, so a request never sees a half-applied write.
 
-The scheduler in `server/index.ts` never overlaps itself. A pass starts a minute after the last one ends, or at once after a write. A write during a pass sets a flag, and one more pass follows. Feeds in a pass run in parallel, but they write different series.
+`scheduler()` in `server/schedule.ts` never overlaps itself. A pass starts a minute after the last one ends, or at once after a new, edited or removed entry, a set balance, or a price correction set or cleared. Saving the order, limits, targets or screen choices doesn't start one. A write during a pass sets a flag, and one more pass follows. Feeds in a pass run in parallel, but they write different series.
 
 The scheduler writes most market prices. `fetchPrices()` in `server/schedule.ts` is the one exception. `GET /api/v1/price` and `POST /api/v1/balance` call it when a form asks for a price nothing has stored yet. Writes are keyed by series and day, so it can't clash with a pass. API handlers also add an asset to `market.db` the first time a TEFAS or BIST code is used. Only API handlers write to the ledger.
 
@@ -133,13 +135,13 @@ The scheduler writes most market prices. `fetchPrices()` in `server/schedule.ts`
 - **A saved copy carries a version.** `VIEW_VERSION` in `shared/view.ts` goes up when a change to `View` would break a saved copy. A device holding a copy of another version doesn't draw it, and waits for the server.
 - **A crash in the web app doesn't blank the page.** `Crash.tsx` is the error boundary around the app. It says the data is safe and offers a reload.
 - **A write can't hang.** The client gives a write 10 seconds, then says nothing was saved.
-- **Backups don't pass off a crash as a copy.** `backUp()` writes to `<day>.partial` with `VACUUM INTO`, and it renames the folder once at least one file has copied. One file failing doesn't cost the other its copy, and the error goes to the log. If every file fails, it deletes the folder. Running again on a day that has a folder changes nothing.
+- **Backups don't pass off a crash as a copy.** `backUp()` writes to `<day>.partial` with `VACUUM INTO`, and it renames the folder only once every file has copied. One file failing doesn't cost the other its copy. The partial stays, the error goes to the log, and the next pass deletes it and tries every file again. Running again on a day that has a finished folder changes nothing.
 
 ## Trust boundary
 
 The server binds to `127.0.0.1` because there is no login. Anything that can reach the port can read and change the ledger, except a page in a browser. Requests with another site's `Origin`, or a `Host` that isn't this machine or a `*.ts.net` name, are refused. Phones reach it through `tailscale serve`, which stays inside the owner's tailnet. Opening it to anyone else needs a login first.
 
-External input is parsed at the edge, with `parseTxn`, `parseDay` and `parseCcy` for requests, and one parser per feed for responses. Inside those, code trusts its types. Static files are served only from `dist/`.
+External input is parsed at the edge, with `parseTxn`, `parseDay` and `parseCcy` for requests, one parser per feed for responses, and one parser per stored preference. Inside those, code trusts its types. Static files are served only from `dist/`.
 
 A built app keeps the last view and entries in its browser storage, so those figures sit on the device under its own lock, whether it's installed or not.
 
@@ -150,28 +152,29 @@ Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger 
 ### Adding a transaction
 
 1. The form posts to `/api/v1/entries`. Assets come from search, so the id is real.
-2. `addEntry()` parses it and `checkEntry()` refuses a date outside 2005 to today, a currency with no rates, and anything that leaves a sale short, splits included. Only then is a TEFAS or BIST asset created.
+2. `addEntry()` parses it, which refuses a currency with no rates, and `checkEntry()` refuses a date outside 2005 to today and anything that leaves a sale short, splits included. Only then is a TEFAS or BIST asset created.
 3. `record()` checks the balance and stores it.
 4. The server starts a scheduler pass at once. `needOf()` sees any new fund, stock or date, and feeds backfill what's missing.
 5. The client reloads the view, retrying on a 503 until the rates are in.
 
 ### Showing the overview
 
-The client fetches `/api/v1/view` every minute with its ETag. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
+The client fetches `/api/v1/view` every minute with its ETag. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series with a fund's corrections passed into `pricing(a).build`, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
 
 Switching period, currency or column needs no request.
 
 ### A scheduler pass
 
-`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed, or a minute after a failure, or whenever `wants()` says the ledger needs points it doesn't have. After the first pass of a day, `backUp()` runs.
+`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed, or a minute after a failure, or whenever `wants()` says the ledger needs points it doesn't have. `backUp()` then runs after every pass, and does its work on the first pass of a day that has no finished copy.
 
 ## Checking a change
 
 | Check | What it does |
 |---|---|
-| `npm test` | 252 unit tests with Vitest. |
+| `npm test` | 320 unit tests with Vitest. |
 | `npm run test:e2e` | 43 browser tests, driving the real app in Chromium on made-up data with fake feeds. |
 | `npm run verify:money` | `scripts/verify-invariants.ts` checks the money invariants on generated ledgers. A return never goes below -100%, and postings balance. |
+| `node --no-warnings scripts/verify-invariants-mutants.ts` | Breaks each guarantee in a throwaway copy of the code, and expects the check that guards it to go red. |
 | `npm run verify:app` | `.claude/skills/verify-outpace/scripts/verify.ts` drives every feature in a real browser, in both languages, at desktop and phone width. |
 | `.githooks/pre-push` | Runs the typecheck, the unit tests, the browser tests and the build on a clean copy of the pushed commit. It skips a push to an existing branch that changes only `.md` files. `git push --no-verify` also skips it. |
 
@@ -201,7 +204,6 @@ Switching period, currency or column needs no request.
 ## Known risks
 
 - Until the money has been in for a year on average, Since purchase on the total is pulled toward zero by recent money. See [limits](limits.md#returns).
-- `npm run verify:money` keeps two known findings open. On an ex-date with no price yet, lots count a split before the report does. A fee that names no asset isn't in What moved. See [limits](limits.md#two-checks-stay-open).
 - TEFAS, TCMB and İş Yatırım are public pages, not contracted APIs, and can change without notice. A change shows up as a failed source, not a wrong price, as long as the parser rejects the new shape.
 - Reads of the ledger order a day's entries by when they were recorded, so an edit moves an entry to the end of its day.
 - Backups share one disk with the live data.
@@ -211,15 +213,15 @@ Switching period, currency or column needs no request.
 
 ### Server modules
 
-`entries.ts` holds every rule for changing the ledger. `pricing.ts` says how each asset gets its price. `schedule.ts` runs the feeds. `view.ts` builds the screen document and only reads. `report.ts` and `outpace.ts` compute the reports, and `returns.ts` holds `dayReturn()`, the one pure formula for a day's return. `risks.ts` holds the warnings and target allocation. `backup.ts` writes the daily copies, `search.ts` finds assets, and `index.ts` is the HTTP layer.
+`entries.ts` holds every rule for changing the ledger, and the parser of each stored preference. `pricing.ts` says how each asset gets its price. `schedule.ts` runs the feeds and the pass loop. `view.ts` builds the screen document and only reads. `report.ts` and `outpace.ts` compute the reports, `positions.ts` holds lots and splits, `benchmarks.ts` holds the yardstick rows and the chart, and `returns.ts` holds `dayReturn()`, the one pure formula for a day's return. `risks.ts` holds the warnings and target allocation. `backup.ts` writes the daily copies, `search.ts` finds assets, and `index.ts` is the HTTP layer.
 
 ### Ledger (`server/ledger.ts`, `server/domain.ts`)
 
 `expand()` is one exhaustive switch. Legs may carry their own day, which is how a term deposit posts its payout on maturity from a single entry. `accrual()` values a deposit each day, as simple interest on actual/365, after tax.
 
-### Reports (`server/report.ts`, `server/outpace.ts`, `server/returns.ts`)
+### Reports (`server/report.ts`, `server/positions.ts`, `server/benchmarks.ts`, `server/outpace.ts`, `server/returns.ts`)
 
-`windowOf()` turns a period into its start day. `buildReport()` returns the returns, benchmarks, holdings, what moved and the chart for one period. `positions()` returns lots, cost, trades, sales and first purchase dates. `chartOf()` has a point a day on 1W and 1M, a point a week on longer periods, and nothing on Today.
+`windowOf()` turns a period into its start day. `buildReport()` returns the returns, benchmarks, holdings, what moved and the chart for one period. `positions()` returns lots, cost, trades, sales and first purchase dates. `benchmarkRows()` gives each yardstick's worth and return, and `chartOf()` has a point a day on 1W and 1M, a point a week on longer periods, and nothing on Today.
 
 ### Feeds (`server/feeds/`)
 
@@ -238,7 +240,7 @@ Switching period, currency or column needs no request.
 ### Storage (`server/db.ts`)
 
 - `data/market.db` holds assets, points, misses (days a source has no value for) and the source log.
-- `data/users/default.db` holds entries and prefs. Prefs are the overview order, warning limits, target allocation, screen choices and the user's fund price corrections. Corrections stay in the ledger file because the scheduler rewrites market prices.
+- `data/users/default.db` holds entries and prefs. Prefs are the overview order, warning limits, target allocation, screen choices and the user's fund price corrections. Corrections stay in the ledger file because the scheduler rewrites market prices. `pref(key, parse, fallback)` reads each one through its parser, and a stored value that no longer parses reads as the fallback, so it can't take the view down.
 
 ### API (`server/index.ts`)
 
@@ -260,7 +262,7 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 
 ### Web app (`web/src/`)
 
-`App.tsx` holds routing and the overview, `Race.tsx` the ranked list, `Chart.tsx` the Ahead or behind chart and its list of lines, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Risks.tsx` the warnings and their limits, `Targets.tsx` the target allocation card and form, `Realized.tsx` Realized P&L, `Crash.tsx` the error boundary, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio.
+`App.tsx` holds routing and the top bar, `Overview.tsx` the overview page, `Race.tsx` the ranked list, `Chart.tsx` the Ahead or behind chart and its list of lines, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Risks.tsx` the warnings and their limits, `Targets.tsx` the target allocation card and form, `Realized.tsx` Realized P&L, `Crash.tsx` the error boundary, `bits.tsx` the small parts several screens share, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/prefs.ts` holds the table of saved choices and `pick()`, which reads one from the address, this device or the server, `lib/useSave.ts` gives every form one way to save and show an error, `lib/price.ts` looks up a day's price for a form, `lib/returns.ts` picks returns and yardsticks by currency, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio.
 
 Theme, language, period, column and currency are kept in `localStorage` so they show at once, and on the server so they follow the owner between devices. Chart lines stay in `localStorage` only, so each device keeps its own. The address can override the shared choices with `?theme=`, `?lang=`, `?period=`, `?show=` or `?ccy=`.
 
@@ -274,13 +276,16 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 
 | To change | Look in |
 |---|---|
-| A transaction kind | `TXN_KINDS` and `Txn` in `server/domain.ts`, then `expand()` |
+| A transaction kind | `Txn` in `shared/view.ts`, `TXN_KINDS` and `parseTxn()` in `server/domain.ts`, then `expand()` |
 | How a return is measured | `buildReport()` in `server/report.ts`, and `dayReturn()` in `server/returns.ts` |
+| Lots and cost | `positions()` in `server/positions.ts` |
 | A price source | `server/feeds/`, then `FEEDS` in `server/schedule.ts` and `PRICES` in `server/pricing.ts` |
 | What an entry must satisfy | `checkEntry()` in `server/entries.ts` |
-| The chart's lines | `chartOf()` in `buildReport()`, then `web/src/Chart.tsx` |
+| The chart's lines | `chartOf()` in `server/benchmarks.ts`, then `web/src/Chart.tsx` |
 | A built-in asset | `BUILT_IN_ASSETS` in `server/domain.ts`, and `PURE_GRAMS` for gold |
-| What the screens receive | `shared/view.ts`, then `view()` in `server/view.ts` |
+| What the screens receive | `shared/view.ts`, then `view()` in `server/view.ts`, and `VIEW_VERSION` if a saved copy would break |
+| A stored preference | `pref()` in `server/db.ts`, and its parser in `server/entries.ts` |
+| A saved screen choice | `PREFS` in `web/src/lib/prefs.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |
 | Risk rules and target allocation | `server/risks.ts` |

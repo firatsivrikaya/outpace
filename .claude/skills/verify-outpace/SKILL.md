@@ -84,3 +84,11 @@ If a run is killed with SIGKILL, its server and `/tmp/outpace-verify-*` folder s
 ## Maintaining this
 
 When the app changes, keep the map honest with `/pstack:maintain-verification-skill`.
+
+**Sync commit: `a52ea68`.** This is the commit at which the map and the journeys were last confirmed to describe the app, at 308 of 308 steps. To see what has moved since:
+
+```
+git diff --stat a52ea68 HEAD -- web/src shared/view.ts server/view.ts server/index.ts e2e
+```
+
+Move the sync commit forward only after a full `$V run` passes at the new commit.

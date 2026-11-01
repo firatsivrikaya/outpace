@@ -34,9 +34,9 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 252 unit tests.
+- `npm test` runs 320 unit tests.
 - `npm run test:e2e` runs 43 browser tests, which drive the real app in Chromium on made-up data.
-- `npm run verify:money` checks the money invariants on generated ledgers.
+- `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.
 - Add `?sample` to the address to see a made-up portfolio.
 
@@ -83,7 +83,7 @@ A warning appears only when a source is really behind or failing, and a holding 
 - **Since purchase, one holding.** What you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. Anything you sold leaves this figure, and Realized P&L keeps what it made. The dollar figure uses each lot's cost at that day's rate, and the after-inflation figures use the inflation level on that day. Once the open lots have been held for a year on average, the opened row also shows a yearly rate.
 - **Other periods, one holding or the total.** Only what you actually held counts, day by day. The return is chained between the days money moved, so a large deposit or a sale doesn't water it down. A day's entries stay gross, so a buy and a sell on the same day don't cancel into a small base. On a day money joins, what it lost to a fee or a dealer's premium counts against all the money at work. Fees are read from the ledger, because a price can't tell a fee from a day's move.
 - **Since purchase, the total.** Once the money itself has been in for a year on average, this is the yearly rate that turns the money, moved when it moved, into what it became (IRR). A deposit made yesterday barely counts, and money taken out can't inflate it. If no single rate fits, the page shows the chained return. Until the money has been in that long, this is the gain over the most money ever in, because a chain would let small early amounts speak for the rest. A long history isn't enough. A small deposit from years ago and a large one last month still count as new money.
-- **Negative cash.** Cash below zero is a deposit you haven't entered yet. On the total it counts as money that arrived when it was spent, and filling it later isn't new money.
+- **Negative cash.** Cash below zero is a deposit you haven't entered yet. On the total it counts as money that arrived when it was spent, at that day's rate, and filling it later isn't new money.
 - **Benchmarks.** Each one replays the same money into the yardstick from the day it arrived, a comparison called a shadow. The ranked list and the chart show what that would be worth, in money.
 - **Cash.** Over a period it shows what its currency did. Since purchase it uses its own lots, at the rate each one arrived. In its own currency it shows no return, so dollars read a dash in the USD view and lira in the TRY view.
 - **Gain in money.** The total's gain is the value now, minus the value at the start of the period and the money that came in since. A holding's unrealized P&L is value minus cost basis.

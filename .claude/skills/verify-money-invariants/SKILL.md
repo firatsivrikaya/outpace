@@ -1,6 +1,6 @@
 ---
 name: verify-money-invariants
-description: Check Outpace's money invariants on the real code, on generated made-up histories. Use before finishing any change to server/ledger.ts, server/report.ts, server/outpace.ts, server/series.ts or server/money.ts, when a return, lot, cost basis, total or gain looks wrong, or for "verify the ledger", "check the invariants", "can a return go below -100%".
+description: Check Outpace's money invariants on the real code, on generated made-up histories. Use before finishing any change to server/ledger.ts, server/report.ts, server/positions.ts, server/benchmarks.ts, server/returns.ts, server/outpace.ts, server/series.ts or server/money.ts, when a return, lot, cost basis, total or gain looks wrong, or for "verify the ledger", "check the invariants", "can a return go below -100%".
 ---
 
 # Verify the money invariants
@@ -16,17 +16,17 @@ Run the check if you changed anything in the coverage table, or anything these f
 | Check | Covers |
 | --- | --- |
 | E1, E2 | `server/ledger.ts`: `expand`, `need`, `grossOf` |
-| R1, R1-lag | `server/report.ts`: `buildReport` (`timeWeighted`, `sinceBought`, `lotsPerYear`, `currencyMove`, `retIn`) |
-| R3 | `timeWeighted`, `carriedOnDay` |
-| L1, L2, L3-lag, L4 | `server/report.ts`: `positions`, `buysFirst`, `grow`, `overdrawn`, `qtyOnDay` |
-| H1, H2 | `buildReport` `holdings`, `valueOnDay`; `server/money.ts`: `converter`; `server/series.ts`: `at`, `pricedDay` |
-| G1, G2, G3 | `buildReport` `flowsOnKey`, `against`, `moved`; `server/ledger.ts`: `inside` |
+| R1, R1-lag | `server/report.ts`: `buildReport` (`timeWeighted`, `gainOnMostAtWork`, `sinceBought`, `lotsPerYear`, `currencyMove`); `server/benchmarks.ts`: `retIn` |
+| R3 | `timeWeighted`, `holdingsFromValuedAt`; `server/returns.ts`: `dayReturn` |
+| L1, L2, L3-lag, L4 | `server/positions.ts`: `positions`, `applyTrade`, `applyCash`, `takeOldest`, `buysFirst`, `splitBasis`; `server/report.ts`: `qtyOn` |
+| H1, H2 | `buildReport` `holdings`, `valueOf`; `server/money.ts`: `converter`; `server/series.ts`: `at`, `pricedDay` |
+| G1, G2, G3 | `buildReport` `flowsOf`, `against`, `moved`; `server/ledger.ts`: `inside` |
 | R2, R4, R5 | `server/outpace.ts`: `yearlyReturn`, `shadow` |
 
-**Sync commit: `4092836`.** This is the commit at which the checks were last confirmed to describe the code. To see what has moved since:
+**Sync commit: `a52ea68`.** This is the commit at which the checks were last confirmed to describe the code. To see what has moved since:
 
 ```
-git diff --stat 4092836 HEAD -- server/ledger.ts server/report.ts server/outpace.ts server/series.ts server/money.ts server/domain.ts server/entries.ts
+git diff --stat a52ea68 HEAD -- server/ledger.ts server/report.ts server/positions.ts server/benchmarks.ts server/returns.ts server/outpace.ts server/series.ts server/money.ts server/domain.ts server/entries.ts shared/view.ts
 ```
 
 Move the sync commit forward only after you confirm that the checks still describe the code at the new commit. `server/entries.ts` is in that list because `scripts/verify-invariants.ts` copies its `heldOn` and `checkHoldings` rules: it can't import them without the feeds and SQLite.
@@ -39,7 +39,7 @@ node --no-warnings scripts/verify-invariants.ts
 
 About 90 seconds. Node 26 runs the TypeScript directly. Same seed, same cases. Options: `--runs 1500`, `--seed 20261101`, `--only R1,L1`, `--depth 3`, `--json`.
 
-- Exit 0: every check passes, or fails only as a known finding.
+- Exit 0: every check passes, or fails only as a known finding. There are none today.
 - Exit 1: a new failure. Stop and read it.
 
 Each failure prints the reason and a shrunk history that `checkHoldings` would accept.
@@ -50,7 +50,7 @@ Then, if you changed a check or a guarded line:
 node --no-warnings scripts/verify-invariants-mutants.ts
 ```
 
-It breaks each guarantee in a throwaway copy under the system temp folder and expects the matching check to go red. `SURVIVED` means a check has gone blind. `STALE` means the mutated source line moved: update its text in `MUTANTS`.
+It breaks each guarantee in a throwaway copy under the system temp folder and expects the matching check to go red. It copies all of `server/` and `shared/`, so a new module needs no change here. `SURVIVED` means a check has gone blind. `STALE` means the mutated source line moved, so update its text in `MUTANTS`. `CRASHED` means the check gave no result.
 
 ## The invariants
 
@@ -60,7 +60,7 @@ It breaks each guarantee in a throwaway copy under the system temp folder and ex
 | E2 | An entry breaking a rule of `expand` is refused. | A NaN or negative quantity reaches every total. |
 | R1 | No return anywhere in a report is below -100% or not a number. | The owner sees something impossible. |
 | R1-lag | The same, on an ex-date before its first post-split price. | Same, for those hours. |
-| R2 | `yearlyReturn` gives null, or a rate in [-99%, 1000%] that solves its equation. | A false yearly rate. |
+| R2 | `yearlyReturn` gives null, or a rate in [-100%, +100,000%] that solves its equation. | A false yearly rate. |
 | R3 | At the close with no fees and never sold out, the chained return equals the price's. | A large deposit waters down a day. |
 | R4 | One flow: `yearlyReturn` is the closed form, or null outside its range. | A rate no bank would give. |
 | R5 | `shadow` is the money in against a flat series, and each amount grown by any other. | Every benchmark comparison is off. |
@@ -76,12 +76,7 @@ It breaks each guarantee in a throwaway copy under the system temp folder and ex
 
 ## Known findings
 
-Listed in `FINDINGS` in `scripts/verify-invariants.ts`. They stay red in the output and don't fail the run. When one is fixed, delete its entry, so a return of the bug fails the run. Don't add an entry to get a run green: a new failure is a finding for the owner.
-
-- **F1 (R1-lag):** buy 10, a 2-for-1 split on 2026-03-11 is stored, sell 15 that day, and that day's price hasn't arrived. `positions` counts the split, `qtyOnDay` doesn't yet, so the holding shows qty -5, value ₺-500 and a return of -300%. With the day's price it is 5 shares, ₺250, 0%.
-- **F2 (L3-lag):** same morning, no sale. Lots hold 20 at an average cost of ₺50, and the row shows 10 at ₺100. `grow` uses `FOREVER`, `qtyOnDay` uses `pricedDay`.
-- **F3 (L4):** `positions` opens a deposit's lot and never closes it. Matured deposits leave the holdings list, so no screen shows it today.
-- **F4 (G3):** `{ kind: 'fee', asset: null }` lowers the portfolio's gain, and its `expense` account has no asset, so `moved` leaves it out.
+`FINDINGS` in `scripts/verify-invariants.ts` is empty. An entry there stays red in the output and doesn't fail the run. When a finding is fixed, delete its entry, so a return of the bug fails the run. Don't add an entry to get a run green, because a new failure is a finding for the owner.
 
 ## Real bug or modeling error?
 
@@ -93,7 +88,7 @@ Never weaken a property to get a pass. If a change is intended, change the check
 
 ## Scope
 
-Checked: the real `expand`, `positions`, `buildReport`, `yearlyReturn`, `shadow`, `converter`, on made-up data only. Random histories have up to 14 entries over 800 days, two stocks and three currencies, every entry kind, splits, late price histories, sparse prices, negative cash and term deposits. The exhaustive part is every day-ordered history up to 3 entries over 8 entry types on 3 days that `checkHoldings` accepts, on one market with a split and a crash to near zero.
+Checked: the real `expand`, `positions`, `buildReport`, `dayReturn`, `yearlyReturn`, `shadow`, `converter`, on made-up data only. Random histories have up to 14 entries over 800 days, two stocks and three currencies, every entry kind, splits, late price histories, sparse prices, negative cash and term deposits. The exhaustive part is every day-ordered history up to 3 entries over 8 entry types on 3 days that `checkHoldings` accepts, on one market with a split and a crash to near zero.
 
 Assumed: prices and rates above zero, except that stock prices may be near zero; entries arrive sorted by day, as `transactions()` in `server/db.ts` returns them, and `positions` relies on that; the history passes `checkHoldings`.
 

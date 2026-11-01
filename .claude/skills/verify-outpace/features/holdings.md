@@ -29,5 +29,5 @@ Preconditions: seed `ledger`.
 
 - On a phone the `Reorder` button is an icon, so find it by name, not text.
 - In Turkish `Reorder` and `Sort` are both `Sırala`. Scope to the card.
-- A row needs a cost basis to count towards unrealized P&L. Cash has none.
+- A row needs a cost basis to count towards unrealized P&L. In the view, a holding's `cost` has `kind` `cash`, which has none, or `deposit` or `position`, which carry `basis`.
 - A closed row has no `Update`. Each step that saves closes the panel, so the next one opens it again.
