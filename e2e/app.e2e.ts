@@ -423,6 +423,14 @@ describe('the overview', () => {
     await page.getByRole('cell', { name: /^Buy/ }).waitFor();
   });
 
+  it('keeps the chart when one deposit dwarfs everything before it', async () => {
+    await app.post('/entries', { kind: 'deposit', day: new Date().toISOString().slice(0, 10), ccy: 'TRY', amount: 1e9 });
+    await open('/');
+    await page.getByRole('radio', { name: '1Y' }).click().catch(() => {});
+    await page.getByRole('img', { name: /Ahead or behind/ }).waitFor();
+    expect(await page.locator('svg[role=img] path[d*=NaN]').count()).toBe(0);
+  });
+
   it('carries choices to another device', async () => {
     await page.goto(app.url);
     await page.getByRole('radio', { name: '$ USD' }).click();

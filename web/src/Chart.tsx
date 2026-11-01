@@ -67,7 +67,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const box = useRef<HTMLDivElement>(null);
   const plot = useId();
   const [width, setWidth] = useState(0);
-  const [at, setAt] = useState<number | null>(null);
+  const [pointer, setAt] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[] | null>(savedOff);
   const [focus, setFocus] = useState<string | null>(null);
 
@@ -79,7 +79,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   }, []);
 
   const invested = chart.lines[ccy].invested;
-  const start = Math.max(0, invested.findIndex((v) => v >= MONEY_THERE * invested[invested.length - 1]));
+  const start = Math.min(Math.max(0, invested.findIndex((v) => v >= MONEY_THERE * invested[invested.length - 1])), Math.max(0, invested.length - 2));
   const days = chart.days.slice(start);
 
   const lines = useMemo(() => {
@@ -110,7 +110,8 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const y = (v: number) => TOP + ((HEIGHT - TOP - BOTTOM) * (high - v)) / (high - low || 1);
   const pathOf = (points: number[]) => points.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const short = (v: number) => new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
-  const dates = [0, Math.round(last / 3), Math.round((2 * last) / 3), last];
+  const dates = [...new Set([0, Math.round(last / 3), Math.round((2 * last) / 3), last])];
+  const at = pointer === null ? null : Math.min(pointer, last);
   const day = at ?? last;
 
   const move = (e: PointerEvent<SVGSVGElement>) => {
@@ -174,7 +175,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                 </g>
               ))}
               {dates.map((i, n) => (
-                <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={n === 0 ? 'start' : n === 3 ? 'end' : 'middle'} className="fill-muted-foreground text-[11px]">
+                <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={n === 0 ? 'start' : n === dates.length - 1 ? 'end' : 'middle'} className="fill-muted-foreground text-[11px]">
                   {f.shortDate(days[i])}
                   {days.length > 60 ? ` ${days[i].slice(2, 4)}` : ''}
                 </text>
