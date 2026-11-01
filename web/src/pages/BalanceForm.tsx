@@ -32,7 +32,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
       if (typed === null) {
         throw new Error(s.update.badNumber);
       }
-      const held = isFund ? { asset: asset ?? undefined } : { ccy: what };
+      const held = asset ? { asset } : isFund ? {} : { ccy: what };
       const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: typed });
       setAmount('');
       onSet();

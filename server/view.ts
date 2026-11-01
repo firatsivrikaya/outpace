@@ -116,7 +116,7 @@ const tickerOf = (a: Asset, home: Ccy) => ({
 
 function periodOf(r: ReturnType<typeof buildReport>, { home, byId }: Scene) {
   return {
-    chart: r.chart,
+    ...(r.chart ? { chart: r.chart } : {}),
     returns: r.returns,
     benchmarks: r.benchmarks,
     holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])),

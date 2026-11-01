@@ -8,7 +8,7 @@ import { at, FLAT, series, type Point } from './series.ts';
 import { yearlyReturn } from './outpace.ts';
 
 const d = (s: string) => s as Day;
-const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
+const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ...(ask === undefined ? {} : { ask }) }));
 const asset = (id: string, unit: Asset['unit']): Asset => ({
   id: id as AssetId,
   market: id.split(':')[0],

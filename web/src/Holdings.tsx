@@ -41,7 +41,9 @@ export const minutesSince = (iso: string | null, now: number) => (iso === null ?
 export const sourceAge = (src: SourceView, now: number, s: Strings, f: Format) =>
   src.state !== 'live' && src.asOf ? s.priceOf(f.shortDate(src.asOf)) : src.fetchedAt && src.state === 'live' ? s.ago(minutesSince(src.fetchedAt, now)!) : s.state[src.state];
 
-function MoveButtons({ up, down, label, s }: { up?: () => void; down?: () => void; label: string; s: Strings }) {
+type Move = (() => void) | undefined;
+
+function MoveButtons({ up, down, label, s }: { up: Move; down: Move; label: string; s: Strings }) {
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <Button variant="ghost" size="icon" className="size-8 md:size-7" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>
@@ -202,7 +204,7 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
   period: Period;
   home: Ccy;
   isOpen: boolean;
-  reorder?: { up?: () => void; down?: () => void };
+  reorder: { up: Move; down: Move } | undefined;
 };
 
 function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, isOpen, now, lang, ccy, s, f, show, onOpen, onChanged, today, sample }: RowProps) {

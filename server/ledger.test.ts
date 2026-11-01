@@ -8,7 +8,7 @@ import { FLAT, series, type Point } from './series.ts';
 
 const d = (s: string) => s as Day;
 const id = (s: string) => s as AssetId;
-const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ask }));
+const pts = (rows: [string, number, number?][]): Point[] => rows.map(([day, bid, ask]) => ({ day: d(day), bid, ...(ask === undefined ? {} : { ask }) }));
 const asset = (s: string, quote: Asset['quote'], unit: Asset['unit']): Asset => ({
   id: id(s),
   market: s.split(':')[0],

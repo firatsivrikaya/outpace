@@ -73,7 +73,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   const top = useRef<HTMLDivElement>(null);
   const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
   const blank = () => {
-    setValues((x) => ({ funding: x.funding, from: x.from, fee: '0', tax: '0' }));
+    setValues((x) => ({ funding: x.funding ?? 'cash', from: x.from ?? 'USD', fee: '0', tax: '0' }));
     setAsset(null);
   };
 
