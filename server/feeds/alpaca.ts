@@ -1,6 +1,6 @@
-import { addDays, parseAssetId, parseDay, type Asset, type Day } from '../domain.ts';
+import { parseAssetId, parseDay, type Asset } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { fetchOk, pullStart, startsAfter, type Feed } from './feed.ts';
 
 // The two funds that stand in for the S&P 500 and the Nasdaq 100.
 // Very short US Treasury bills, which stand in for what idle dollars earn.
@@ -11,8 +11,6 @@ export const dividendsOf = (symbol: string) => `ALPACA:${symbol}:div`;
 export const splitsOf = (symbol: string) => `ALPACA:${symbol}:split`;
 
 const DATA = 'https://data.alpaca.markets';
-// Bars before the oldest day anyone needs, so that day has a close to look back on.
-const MARGIN = 10;
 
 type Bars = { bars?: Record<string, { t: string; c: number }[]>; next_page_token?: string | null };
 type Split = { symbol: string; ex_date: string; new_rate: number; old_rate: number };
@@ -101,8 +99,6 @@ function keys() {
   return { 'APCA-API-KEY-ID': id, 'APCA-API-SECRET-KEY': secret };
 }
 
-const startOf = (days: Day[]) => addDays(days.reduce((min, d) => (d < min ? d : min)), -MARGIN);
-
 export const alpaca: Feed = {
   id: 'alpaca',
   names: { en: 'Alpaca (US stocks)', tr: 'Alpaca (ABD hisseleri)' },
@@ -110,14 +106,13 @@ export const alpaca: Feed = {
   // A Monday close covers a long weekend; the newest bar can trail today by up to four days.
   lag: 4,
   wants({ store, need }) {
-    const first = store.points(closesOf('SPY'))[0]?.day;
     // A stock Alpaca has no bars for is marked missed for the day, so it isn't asked for again every minute.
     const unpriced = need.stocks.some((s) => store.points(closesOf(s)).length === 0 && !store.missed(closesOf(s), need.today));
-    return unpriced || first === undefined || first > startOf([...need.days, need.today]);
+    return unpriced || startsAfter(store, closesOf('SPY'), pullStart(need));
   },
   async pull({ store, fetch, need }) {
     const headers = keys();
-    const start = startOf([...need.days, need.today]);
+    const start = pullStart(need);
     const symbols = symbolsOf(need.stocks).join(',');
 
     let page: string | null | undefined;

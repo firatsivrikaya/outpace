@@ -42,6 +42,8 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
   },
 };
 
+export const fxOf = (store: MarketDb): FxSeries => ({ USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) });
+
 export const pricing = (a: Asset) => PRICES[a.priceSeries] ?? PRICES[a.market];
 
 export const splitsFor = (store: MarketDb, market: string, symbol: string) =>
@@ -68,7 +70,6 @@ export function priceOn(store: MarketDb, ledger: Ledger, asset: AssetId, day: Da
   if (!known || known.market === 'CASH') {
     return null;
   }
-  const fx = { USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) };
-  const s = pricing(known).build(store, fx, known.priceSeries);
+  const s = pricing(known).build(store, fxOf(store), known.priceSeries);
   return s.points.some((p) => p.day <= day) ? at(s, day).bid : null;
 }

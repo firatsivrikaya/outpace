@@ -1,12 +1,10 @@
 import { addDays, msOfDay, type Day } from '../domain.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { earliest, fetchOk, pullStart, startsAfter, type Feed } from './feed.ts';
 import { parseKlines } from './gold.ts';
 
 const cryptoSeriesOf = (symbol: string) => `CRYPTO:${symbol}`;
 
 const PAGE = 1000;
-// A close before the oldest day anyone needs, so that day has a price to look back on.
-const MARGIN = 10;
 
 // Binance's USDT pairs, with USDT standing in for the dollar.
 export const crypto: Feed = {
@@ -14,13 +12,10 @@ export const crypto: Feed = {
   names: { en: 'Crypto (Binance)', tr: 'Kripto (Binance)' },
   ttl: 15 * 60_000,
   lag: 1,
-  wants: ({ store, need }) => {
-    const earliest = need.days.reduce((min, d) => (d < min ? d : min), need.today);
-    return need.crypto.some((s) => (store.points(cryptoSeriesOf(s))[0]?.day ?? '9999') > earliest && !store.missed(cryptoSeriesOf(s), need.today));
-  },
+  wants: ({ store, need }) => need.crypto.some((s) => startsAfter(store, cryptoSeriesOf(s), earliest(need)) && !store.missed(cryptoSeriesOf(s), need.today)),
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
-    const start = addDays(need.days.reduce((min, d) => (d < min ? d : min), need.today), -MARGIN);
+    const start = pullStart(need);
     for (const symbol of need.crypto) {
       let from = start;
       for (;;) {
@@ -28,7 +23,7 @@ export const crypto: Feed = {
         const points = parseKlines(await (await fetchOk(fetch, url)).json());
         store.putPoints(cryptoSeriesOf(symbol), points);
         // A coin that started after the ledger's first day can't go back further, so don't keep asking.
-        if ((store.points(cryptoSeriesOf(symbol))[0]?.day ?? '9999') > start) {
+        if (startsAfter(store, cryptoSeriesOf(symbol), start)) {
           store.putMiss(cryptoSeriesOf(symbol), need.today);
         }
         if (points.length < PAGE) {

@@ -1,6 +1,6 @@
 import { addDays, dayOfMs, msOfDay, type Day } from '../domain.ts';
 import { at, series, type Point, type Series } from '../series.ts';
-import { fetchOk, type Feed } from './feed.ts';
+import { earliest, fetchOk, startsAfter, type Feed, type Need } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
 // Pure gold in each product, per piece or per gram. Coins are 22 karat (22/24 fine) at their minted weight.
@@ -43,21 +43,17 @@ export function goldSeries(id: string, xau: Point[], usdtry: Series): Series {
   );
 }
 
-const startOf = (days: Day[]) => days.reduce((min, d) => (d < min ? d : min), days[0] ?? PAXG_SINCE);
+const wantedFrom = (need: Need) => (earliest(need) < PAXG_SINCE ? PAXG_SINCE : earliest(need));
 
 export const binance: Feed = {
   id: 'binance',
   names: { en: 'Ounce (PAXG)', tr: 'Ons (PAXG)' },
   ttl: 60 * 60_000,
   lag: 1,
-  wants({ store, need }) {
-    const first = store.points(XAU_SERIES)[0]?.day;
-    const start = startOf(need.days);
-    return first === undefined || (first > start && first > PAXG_SINCE);
-  },
+  wants: ({ store, need }) => startsAfter(store, XAU_SERIES, wantedFrom(need)),
   async pull({ store, fetch, need }) {
     const stored = store.points(XAU_SERIES);
-    const wanted = startOf(need.days) < PAXG_SINCE ? PAXG_SINCE : startOf(need.days);
+    const wanted = wantedFrom(need);
     let from = stored.length > 0 && stored[0].day <= wanted ? stored.at(-1)!.day : wanted;
     let last: Day | null = null;
     for (;;) {

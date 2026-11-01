@@ -7,7 +7,7 @@ import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { bist, parseBist } from './feeds/bist.ts';
 import { feedsAt, latestPrice, quotes, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
-import { refresh, stateOf, type Need } from './feeds/feed.ts';
+import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from './feeds/feed.ts';
 import { goldSeries, parseKlines } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
@@ -158,6 +158,27 @@ describe('benchmarks', () => {
     );
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
     expect(at(tr, d('2026-01-03')).bid).toBeCloseTo((1.01 * 99) / 98, 12);
+  });
+});
+
+describe('where a pull starts', () => {
+  const need: Need = { today: d('2026-10-29'), days: [d('2026-03-10'), d('2026-01-20')], funds: [], stocks: [], bist: [], crypto: [] };
+
+  it('starts at the oldest day asked for, or today when nothing older is', () => {
+    expect(earliest(need)).toBe('2026-01-20');
+    expect(earliest({ ...need, days: [] })).toBe('2026-10-29');
+  });
+
+  it('reaches ten days further back, so the oldest day has a close before it', () => {
+    expect(pullStart(need)).toBe('2026-01-10');
+  });
+
+  it('counts a series with no points as starting too late', () => {
+    const store = openMarket(':memory:');
+    expect(startsAfter(store, 'X', d('2026-01-02'))).toBe(true);
+    store.putPoints('X', [{ day: d('2026-01-02'), bid: 1 }]);
+    expect(startsAfter(store, 'X', d('2026-01-02'))).toBe(false);
+    expect(startsAfter(store, 'X', d('2026-01-01'))).toBe(true);
   });
 });
 

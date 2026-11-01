@@ -50,6 +50,17 @@ export interface Feed {
   pull(p: Pull): Promise<Day | null>;
 }
 
+// Points before the oldest day anyone needs, so that day has a price to look back on.
+const MARGIN = 10;
+
+export const earliest = (need: Need) => need.days.reduce((min, d) => (d < min ? d : min), need.today);
+export const pullStart = (need: Need) => addDays(earliest(need), -MARGIN);
+
+export function startsAfter(store: MarketDb, id: string, day: Day) {
+  const first = store.points(id)[0]?.day;
+  return first === undefined || first > day;
+}
+
 const RETRY_AFTER = 60_000;
 // How many days past its usual lag a working source can be before it counts as behind: long holidays fit inside this.
 const OVERDUE = 10;
