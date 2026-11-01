@@ -185,6 +185,11 @@ describe('keeping the history possible', () => {
     expect(() => addEntry(market, ledger, cash('deposit', 'TRY', '0202-01-05'), 'c')).toThrow('between');
   });
 
+  it('refuses a deposit that runs past ten years', () => {
+    const { market, ledger } = setup();
+    expect(() => addEntry(market, ledger, { kind: 'depositOpen', day: '2026-01-05', ccy: 'TRY', amount: 100, rate: 0.4, tax: 0, matures: '9999-01-01', funding: 'external' }, 'c')).toThrow('ten years');
+  });
+
   it('refuses a blank or missing balance instead of reading it as zero', () => {
     const { market, ledger } = setup();
     for (const amount of ['', '   ', false, [], null, undefined, NaN, Infinity]) {

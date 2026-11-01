@@ -41,7 +41,7 @@ The shadow takes the same money, moved on the same days, and holds it in a serie
 
 ```
 worth = v0 · S(t1)/S(t0) + Σ fᵢ · S(t1)/S(tᵢ)
-ahead = (v1 − worth) / capital at work
+gain against the yardstick = v1 − worth
 ```
 
 A yardstick is a currency plus a series:
@@ -68,15 +68,14 @@ The return yardsticks are each measured in their own currency. Benchmark verdict
 
 | Scope and period | Method | Why |
 |---|---|---|
-| Total, since purchase | Gain against the shadow, over the money at work | Answers "did my money, moved when I moved it, beat X?" |
-| Total, shorter period | `timeWeighted` | A large deposit otherwise waters down what was already invested. |
+| Total, since purchase | `yearlyReturn` with a year of history, else `timeWeighted` | Answers "did my money, moved when I moved it, beat X?" |
 | Holding, since purchase | `sinceBought`: open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing: real trades gave +619.7%. |
-| Holding, shorter period | `timeWeighted` | The same reason. |
+| Holding or total, shorter period | `timeWeighted` | The same reason, and a large deposit otherwise waters down what was already invested. |
 | Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. |
 
 `timeWeighted` chains the days between flows, with marks at `day − 1` and `day`, and new money joins at the end of its day. The gain in money is always `v1 − worth`, so it's the same whichever percentage is shown.
 
-With a year of history, the total since purchase and its benchmark verdicts are `yearlyReturn()`, the IRR of the flows, each grown by the yardstick first. Otherwise those figures divide the gain by `capitalAtWork()`: each flow counts for the share of the window it was in, grown by the yardstick. `v1 / worth − 1` was the earlier form. It divides by what's left, so taking out three quarters of a portfolio turned a true 20% into 200%, and it let a deposit made yesterday hide the gain on everything before it.
+With a year of history, the total since purchase and its benchmark verdicts also carry `yearlyReturn()`, the IRR of the flows, each grown by the yardstick first. Every other percentage on the total, and every benchmark verdict, is `timeWeighted()`, chained in the display currency with the yardstick converted at each day's rate. `v1 / worth − 1` was the first form. It divides by what's left, so taking out three quarters of a portfolio turned a true 20% into 200%.
 
 ### Flows are whatever crosses the scope's boundary
 

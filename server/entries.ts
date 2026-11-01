@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
+import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
 import { grownBy } from './report.ts';
@@ -90,6 +90,9 @@ function checkEntry(market: MarketDb, t: Txn, others: Txn[]) {
   checkCcy(t.ccy);
   if (t.kind === 'convert') {
     checkCcy(t.from);
+  }
+  if (t.kind === 'depositOpen' && t.matures > addMonths(t.day, 120)) {
+    throw new Error('A deposit can run for ten years at most');
   }
   const asset = assetOf(t);
   if (asset && !isKnown(market, asset) && !CREATED_ON_USE.includes(asset.split(':')[0])) {

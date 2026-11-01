@@ -15,7 +15,6 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
-- **Fair benchmark comparison over short periods:** "ahead" and "behind" over a week or a month still use the money at work, not a chained return.
 - **Bad-price check and interest on cash:** both are under Parked with their details.
 - **Install as an app** on phone and desktop, and an offline copy. `PRODUCT.md` promises both.
 - **Annualized returns on holdings:** the total has them now, and single holdings don't.

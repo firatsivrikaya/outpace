@@ -15,6 +15,10 @@ export function parseNumber(text: string, lang: Lang) {
   let decimal: string | null;
   if (dots > 0 && commas > 0) {
     decimal = t.lastIndexOf(',') > t.lastIndexOf('.') ? ',' : '.';
+    const whole = t.slice(0, t.lastIndexOf(decimal));
+    if (whole.includes(decimal) || !GROUPED.test(whole)) {
+      return null;
+    }
   } else if (dots + commas === 0) {
     decimal = null;
   } else if ((dots > 1 || commas > 1 || (dots > 0 ? '.' : ',') !== local) && GROUPED.test(t)) {

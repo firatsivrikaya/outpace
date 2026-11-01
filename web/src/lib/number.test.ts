@@ -28,7 +28,7 @@ describe('reading a typed number', () => {
     expect(parseNumber(text, 'en')).toBe(n);
   });
 
-  it.each(['', '   ', 'abc', '1,2,3', '1.2.3', '--1', '12a', '.', ','])('refuses %j', (text) => {
+  it.each(['', '   ', 'abc', '1,2,3', '1.2.3', '--1', '12a', '.', ',', '1.2,3', '12,345.678,9'])('refuses %j', (text) => {
     expect(parseNumber(text, 'tr')).toBeNull();
     expect(parseNumber(text, 'en')).toBeNull();
   });

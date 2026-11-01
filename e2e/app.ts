@@ -1,10 +1,20 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer, type AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
-let nextPort = 8850;
+// A port nothing holds, so a run can never talk to a server it didn't start.
+function freePort() {
+  return new Promise<number>((done) => {
+    const probe = createServer();
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as AddressInfo;
+      probe.close(() => done(port));
+    });
+  });
+}
 
 const buildOnce = (() => {
   let dir = '';
@@ -29,11 +39,15 @@ export interface App {
 export async function startApp(): Promise<App> {
   const web = buildOnce();
   const data = mkdtempSync(join(tmpdir(), 'outpace-data-'));
-  const port = nextPort++;
+  const port = await freePort();
   const server = spawn('node', ['--import', join(ROOT, 'e2e/fake-fetch.ts'), join(ROOT, 'server/index.ts')], {
     cwd: web,
     env: { ...process.env, PORT: String(port), OUTPACE_DATA: join(data, 'data'), OUTPACE_BACKUPS: join(data, 'backups') },
     stdio: 'ignore',
+  });
+  let exited = false;
+  server.on('exit', () => {
+    exited = true;
   });
   const url = `http://localhost:${port}`;
   const view = () => fetch(`${url}/api/v1/view`);
@@ -42,7 +56,7 @@ export async function startApp(): Promise<App> {
     if (ok) {
       break;
     }
-    if (i > 100) {
+    if (exited || i > 100) {
       throw new Error('The test server did not start');
     }
     await new Promise((r) => setTimeout(r, 100));

@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, US_MARKETS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
 import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
@@ -20,6 +20,9 @@ import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
 function lostAsset(id: AssetId): Asset[] {
   const [market, symbol] = id.split(':');
+  if (US_MARKETS.includes(market)) {
+    return [{ id, market, symbol, quote: 'USD', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: closesOf(symbol) }];
+  }
   return CREATED_ON_USE.includes(market) ? [{ id, market, symbol, quote: 'TRY', unit: 'share', names: { en: symbol, tr: symbol }, priceSeries: id }] : [];
 }
 

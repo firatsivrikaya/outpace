@@ -2,7 +2,7 @@ import { BALANCE, addDays, addMonths, type Asset, type AssetId, type Ccy, type D
 import { depositAsset, expand, inside, type Posting, type Scope } from './ledger.ts';
 import type { ChartLines, ChartView, Measured, Money, Names, SaleView, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
-import { capitalAtWork, shadow, yearlyReturn, type Flow } from './outpace.ts';
+import { shadow, yearlyReturn, type Flow } from './outpace.ts';
 import { at, FLAT, series, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
@@ -58,10 +58,17 @@ export function buildReport(
 ) {
   const { t0, t1 } = windowOf(period, today, txns);
   const convert = converter(market.fx, home);
-  const postings = txns.flatMap(expand);
-  const quote = (a: Asset, day: Day) => at(market.prices.get(a.id)!, day);
-  // A stock can be held before its first price arrives. It stays out of the totals, and the view says so.
-  const hasPrice = (a: Asset, day: Day) => (market.prices.get(a.id)?.points[0]?.day ?? '9999') <= day;
+  // A holding with no price at all stays out of everything, the money that bought it included, or it reads as a loss.
+  const priced = (id: AssetId) => (market.prices.get(id)?.points[0]?.day ?? '9999') <= t1;
+  const counted = txns.filter((t) => !('asset' in t) || !t.asset || priced(t.asset));
+  const postings = counted.flatMap(expand);
+  // Before a price history starts, as with a fund older than TEFAS's five years, its first price is the best known.
+  const quote = (a: Asset, day: Day) => {
+    const s = market.prices.get(a.id)!;
+    return at(s, day < s.points[0].day ? s.points[0].day : day);
+  };
+  // A stock can be held before any price arrives. It stays out of the totals, and the view says so.
+  const hasPrice = (a: Asset) => priced(a.id);
 
   // A yardstick that starts after the first thing it would be compared with can't measure it. Its column stays empty
   // rather than failing the whole view.
@@ -102,7 +109,7 @@ export function buildReport(
         return sum;
       }
       const q = qtyOn(a.id, day);
-      return Math.abs(q) < DUST || !hasPrice(a, day) ? sum : sum + convert(q * quote(a, day).bid, a.quote, ccy, day);
+      return Math.abs(q) < DUST || !hasPrice(a) ? sum : sum + convert(q * quote(a, day).bid, a.quote, ccy, day);
     }, 0);
   });
   const valueOf = (scope: Scope, day: Day, ccy: Ccy) => valueOnDay(`${scope.kind === 'asset' ? scope.id : ''}|${day}|${ccy}`);
@@ -114,11 +121,8 @@ export function buildReport(
 
   const against = (scope: Scope, ccy: Ccy, s: Series) => {
     const flows = flowsOf(scope, ccy);
-    const v0 = valueOf(scope, t0, ccy);
-    const v1 = valueOf(scope, t1, ccy);
-    const worth = shadow(flows, v0, t0, t1, s);
-    const capital = capitalAtWork(flows, v0, t0, t1, s);
-    return { v1, worth, capital, measured: { ret: capital > 0 ? (v1 - worth) / capital : null, gain: v1 - worth } as Measured };
+    const worth = shadow(flows, valueOf(scope, t0, ccy), t0, t1, s);
+    return { worth, gain: valueOf(scope, t1, ccy) - worth };
   };
 
   // What was invested did this, chained from one day money moved to the next. Dividing by the money still
@@ -151,7 +155,7 @@ export function buildReport(
   };
 
   const held =
-    period === 'all' ? positions(assets, txns, convert, [...new Set([home, 'USD', ...display])], market.splits, t1) : new Map<AssetId, Position>();
+    period === 'all' ? positions(assets, counted, convert, [...new Set([home, 'USD', ...display])], market.splits, t1) : new Map<AssetId, Position>();
 
   // Since purchase, a holding is what brokers show: the open lots against what they cost. In other periods, and for
   // cash, which has no lots, it is what the holding did over the window.
@@ -164,6 +168,9 @@ export function buildReport(
   // Over a window, cash does what its currency did. Chaining it fails: a balance that keeps passing through zero
   // has nothing to compound.
   const currencyMove = (id: AssetId, ccy: Ccy, s: Series) => {
+    if (s.points[0].day > t0) {
+      return null;
+    }
     const quote = assets.find((a) => a.id === id)!.quote;
     return (convert(1, quote, ccy, t1) * at(s, t0).bid) / (convert(1, quote, ccy, t0) * at(s, t1).bid) - 1;
   };
@@ -176,15 +183,13 @@ export function buildReport(
   };
 
   const returnsOf = (scope: Scope) => {
-    const measure = (ccy: Ccy, s: Series) => {
-      const { measured } = against(scope, ccy, s);
+    const measure = (ccy: Ccy, s: Series): Measured => {
+      const { gain } = against(scope, ccy, s);
       if (scope.kind === 'asset') {
-        return { ...measured, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) };
+        return { gain, ret: sinceBought(scope.id, ccy, s) ?? windowReturn(scope.id, ccy, s) };
       }
-      if (period !== 'all') {
-        return { ...measured, ret: timeWeighted(scope, ccy, s) };
-      }
-      return yearLong ? { ...measured, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) } : measured;
+      const chained = { gain, ret: timeWeighted(scope, ccy, s) };
+      return period === 'all' && yearLong ? { ...chained, perYear: yearlyReturn(flowsOf(scope, ccy), valueOf(scope, t1, ccy), t1, s) } : chained;
     };
     const afterInflation = (ccy: Ccy, s: Series | undefined) => (reaches(s) ? { ...measure(ccy, s), estimated: at(s, t1).estimated } : { ret: null, gain: 0, estimated: true });
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: afterInflation(home, market.cpi), realUsd: afterInflation('USD', market.usCpi) };
@@ -197,12 +202,12 @@ export function buildReport(
     if (ccy === b.ccy) {
       return b.series;
     }
-    const days = [...new Set([firstDay, t1, ...flowsOf(all, ccy).map((f) => f.day)])];
+    const days = [...new Set([firstDay, t1, ...flowsOf(all, ccy).flatMap((f) => [addDays(f.day, -1), f.day])])].filter((day) => day >= firstDay);
     return series('step', days.map((day) => ({ day, bid: convert(at(b.series, day).bid, b.ccy, ccy, day) })));
   };
   // Negative cash stays on the list: it means a deposit is missing, and hiding it would inflate the returns.
   const holdings = assets
-    .filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && hasPrice(a, t1))
+    .filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && hasPrice(a))
     .map((a) => {
       const qty = qtyOn(a.id, t1);
       const { bid, ask } = quote(a, t1);
@@ -269,10 +274,10 @@ export function buildReport(
       }
       const { worth } = against(all, b.ccy, b.series);
       const inCcy = (ccy: Ccy) => yardstickIn(b, ccy);
-      // The benchmark's money, valued today in a display currency, against the same money kept in that currency.
+      // What the yardstick itself did over the window, seen from a display currency.
       const retIn = (ccy: Ccy) => {
-        const { worth: base, capital } = against(all, ccy, FLAT);
-        return capital > 0 ? (convert(worth, b.ccy, ccy, t1) - base) / capital : null;
+        const s = inCcy(ccy);
+        return at(s, t1).bid / at(s, firstDay).bid - 1;
       };
       const yearly =
         period === 'all' && yearLong
@@ -285,13 +290,15 @@ export function buildReport(
         id: b.id,
         names: b.names,
         ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
-        ahead: Object.fromEntries(display.map((c) => [c, against(all, c, inCcy(c)).measured.ret])),
+        ahead: Object.fromEntries(display.map((c) => [c, timeWeighted(all, c, inCcy(c))])),
         estimated: at(b.series, t1).estimated,
         ...yearly,
       };
     }),
     holdings,
-    unpriced: assets.filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && !hasPrice(a, t1)).map((a) => a.symbol),
+    unpriced: [...new Set(txns.flatMap((t) => ('asset' in t && t.asset && !priced(t.asset) ? [t.asset] : [])))]
+      .filter((id) => Math.abs(txns.filter((t) => 'asset' in t && t.asset === id).flatMap(expand).reduce((q, p) => (p.account.kind === 'holding' && p.account.of === id ? q + p.qty : q), 0)) >= DUST)
+      .map((id) => id.split(':')[1]),
   };
 }
 
