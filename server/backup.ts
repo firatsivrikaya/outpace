@@ -12,7 +12,7 @@ export function backUp(files: Record<string, { backup(to: string): void }>, dir:
     return;
   }
   mkdirSync(dir, { recursive: true });
-  // A crash on any day leaves a partial behind, and it holds a copy of the ledger.
+  // A crash or a failed copy on any day leaves a partial behind, and it holds a copy of the ledger.
   for (const name of readdirSync(dir).filter((n) => n.endsWith('.partial'))) {
     rmSync(join(dir, name), { recursive: true });
   }
@@ -20,23 +20,20 @@ export function backUp(files: Record<string, { backup(to: string): void }>, dir:
   mkdirSync(partial);
   const failures: unknown[] = [];
   for (const [name, db] of Object.entries(files)) {
-    // One file failing mustn't cost the others their copy. What failed is reported, and tomorrow tries again.
+    // One file failing mustn't cost the others their copy. It stays in the partial, what failed is reported, and the
+    // next pass tries every file again.
     try {
       db.backup(join(partial, name));
     } catch (e) {
       failures.push(e);
     }
   }
-  if (failures.length === Object.keys(files).length) {
-    rmSync(partial, { recursive: true });
+  if (failures.length > 0) {
     throw failures[0];
   }
   renameSync(partial, done);
   const days = readdirSync(dir).filter((name) => A_DAY.test(name)).sort();
   for (const old of days.slice(0, -KEEP)) {
     rmSync(join(dir, old), { recursive: true });
-  }
-  if (failures.length > 0) {
-    throw failures[0];
   }
 }
