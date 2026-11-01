@@ -4,7 +4,6 @@ import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
 import { stateOf } from './feeds/feed.ts';
-import { goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
@@ -15,6 +14,7 @@ import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
 import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
 import { at, FLAT, screened, series, totalReturn } from './series.ts';
+import { VIEW_VERSION } from '../shared/view.ts';
 import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
@@ -163,6 +163,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   };
 
   return {
+    version: VIEW_VERSION,
     today,
     sample: false,
     home,

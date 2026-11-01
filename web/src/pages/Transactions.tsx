@@ -41,6 +41,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   // A new ledger has nothing to read yet, so the first thing to do is add something.
   const shownForm = form ?? (entries?.length === 0 ? 'entry' : null);
   const changed = () => {
+    setForm(shownForm);
     load();
     onChange();
   };

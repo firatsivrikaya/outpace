@@ -37,12 +37,9 @@ export interface BenchmarkView {
   names: Names;
   // The benchmark's own return on the same money, shown in either display currency.
   ret: Record<Ccy, number | null>;
-  // How far the portfolio is ahead of it, with both sides in each display currency.
-  ahead: Record<Ccy, number | null>;
   worth: Record<Ccy, number | null>;
-  // The same two as yearly rates, under the same condition as Measured.perYear.
+  // Its own yearly rate, under the same condition as Measured.perYear.
   retPerYear?: Record<Ccy, number | null>;
-  aheadPerYear?: Record<Ccy, number | null>;
   estimated: boolean;
 }
 
@@ -209,7 +206,11 @@ export interface Order {
   holdings: string[];
 }
 
+// Raise this when a change to View would break a saved copy, so an offline device waits instead of crashing.
+export const VIEW_VERSION = 2;
+
 export interface View {
+  version: number;
   today: string;
   sample: boolean;
   home: Ccy;

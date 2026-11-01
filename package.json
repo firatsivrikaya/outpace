@@ -11,6 +11,9 @@
     "test": "vitest run",
     "start": "vite build && node server/index.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "verify:money": "node --no-warnings scripts/verify-invariants.ts",
+    "verify:app": "node .claude/skills/verify-outpace/scripts/verify.ts run",
+    "restart": "sh scripts/restart.sh",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

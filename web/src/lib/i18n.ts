@@ -135,7 +135,7 @@ const tr = {
     min < 1 ? 'az önce' : min < 60 ? `${Math.round(min)} dk önce` : min < 1440 ? `${Math.round(min / 60)} sa önce` : `${Math.round(min / 1440)} gün önce`,
   priceOf: (date: string) => `${date} fiyatı`,
   // One line per source that is not live, naming what it means for the prices shown.
-  notice: (state: Freshness, name: string, ago: string, date: string) =>
+  notice: (state: Freshness, name: string, _ago: string, date: string) =>
     state === 'failed'
       ? `${name} yanıt vermiyor. Fiyatlar ${date} tarihli.`
       : state === 'stale'
@@ -316,7 +316,7 @@ const en: typeof tr = {
   ago: (min: number) =>
     min < 1 ? 'just now' : min < 60 ? `${Math.round(min)} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} d ago`,
   priceOf: (date: string) => `${date} price`,
-  notice: (state: Freshness, name: string, ago: string, date: string) =>
+  notice: (state: Freshness, name: string, _ago: string, date: string) =>
     state === 'failed'
       ? `${name} is not answering. Prices are from ${date}.`
       : state === 'stale'

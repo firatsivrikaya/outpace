@@ -1,7 +1,7 @@
 import type { MarketDb } from '../db.ts';
 import { addDays, msOfDay, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, UA, type Feed, type Need } from './feed.ts';
+import { fetchOk, keepGoing, UA, type Feed, type Need } from './feed.ts';
 
 export const FX_SERIES = { USD: 'FX:USDTRY', EUR: 'FX:EURTRY' } as const;
 // A bulletin is never more than a long holiday away, so a walk back stops after this many days.
@@ -83,24 +83,31 @@ function wantedDays(s: MarketDb, need: Need) {
 
 export async function fetchRates(s: MarketDb, fetch: typeof globalThis.fetch, days: Day[], budget = Infinity) {
   const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
+  const failures = keepGoing();
+  const failed = new Set<Day>();
   let asked = 0;
   for (const day of days) {
-    for (let d = unknownFor(s, known, day); d !== null && asked < budget; d = unknownFor(s, known, day)) {
+    for (let d = unknownFor(s, known, day); d !== null && asked < budget && !failed.has(d); d = unknownFor(s, known, day)) {
       asked++;
-      const res = await fetch(archiveUrl(d), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
+      const url = archiveUrl(d);
+      const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
       if (res.status === 404) {
         s.putMiss(FX_SERIES.USD, d);
         continue;
       }
-      if (!res.ok) {
-        throw new Error(`${archiveUrl(d)} answered ${res.status}`);
+      const b = await failures.attempt(res.ok ? res.text().then(parseTcmb) : Promise.reject(new Error(`${url} answered ${res.status}`)));
+      if (b === null) {
+        failed.add(d);
+        continue;
       }
-      const b = parseTcmb(await res.text());
       store(s, b);
       known.add(b.day);
-      known.add(d);
+      if (b.day !== d) {
+        s.putMiss(FX_SERIES.USD, d);
+      }
     }
   }
+  failures.rethrow();
 }
 
 export const tcmb: Feed = {

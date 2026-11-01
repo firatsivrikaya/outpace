@@ -1,7 +1,10 @@
 import type { AssetView, EntryView, Limits, Order, Targets } from '../../../shared/view.ts';
+import { refusal } from './refusals.ts';
+
+const WRITE_WAIT = 10_000;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, init).catch(() => null);
+  const res = await fetch(`/api/v1${path}`, init?.method ? { ...init, signal: AbortSignal.timeout(WRITE_WAIT) } : init).catch(() => null);
   // A proxy answers 502 when the app behind it is off, which is the same as no answer.
   if (res === null || res.status === 502) {
     throw new Error(document.documentElement.lang === 'tr' ? 'Sunucuya ulaşılamıyor. Hiçbir şey kaydedilmedi.' : 'Can’t reach the server. Nothing was saved.');
@@ -10,7 +13,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     // The ledger names the entry for its log; a person only needs what was wrong.
     const message = (body.error ?? `The server answered ${res.status}`).replace(/^Entry \S+: /, '');
-    throw new Error(message[0].toUpperCase() + message.slice(1));
+    throw new Error(refusal(message[0].toUpperCase() + message.slice(1)));
   }
   return body;
 }

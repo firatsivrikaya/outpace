@@ -39,7 +39,7 @@ export function yearlyReturn(flows: Flow[], v1: number, t1: Day, s: Series) {
   const signs = rates.map(shortBy);
   const crossings = rates.slice(1).flatMap((rate, i) => (Math.sign(signs[i]) !== Math.sign(signs[i + 1]) ? [[rates[i], rate]] : []));
   if (crossings.length !== 1) {
-    return v1 <= 0 && points.every((p) => p.amount >= 0) ? LOWEST : null;
+    return v1 === 0 && points.every((p) => p.amount >= 0) ? LOWEST : null;
   }
   let [low, high] = crossings[0];
   for (let i = 0; i < 100; i++) {

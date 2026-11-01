@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { View } from '../../../shared/view.ts';
+import { VIEW_VERSION, type View } from '../../../shared/view.ts';
 
 const EVERY = 60_000;
 const RETRY = 5_000;
@@ -22,8 +22,13 @@ export function useView() {
       const res = await fetch('/api/v1/view', { headers: etag.current ? { 'If-None-Match': etag.current } : {} });
       if (res.ok) {
         etag.current = res.headers.get('ETag') ?? '';
-        setView((await res.json()) as View);
+        const fresh = (await res.json()) as View;
         const saved = res.headers.get('X-Saved-At');
+        if (fresh.version !== VIEW_VERSION) {
+          timer.current = setTimeout(load, RETRY);
+          return;
+        }
+        setView(fresh);
         setSavedAt(saved ? Number(saved) : null);
         wait = saved ? RETRY : EVERY;
       } else if (res.status === 503) {

@@ -35,22 +35,27 @@ export const tefas: Feed = {
     const newest: Day[] = [];
     const failures = keepGoing();
     for (const fund of need.funds) {
-      const body: unknown = await failures.attempt(
+      const answer = await failures.attempt(
         fetchOk(fetch, URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
-        }).then((res) => res.json()),
+        })
+          .then((res) => res.json())
+          .then((body: unknown) => {
+            const empty = ((body as { resultList?: unknown[] | null }).resultList ?? []).length === 0;
+            return { body, points: empty ? [] : parseTefas(body) };
+          }),
       );
-      if (body === null) {
+      if (answer === null) {
         continue;
       }
+      const { body, points } = answer;
       // A mistyped or closed fund answers with nothing. It shows as unpriced, and the others still update.
-      if (((body as { resultList?: unknown[] | null }).resultList ?? []).length === 0) {
+      if (points.length === 0) {
         store.putMiss(seriesOf(fund), need.today);
         continue;
       }
-      const points = parseTefas(body);
       store.putPoints(seriesOf(fund), points);
       // A fund is known by its code until TEFAS has answered for it, which also proves the code is real.
       const id = parseAssetId(seriesOf(fund));

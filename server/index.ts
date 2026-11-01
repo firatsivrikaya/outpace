@@ -73,6 +73,14 @@ async function bodyOf(req: IncomingMessage) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+async function objectBody(req: IncomingMessage) {
+  const body: unknown = JSON.parse(await bodyOf(req));
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new Error('Expected an object');
+  }
+  return body as Record<string, unknown>;
+}
+
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -90,7 +98,8 @@ function serveWeb(path: string, res: ServerResponse) {
   const file = wanted.startsWith(WEB + sep) && existsSync(wanted) && statSync(wanted).isFile() ? wanted : join(WEB, 'index.html');
   if (!existsSync(file)) {
     res.writeHead(503, { 'Content-Type': 'text/plain' });
-    return res.end('The web app is not built. Run npm start.');
+    res.end('The web app is not built. Run npm start.');
+    return;
   }
   const decidesWhatRuns = file.endsWith('sw.js') || file.endsWith('index.html');
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', ...(decidesWhatRuns ? { 'Cache-Control': 'no-cache' } : {}) });
@@ -129,12 +138,12 @@ createServer(async (req, res) => {
       return send(res, 200, entriesOf(ledger));
     }
     if (route === 'POST /api/v1/entries') {
-      const t = addEntry(market, ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
+      const t = addEntry(market, ledger, await objectBody(req), `manual:${randomUUID()}`);
       void schedule();
       return send(res, 201, t);
     }
     if (route === 'POST /api/v1/balance') {
-      const body = JSON.parse(await bodyOf(req)) as Record<string, unknown>;
+      const body = await objectBody(req);
       if (typeof body.asset === 'string' && priceOn(market, ledger, parseAssetId(body.asset), parseDay(String(body.day))) === null) {
         await fetchPrices(market, parseAssetId(body.asset), parseDay(String(body.day)));
       }
@@ -155,19 +164,19 @@ createServer(async (req, res) => {
       return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/price') {
-      setPrice(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
+      setPrice(ledger, await objectBody(req));
       return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/ui') {
-      setUi(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
+      setUi(ledger, await objectBody(req));
       return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/targets') {
-      setTargets(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
+      setTargets(ledger, await objectBody(req));
       return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/limits') {
-      setLimits(ledger, JSON.parse(await bodyOf(req)) as Record<string, unknown>);
+      setLimits(ledger, await objectBody(req));
       return send(res, 200, {});
     }
     if (route === 'PUT /api/v1/order') {
@@ -176,7 +185,7 @@ createServer(async (req, res) => {
     }
     if (req.method === 'PUT' && url.pathname.startsWith('/api/v1/entries/')) {
       const old = decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length));
-      const t = editEntry(market, ledger, old, JSON.parse(await bodyOf(req)) as Record<string, unknown>, `manual:${randomUUID()}`);
+      const t = editEntry(market, ledger, old, await objectBody(req), `manual:${randomUUID()}`);
       void schedule();
       return send(res, 200, t);
     }

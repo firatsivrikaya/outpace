@@ -282,7 +282,7 @@ export function buildReport(
       }
       const most = mostAtWork(ccy);
       const moneyIn = flowsOf(all, ccy).reduce((sum, f) => sum + f.amount, 0);
-      return { gain, ret: most > 0 ? gain / (most + worth - moneyIn) : null };
+      return { gain, ret: most > 0 ? Math.max(gain / (most + worth - moneyIn), -1) : null };
     };
     const afterInflation = (ccy: Ccy, s: Series | undefined) => (reaches(s) ? { ...measure(ccy, s), estimated: at(s, t1).estimated } : { ret: null, gain: 0, estimated: true });
     return { home: measure(home, FLAT), usd: measure('USD', FLAT), real: afterInflation(home, market.cpi), realUsd: afterInflation('USD', market.usCpi) };
@@ -366,7 +366,7 @@ export function buildReport(
     benchmarks: benchmarks.map((b) => {
       const nothing = Object.fromEntries(display.map((c) => [c, null]));
       if (!reaches(b.series)) {
-        return { id: b.id, names: b.names, ret: nothing, ahead: nothing, worth: nothing, estimated: true };
+        return { id: b.id, names: b.names, ret: nothing, worth: nothing, estimated: true };
       }
       const { worth } = against(all, b.ccy, b.series);
       const inCcy = (ccy: Ccy) => yardstickIn(b, ccy);
@@ -378,7 +378,6 @@ export function buildReport(
       const yearly =
         period === 'all' && yearLong
           ? {
-              aheadPerYear: Object.fromEntries(display.map((c) => [c, yearlyReturn(flowsOf(all, c), valueOf(all, t1, c), t1, inCcy(c))])),
               retPerYear: Object.fromEntries(display.map((c) => [c, yearlyReturn(flowsOf(all, c), convert(worth, b.ccy, c, t1), t1, FLAT)])),
             }
           : {};
@@ -386,7 +385,6 @@ export function buildReport(
         id: b.id,
         names: b.names,
         ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
-        ahead: Object.fromEntries(display.map((c) => [c, timeWeighted(all, c, inCcy(c))])),
         worth: Object.fromEntries(display.map((c) => [c, convert(worth, b.ccy, c, t1)])),
         estimated: at(b.series, t1).estimated,
         ...yearly,
@@ -436,7 +434,8 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   };
   for (const t of txns.filter((x) => x.day <= until).sort(buysFirst)) {
     if (t.kind === 'depositOpen') {
-      open.set(depositAsset(t).id, { trades: [], sales: [], lots: [{ qty: 1, day: t.day, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)) }] });
+      const lots = t.matures <= until ? [] : [{ qty: 1, day: t.day, cost: t.amount, shown: inEach(display, (c) => convert(t.amount, t.ccy, c, t.day)) }];
+      open.set(depositAsset(t).id, { trades: [], sales: [], lots });
       continue;
     }
     if (t.kind !== 'buy' && t.kind !== 'sell') {

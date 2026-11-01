@@ -187,6 +187,13 @@ export function latestPrice(snapshots: (Snapshot | undefined)[]) {
   return newest?.p ?? snapshots[0]?.dailyBar?.c ?? null;
 }
 
+// Yesterday's last trade is yesterday's price, even when it's read today. Dated today it would count as a price from
+// after a split that hasn't traded yet.
+const tradedOn = (snapshots: (Snapshot | undefined)[]) => {
+  const newest = snapshots.flatMap((s) => (s?.latestTrade ? [Date.parse(s.latestTrade.t)] : [])).sort().at(-1);
+  return newest === undefined ? null : parseDay(newYorkClock(newest).date);
+};
+
 // The latest trade for each stock, which is the price a broker shows. Daily closes stay in their own series.
 export const quotes: Feed = {
   id: 'quotes',
@@ -209,9 +216,10 @@ export const quotes: Feed = {
     const feeds = await Promise.all(feedsAt(minute, calendar.length > 0).map(read));
     let priced = false;
     for (const symbol of need.stocks) {
-      const bid = latestPrice(feeds.map((f) => f[symbol]));
+      const snapshots = feeds.map((f) => f[symbol]);
+      const bid = latestPrice(snapshots);
       if (bid !== null && bid > 0) {
-        store.putPoints(liveOf(symbol), [{ day: need.today, bid }]);
+        store.putPoints(liveOf(symbol), [{ day: tradedOn(snapshots) ?? need.today, bid }]);
         priced = true;
       }
     }

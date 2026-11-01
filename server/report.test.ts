@@ -62,7 +62,7 @@ describe('one gram gold buy', () => {
     expect(r.returns.real.gain).toBeCloseTo(10_000, 9);
     expect(r.returns.real.estimated).toBe(false);
     expect(r.benchmarks).toMatchObject([
-      { id: 'cpi', names: cpi.names, ret: { TRY: expect.closeTo(0.5, 12), USD: expect.any(Number) }, ahead: { TRY: expect.closeTo(1 / 3, 12), USD: expect.any(Number) }, estimated: false },
+      { id: 'cpi', names: cpi.names, ret: { TRY: expect.closeTo(0.5, 12), USD: expect.any(Number) }, estimated: false },
     ]);
   });
 
@@ -151,12 +151,9 @@ describe('a benchmark verdict', () => {
   const [usd] = buildReport([fund], txns, market, [inUsd], 'all', d(days[2]), TR).benchmarks;
   const [lira] = buildReport([fund], txns, market, [inTry], 'all', d(days[2]), TR).benchmarks;
 
-  it('chains the holding in dollars against the index between the days money moved', () => {
-    expect(usd.ahead.USD).toBeCloseTo((75 / 100) * (240 / 175) / (120 / 100) - 1, 2);
-  });
-
-  it('is the same measured in lira against the index converted at each day’s rate', () => {
-    expect(lira.ahead.TRY).toBeCloseTo(usd.ahead.USD!, 9);
+  it('says what the same money would be worth, in each currency', () => {
+    expect(usd.worth.USD).toBeGreaterThan(0);
+    expect(lira.worth.TRY).toBeGreaterThan(0);
   });
 
   it('holds although the plain TRY and USD returns differ', () => {
@@ -353,7 +350,7 @@ describe('a yardstick that starts after the first entry', () => {
     expect(r.returns.home.ret).toBeCloseTo(1, 9);
     expect(r.returns.real.ret).toBeNull();
     expect(r.returns.realUsd.ret).toBeNull();
-    expect(r.benchmarks[0]).toMatchObject({ ahead: { TRY: null, USD: null }, ret: { TRY: null, USD: null } });
+    expect(r.benchmarks[0]).toMatchObject({ worth: { TRY: null, USD: null }, ret: { TRY: null, USD: null } });
   });
 });
 
@@ -441,13 +438,8 @@ describe('a lira benchmark seen in dollars', () => {
   const txns = [txn('TEFAS:TTE', days[0], 'buy', 10, 100), txn('TEFAS:TTE', days[1], 'buy', 10, 100)];
   const [b] = buildReport([fund], txns, market, [bist], 'all', d(days[2]), TR).benchmarks;
 
-  it('compares both sides in dollars, against the index over each day\'s rate', () => {
-    const dollarIndex = (i: number) => [100 / 40, 120 / 44, 200 / 50][i];
-    const firstYear = (1000 / 44 / (1000 / 40)) / (dollarIndex(1) / dollarIndex(0));
-    const secondYear = (3000 / 50 / (2000 / 44)) / (dollarIndex(2) / dollarIndex(1));
-    expect(b.ahead.USD).toBeCloseTo(firstYear * secondYear - 1, 2);
-    // A gap between two amounts of money doesn't depend on the unit they're counted in, once there's no bank spread.
-    expect(b.ahead.USD).toBeCloseTo(b.ahead.TRY!, 9);
+  it('turns the same money into dollars at the last day\'s rate', () => {
+    expect(b.worth.USD).toBeCloseTo(b.worth.TRY! / 50, 6);
   });
 });
 
