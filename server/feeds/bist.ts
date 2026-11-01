@@ -96,10 +96,7 @@ export const bist: Feed = {
     if (failure) {
       throw failure;
     }
-    const lastIndex = store.points(BIST_100).at(-1)?.day;
-    if (lastIndex) {
-      newest.push(lastIndex);
-    }
-    return newest.sort()[0] ?? null;
+    // The market's own date: a stock that stopped trading is no sign that the source has.
+    return store.points(BIST_100).at(-1)?.day ?? newest.sort().at(-1) ?? null;
   },
 };
