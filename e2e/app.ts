@@ -21,7 +21,9 @@ const buildOnce = (() => {
   return () => {
     if (!dir) {
       dir = mkdtempSync(join(tmpdir(), 'outpace-web-'));
-      execFileSync('npx', ['vite', 'build', '--outDir', join(dir, 'dist'), '--emptyOutDir', '--logLevel', 'error'], { cwd: ROOT });
+      execFileSync('npx', ['vite', 'build', '--outDir', join(dir, 'dist'), '--emptyOutDir', '--logLevel', 'error'], { cwd: ROOT,
+        env: { ...process.env, NODE_ENV: 'production' },
+      });
     }
     return dir;
   };

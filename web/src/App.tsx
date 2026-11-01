@@ -99,7 +99,7 @@ export function App() {
   const [theme, setTheme] = useTheme(savedTheme());
   const s = STRINGS[lang];
   const f = useMemo(() => formatter(lang), [lang]);
-  const { view, down, now, reload } = useView();
+  const { view, down, savedAt, now, reload } = useView();
   const [page, go] = usePage();
 
   // Choices follow the owner between devices. This browser's copy shows them at once, then the server's wins once it
@@ -204,11 +204,16 @@ export function App() {
           {s.down}
         </p>
       )}
+      {savedAt !== null && (
+        <p role="status" className="border-b bg-warn-bg px-4 py-2 text-center text-sm">
+          {s.offline(f.moment(savedAt))}
+        </p>
+      )}
       {page === '/transactions' ? (
         forceSample ? (
           <p className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-muted-foreground sm:px-6">{s.tx.sampleOnly}</p>
         ) : (
-          <Transactions key={view?.today} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
+          <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
       ) : view ? (
         <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />

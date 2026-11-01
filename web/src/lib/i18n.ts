@@ -8,6 +8,7 @@ const tr = {
   sample: 'Örnek veri',
   loading: 'Fiyatlar yükleniyor…',
   down: 'Sunucuya ulaşılamıyor. Çalıştığını kontrol edin.',
+  offline: (when: string) => `Çevrimdışı. Rakamlar ${when} itibarıyla.`,
   empty: { title: 'Henüz işlem yok', note: 'İlk işleminizi ekleyin.', add: 'İşlem ekle' },
   noPrice: (list: string) => `Henüz fiyatı olmayan varlıklar toplamlara dahil değil: ${list}.`,
   tx: {
@@ -175,6 +176,7 @@ const en: typeof tr = {
   sample: 'Sample data',
   loading: 'Loading prices…',
   down: 'Can’t reach the server. Check that it is running.',
+  offline: (when: string) => `Offline. Numbers are from ${when}.`,
   empty: { title: 'No transactions yet', note: 'Add your first transaction.', add: 'Add a transaction' },
   noPrice: (list: string) => `No price yet, so not in the totals: ${list}.`,
   tx: {

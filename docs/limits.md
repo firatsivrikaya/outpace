@@ -40,6 +40,6 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 | Entries start in 2005 | No rates or inflation reach further back. An entry can't be dated after today either. |
 | After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty, and the same goes for a benchmark that starts after your first entry. |
 | Shows TRY and USD only | Euros can be held and valued, and show up in lira and dollars. |
-| Not installable as an app, and doesn't work offline | Neither the install support nor the offline copy has been built. |
+| Offline is read-only, and shows the last numbers this device saw | The ledger lives on the computer, so a change made elsewhere would have nothing to merge with. |
 | Prices stop while the app is off | You start it by hand, and it catches up on the next start. |
 | Backups are on the same disk | They cover mistakes and corrupt files, not a dead disk. The ledger doesn't leave this computer unless you choose to copy it. |

@@ -219,6 +219,8 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
 | `GET`, `PUT /api/v1/price` | Reads a fund's price on a day, and sets or clears a correction to it |
 
+The installed app is the same site with `web/public/sw.js` in front of it. The server always goes first. The app's files and the last answers from `/api/v1/view` and `/api/v1/entries` stay on the device as a fallback, marked with `X-Saved-At` so the page can say how old they are. Writes pass straight through and fail plainly when there's no server.
+
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
 
 ### Web app (`web/src/`)

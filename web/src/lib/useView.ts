@@ -10,6 +10,8 @@ export const forceSample = new URLSearchParams(location.search).has('sample');
 export function useView() {
   const [view, setView] = useState<View | null>(null);
   const [down, setDown] = useState(false);
+  // When the numbers on screen were saved, if they come from this device rather than the server.
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const etag = useRef('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -22,10 +24,15 @@ export function useView() {
       if (res.ok) {
         etag.current = res.headers.get('ETag') ?? '';
         setView((await res.json()) as View);
+        const saved = res.headers.get('X-Saved-At');
+        setSavedAt(saved ? Number(saved) : null);
+        wait = saved ? RETRY : EVERY;
       } else if (res.status === 503) {
         // Prices for a new ledger are still arriving.
         wait = RETRY;
-      } else if (res.status !== 304) {
+      } else if (res.status === 304) {
+        setSavedAt(null);
+      } else {
         throw new Error(`View answered ${res.status}`);
       }
       setDown(false);
@@ -48,5 +55,5 @@ export function useView() {
     return () => clearTimeout(timer.current);
   }, [load]);
 
-  return { view, down, now, reload: forceSample ? () => {} : load };
+  return { view, down, savedAt, now, reload: forceSample ? () => {} : load };
 }

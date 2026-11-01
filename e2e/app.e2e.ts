@@ -180,7 +180,7 @@ describe('transactions', () => {
     await app.post('/entries', buyFund(1.234, '2026-02-02'));
     await open('/transactions', 'tr');
     await page.getByRole('row', { name: /1,234/ }).getByRole('button', { name: 'Düzenle' }).click();
-    expect(await entry().getByLabel('Miktar').inputValue()).toBe('1,234');
+    await expect.poll(() => entry().getByLabel('Miktar').inputValue()).toBe('1,234');
     await entry().getByRole('button', { name: 'Kaydet' }).click();
     await entry().getByText('Değişiklik kaydedildi.').waitFor();
     expect((await app.holding(FUND))?.qty).toBeCloseTo(101.234, 6);
@@ -319,7 +319,6 @@ describe('the overview', () => {
   });
 
   it('sets a target allocation and says what to buy and sell', async () => {
-    await seed();
     await page.goto(app.url);
     await page.getByText('Target allocation').click();
     await page.getByLabel('TEFAS funds (%)').fill('40');
@@ -333,6 +332,35 @@ describe('the overview', () => {
     await page.getByLabel('Gold (%)').fill('');
     await page.getByRole('button', { name: 'Save' }).first().click();
     await expect.poll(() => gold.count()).toBe(0);
+  });
+
+  it('opens offline with the last numbers, says so, and refuses a write plainly', async () => {
+    await open('/');
+    await page.getByText('AAA').first().waitFor();
+    await expect.poll(() => page.evaluate('!!navigator.serviceWorker.controller'), { timeout: 10_000 }).toBe(true);
+    await page.reload();
+    await page.getByText('AAA').first().waitFor();
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.getByText('AAA').first().waitFor();
+    await page.getByText(/^Offline\. Numbers are from/).waitFor();
+    await page.getByRole('button', { name: 'Transactions' }).first().click();
+    await openEntry();
+    await entry().getByLabel('Type').selectOption('deposit');
+    await entry().getByLabel('Amount').fill('100');
+    await entry().locator('button[type=submit]').click();
+    await page.getByText(/Nothing was saved/).waitFor();
+    await page.context().setOffline(false);
+    await expect.poll(() => page.getByText(/^Offline\./).count(), { timeout: 15_000 }).toBe(0);
+  });
+
+  it('can be installed', async () => {
+    const manifest = (await (await fetch(`${app.url}/manifest.webmanifest`)).json()) as { icons: { src: string }[] };
+    expect(manifest).toMatchObject({ name: 'Outpace', display: 'standalone', start_url: '/' });
+    for (const icon of manifest.icons) {
+      expect((await fetch(`${app.url}${icon.src}`)).headers.get('content-type')).toBe('image/png');
+    }
+    expect((await fetch(`${app.url}/sw.js`)).headers.get('cache-control')).toBe('no-cache');
   });
 
   it('carries choices to another device', async () => {
@@ -391,7 +419,6 @@ describe('the overview', () => {
   });
 
   it('clears a suggested price when the new date has none', async () => {
-    await seed();
     await open('/transactions');
     await openEntry();
     await entry().getByLabel('Type').selectOption('buy');
@@ -404,7 +431,6 @@ describe('the overview', () => {
   });
 
   it('keeps Realized P&L on the page after selling everything', async () => {
-    await seed();
     await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 100, price: 3, fee: 0, funding: 'external' });
     await open('/');
     await page.getByText('Realized P&L').first().waitFor();

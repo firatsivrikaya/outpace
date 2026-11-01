@@ -1,7 +1,11 @@
 import type { AssetView, EntryView, Limits, Order, Targets } from '../../../shared/view.ts';
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, init);
+  const res = await fetch(`/api/v1${path}`, init).catch(() => null);
+  // A proxy answers 502 when the app behind it is off, which is the same as no answer.
+  if (res === null || res.status === 502) {
+    throw new Error(document.documentElement.lang === 'tr' ? 'Sunucuya ulaşılamıyor. Hiçbir şey kaydedilmedi.' : 'Can’t reach the server. Nothing was saved.');
+  }
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
     // The ledger names the entry for its log; a person only needs what was wrong.

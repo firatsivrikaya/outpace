@@ -17,6 +17,10 @@ To open it on your phone, share it with your own devices through [Tailscale](htt
 
 `npm run dev` runs the API with hot reload on port 5317, for working on the code. `npm test` runs the unit tests, and `npm run test:e2e` drives the real app in Chromium on made-up data. Both run with the typecheck before every commit, through `.githooks/pre-commit`, which `npm install` switches on. Run one or the other. Add `?sample` to the address to see a made-up portfolio.
 
+**Install it** on your phone or computer for an icon and a full-screen window. On an iPhone, open the address in Safari, tap Share, then Add to Home Screen. In Chrome, choose Install. It needs the HTTPS address above or `localhost`. No app store is involved, and new versions arrive by themselves.
+
+The installed app keeps the last numbers it saw on that device, protected by the device's own lock. When the computer can't be reached, it still opens and shows them, with a line saying when they're from. Nothing can be saved until the computer is back.
+
 US stocks need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Put the keys in `.env.local`:
 
 ```sh

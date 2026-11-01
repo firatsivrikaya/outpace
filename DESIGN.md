@@ -273,6 +273,9 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.
 
+### Offline line
+- One full-width line under the top bar on the warning background, in the same place as the server-down line, saying when the numbers are from. It leaves by itself once the server answers.
+
 ### Top bar
 - Sticky, 56px, page background, bottom border. Wordmark "Outpace" in 600 with tight tracking, then nav, then on the right: Sample data badge, EN/TR toggle, theme menu.
 

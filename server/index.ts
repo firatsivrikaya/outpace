@@ -81,6 +81,7 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
 };
 
 // The built web app. Any path that isn't a file is a page of the app.
@@ -91,7 +92,9 @@ function serveWeb(path: string, res: ServerResponse) {
     res.writeHead(503, { 'Content-Type': 'text/plain' });
     return res.end('The web app is not built. Run npm start.');
   }
-  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  // These two decide what an installed app runs, so they're always asked for afresh.
+  const fresh = file.endsWith('sw.js') || file.endsWith('index.html') ? { 'Cache-Control': 'no-cache' } : {};
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', ...fresh });
   createReadStream(file).pipe(res);
 }
 
