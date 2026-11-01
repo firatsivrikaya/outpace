@@ -5,6 +5,7 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Strings } from '../lib/i18n.ts';
+import { useSave } from '../lib/useSave.ts';
 import { holdPreview, usePriceOn, type Enter } from '../UpdatePanel.tsx';
 import { CCYS, Labelled } from './Labelled.tsx';
 
@@ -16,9 +17,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
   const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { saving, error, done, run } = useSave();
 
   const isNew = what === NEW_FUND;
   const asset = isNew ? (/^[A-Z0-9]{3}$/.test(code) ? `TEFAS:${code}` : null) : funds.some((x) => x.id === what) ? what : null;
@@ -26,25 +25,18 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
   const price = usePriceOn(asset, day);
   const typed = f.parse(amount);
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (typed === null) {
-      setError(s.update.badNumber);
-      return;
-    }
-    setSaving(true);
-    setError('');
-    setDone('');
-    try {
+    void run(async () => {
+      if (typed === null) {
+        throw new Error(s.update.badNumber);
+      }
       const held = isFund ? { asset: asset ?? undefined } : { ccy: what };
       const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: typed });
-      setDone(entry ? s.tx.balance.done : s.tx.balance.same);
       setAmount('');
       onSet();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setSaving(false);
+      return entry ? s.tx.balance.done : s.tx.balance.same;
+    });
   };
 
   return (
@@ -54,7 +46,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
         <CardDescription>{s.tx.balance.note}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={(e) => void submit(e)} className={`grid grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+        <form onSubmit={submit} className={`grid grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           <Labelled label={s.tx.fields.asset}>
             <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)} required>
               <option value="" disabled>

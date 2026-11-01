@@ -9,6 +9,7 @@ import { BalanceForm } from './BalanceForm.tsx';
 import { EntryForm } from './EntryForm.tsx';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
+import { useSave } from '../lib/useSave.ts';
 
 interface Props {
   lang: Lang;
@@ -23,7 +24,8 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   // Funds take a balance as cash does.
   const funds = held.filter((h) => h.cls === 'fund').map((h) => ({ id: h.id, ticker: h.ticker }));
   const [entries, setEntries] = useState<EntryView[] | null>(null);
-  const [error, setError] = useState('');
+  const [unread, setUnread] = useState(false);
+  const { error, run, reset } = useSave<void>();
   const [editing, setEditing] = useState<EntryView | null>(null);
   const [form, setForm] = useState<'balance' | 'entry' | null>(null);
 
@@ -32,10 +34,11 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
       .entries()
       .then((list) => {
         setEntries(list);
-        setError('');
+        setUnread(false);
       })
-      .catch(() => setError(s.down));
-  }, [s.down]);
+      .catch(() => setUnread(true))
+      .finally(reset);
+  }, [reset, s.down]);
   useEffect(load, [load]);
 
   // A new ledger has nothing to read yet, so the first thing to do is add something.
@@ -45,14 +48,12 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
     load();
     onChange();
   };
-  const remove = async (e: EntryView) => {
+  const remove = (e: EntryView) => {
     if (window.confirm(s.tx.confirmRemove)) {
-      try {
+      void run(async () => {
         await api.removeEntry(e.id);
         changed();
-      } catch (err) {
-        setError((err as Error).message);
-      }
+      });
     }
   };
 
@@ -75,7 +76,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
           <CardDescription>{entries ? s.tx.count(entries.length) : ''}</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
-          {error && <p className="px-6 text-sm text-loss">{error}</p>}
+          {(error || unread) && <p className="px-6 text-sm text-loss">{error || s.down}</p>}
           {entries?.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.empty}</p>}
           {entries && entries.length > 0 && (
             <Table className="tabular-nums">
@@ -112,7 +113,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                         }}>
                         <Pencil className="size-4 text-muted-foreground" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => void remove(e)}>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => remove(e)}>
                         <Trash2 className="size-4 text-muted-foreground" />
                       </Button>
                     </TableCell>

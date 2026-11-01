@@ -6,6 +6,7 @@ import type { AssetView, EntryView, HoldingView } from '../../../shared/view.ts'
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
+import { useSave } from '../lib/useSave.ts';
 import { usePriceOn } from '../UpdatePanel.tsx';
 import { CCYS, Labelled } from './Labelled.tsx';
 
@@ -64,9 +65,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   const [ccy, setCcy] = useState('TRY');
   const [values, setValues] = useState<Partial<Record<Field, string>>>({ funding: 'cash', from: 'USD', fee: '0', tax: '0' });
   const [asset, setAsset] = useState<AssetView | null>(null);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { saving, error, done, run, reset } = useSave();
   const top = useRef<HTMLDivElement>(null);
   const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
   const blank = () => {
@@ -75,7 +74,6 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   };
 
   useEffect(() => {
-    setError('');
     if (!editing) {
       // Leaving an edit must not carry its date or settings into the next entry.
       setKind('buy');
@@ -85,7 +83,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
       setAsset(null);
       return;
     }
-    setDone('');
+    reset();
     setKind(editing.kind);
     setDay(editing.day);
     setCcy(editing.ccy);
@@ -112,43 +110,36 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   }, [suggested, f]);
   const worth = fields.includes('price') ? (f.parse(values.qty ?? '') ?? 0) * (f.parse(values.price ?? '') ?? 0) : 0;
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    const body: Record<string, unknown> = { kind, day, ccy };
-    for (const k of fields) {
-      if (k === 'asset') {
-        body.asset = asset?.id;
-      } else if (NUMBERS.includes(k)) {
-        const n = f.parse(values[k] ?? '');
-        if (n === null) {
-          setError(s.update.badNumber);
-          return;
+    void run(async () => {
+      const body: Record<string, unknown> = { kind, day, ccy };
+      for (const k of fields) {
+        if (k === 'asset') {
+          body.asset = asset?.id;
+        } else if (NUMBERS.includes(k)) {
+          const n = f.parse(values[k] ?? '');
+          if (n === null) {
+            throw new Error(s.update.badNumber);
+          }
+          body[k] = n;
+        } else {
+          body[k] = values[k];
         }
-        body[k] = n;
-      } else {
-        body[k] = values[k];
       }
-    }
-    setSaving(true);
-    setError('');
-    setDone('');
-    // A deposit's rate and tax are typed as percentages.
-    if (kind === 'depositOpen') {
-      body.rate = Number(body.rate) / 100;
-      body.tax = Number(body.tax) / 100;
-    }
-    if (kind === 'fee') {
-      body.asset = editing?.asset ?? null;
-    }
-    try {
+      // A deposit's rate and tax are typed as percentages.
+      if (kind === 'depositOpen') {
+        body.rate = Number(body.rate) / 100;
+        body.tax = Number(body.tax) / 100;
+      }
+      if (kind === 'fee') {
+        body.asset = editing?.asset ?? null;
+      }
       await (editing ? api.editEntry(editing.id, body) : api.addEntry(body));
       blank();
-      setDone(editing ? s.tx.changed : s.tx.saved);
       onAdded();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setSaving(false);
+      return editing ? s.tx.changed : s.tx.saved;
+    });
   };
 
   return (
@@ -157,7 +148,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
         <CardTitle>{editing ? s.tx.editTitle : s.tx.add}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={(e) => void submit(e)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Labelled label={s.detail.tradeCols.kind}>
             <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
               {KINDS.map((k) => (
@@ -227,7 +218,14 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               {s.tx.save}
             </Button>
             {editing && (
-              <Button type="button" variant="ghost" onClick={onCancel}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  reset();
+                  onCancel();
+                }}
+              >
                 {s.tx.cancel}
               </Button>
             )}

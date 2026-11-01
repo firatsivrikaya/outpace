@@ -6,6 +6,7 @@ import type { HoldingView } from '../../shared/view.ts';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
+import { useSave } from './lib/useSave.ts';
 
 type Mode = 'hold' | 'price';
 export type Enter = 'amount' | 'units';
@@ -52,36 +53,25 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   const [by, setBy] = useState<Enter>('amount');
   const [day, setDay] = useState(today);
   const [value, setValue] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { saving, error, run, reset } = useSave<void>();
   const price = usePriceOn(isFund ? h.id : null, day);
   const typed = f.parse(value);
   const ccy = h.quote;
 
-  const run = async (save: () => Promise<string>) => {
-    setSaving(true);
-    setError('');
-    try {
-      onDone(await save());
-    } catch (e) {
-      setError((e as Error).message);
-      setSaving(false);
-    }
-  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (typed === null) {
-      setError(s.update.badNumber);
-      return;
-    }
     void run(async () => {
+      if (typed === null) {
+        throw new Error(s.update.badNumber);
+      }
       if (mode === 'price') {
         await api.setPrice({ asset: h.id, day, price: typed });
-        return s.update.corrected;
+        onDone(s.update.corrected);
+        return;
       }
       const target = isFund ? { asset: h.id, [by]: typed } : { ccy, amount: typed };
       const { entry } = await api.setBalance({ ...target, day });
-      return entry ? s.tx.balance.done : s.tx.balance.same;
+      onDone(entry ? s.tx.balance.done : s.tx.balance.same);
     });
   };
 
@@ -108,7 +98,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
             if (v) {
               setMode(v as Mode);
               setValue('');
-              setError('');
+              reset();
             }
           }}
           aria-label={s.update.open}
@@ -171,7 +161,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
                   onClick={() =>
                     void run(async () => {
                       await api.clearPrice(h.id, e.day);
-                      return s.update.undone;
+                      onDone(s.update.undone);
                     })
                   }
                 >

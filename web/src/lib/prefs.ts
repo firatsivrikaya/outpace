@@ -32,7 +32,6 @@ export const storage = {
   },
 };
 
-// Each choice comes from the first source that holds one of its options.
 export function pick(...sources: Source[]): Prefs {
   const choose = (key: Key) => {
     const options: readonly string[] = PREFS[key].options;
