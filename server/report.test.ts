@@ -62,7 +62,7 @@ describe('one gram gold buy', () => {
     expect(r.returns.real.gain).toBeCloseTo(10_000, 9);
     expect(r.returns.real.estimated).toBe(false);
     expect(r.benchmarks).toMatchObject([
-      { id: 'cpi', names: cpi.names, ret: { TRY: expect.closeTo(0.5, 12), USD: expect.any(Number) }, ahead: expect.closeTo(1 / 3, 12), estimated: false },
+      { id: 'cpi', names: cpi.names, ret: { TRY: expect.closeTo(0.5, 12), USD: expect.any(Number) }, ahead: { TRY: expect.closeTo(1 / 3, 12), USD: expect.any(Number) }, estimated: false },
     ]);
   });
 
@@ -157,11 +157,11 @@ describe('a benchmark verdict', () => {
   const part = 215 / 366;
 
   it('is the gain over the shadow, over the money at work grown by the index, with flows at each day’s rate', () => {
-    expect(usd.ahead).toBeCloseTo((240 - 2520 / 11) / (120 + (1200 / 11) * part), 9);
+    expect(usd.ahead.USD).toBeCloseTo((240 - 2520 / 11) / (120 + (1200 / 11) * part), 9);
   });
 
   it('is the same measured in lira against the index converted at each day’s rate', () => {
-    expect(lira.ahead).toBeCloseTo(usd.ahead!, 9);
+    expect(lira.ahead.TRY).toBeCloseTo(usd.ahead.USD!, 9);
   });
 
   it('holds although the plain TRY and USD returns differ', () => {
@@ -358,7 +358,7 @@ describe('a yardstick that starts after the first entry', () => {
     expect(r.returns.home.ret).toBeCloseTo(1, 9);
     expect(r.returns.real.ret).toBeNull();
     expect(r.returns.realUsd.ret).toBeNull();
-    expect(r.benchmarks[0]).toMatchObject({ ahead: null, ret: { TRY: null, USD: null } });
+    expect(r.benchmarks[0]).toMatchObject({ ahead: { TRY: null, USD: null }, ret: { TRY: null, USD: null } });
   });
 });
 
@@ -429,5 +429,29 @@ describe('what a sale made', () => {
   it('follows a split: 10 at $100 become 20, and selling all at $60 makes $200', () => {
     const splits = new Map([[stock.id, pts([['2025-05-01', 2]])]]);
     expect(held([trade('buy', '2025-02-03', 10, 100), trade('sell', '2025-07-01', 20, 60)], splits).sales[0].gain.USD).toBeCloseTo(200, 9);
+  });
+});
+
+describe('a lira benchmark seen in dollars', () => {
+  // ₺1,000 goes in at 40 and at 44 a year apart, so the second buy is smaller in dollars. The holding and a lira index both
+  // double over the two years while the dollar goes from 40 to 50.
+  const fund = asset('TEFAS:TTE', 'share');
+  const days = ['2024-01-02', '2025-01-02', '2026-01-02'];
+  const market: Market = {
+    prices: new Map([[fund.id, series('step', pts([[days[0], 100], [days[1], 100], [days[2], 150]]))]]),
+    fx: { USD: series('step', pts([[days[0], 40, 40], [days[1], 44, 44], [days[2], 50, 50]])), EUR: flatEur },
+    cpi: series('cpi', pts([['2023-12-01', 100], ['2026-02-01', 130]])),
+  };
+  const bist: Benchmark = { id: 'bist', names: { en: 'BIST 100', tr: 'BIST 100' }, ccy: 'TRY', series: series('step', pts([[days[0], 100], [days[1], 120], [days[2], 200]])) };
+  const txns = [txn('TEFAS:TTE', days[0], 'buy', 10, 100), txn('TEFAS:TTE', days[1], 'buy', 10, 100)];
+  const [b] = buildReport([fund], txns, market, [bist], 'all', d(days[2]), TR).benchmarks;
+
+  it('compares both sides in dollars, against the index over each day\'s rate', () => {
+    const dollarIndex = (i: number) => [100 / 40, 120 / 44, 200 / 50][i];
+    const worth = (1000 / 40 / dollarIndex(0) + 1000 / 44 / dollarIndex(1)) * dollarIndex(2);
+    const capital = 1000 / 40 * (dollarIndex(2) / dollarIndex(0)) + (1000 / 44) * (dollarIndex(2) / dollarIndex(1)) * (366 / 732);
+    expect(b.ahead.USD).toBeCloseTo((60 - worth) / capital, 2);
+    // A gap between two amounts of money doesn't depend on the unit they're counted in, once there's no bank spread.
+    expect(b.ahead.USD).toBeCloseTo(b.ahead.TRY!, 9);
   });
 });

@@ -4,8 +4,8 @@ import { needOf, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
-import { parseBist } from './feeds/bist.ts';
-import { feedsAt, latestPrice, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
+import { bist, parseBist } from './feeds/bist.ts';
+import { feedsAt, latestPrice, quotes, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
 import { refresh, stateOf, type Need } from './feeds/feed.ts';
 import { goldSeries, parseKlines } from './feeds/gold.ts';
@@ -354,5 +354,30 @@ describe('benchmarks that need a source of their own', () => {
 
   it('fetches the money market fund even when nobody holds it', () => {
     expect(needOf([[]], d('2026-10-31')).funds).toEqual(['GTL']);
+  });
+});
+
+describe('BIST 100 and the stocks around it', () => {
+  const rows = (close: number) => ({ value: [{ HGDG_TARIH: '29-10-2026', HG_KAPANIS: close, HGDG_KAPANIS: close, END_DEGER: 10_000 }] });
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-29')], funds: [], stocks: [], bist: ['ASELS'], crypto: [] };
+
+  it('stores a held stock and the index when THYAO fails, and still reports the failure', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (url: string) => (url.includes('THYAO') ? new Response('', { status: 500 }) : Response.json(rows(170)))) as unknown as typeof fetch;
+    await refresh(bist, { store, fetch: fetchFn, need }, 1000);
+    expect(store.points('BIST:ASELS')).toHaveLength(1);
+    expect(store.points('BIST:XU100')).toHaveLength(1);
+    expect(store.source('bist').error).not.toBeNull();
+  });
+});
+
+describe('a quotes pass that priced nothing', () => {
+  it('doesn\'t read as today\'s prices', async () => {
+    const store = openMarket(':memory:');
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const fetchFn = (async (url: string) => Response.json(url.includes('calendar') ? [] : {})) as unknown as typeof fetch;
+    await refresh(quotes, { store, fetch: fetchFn, need: { today: d('2026-10-30'), days: [], funds: [], stocks: ['ABC'], bist: [], crypto: [] } }, 1000);
+    expect(store.source('quotes').asOf).toBeNull();
   });
 });

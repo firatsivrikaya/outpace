@@ -26,7 +26,7 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 - **Since purchase on the total:** with a year of history this is a yearly rate. With less, and for every benchmark verdict over a shorter period, it's your gain over the money at work, weighted by how long it was in. That's a fair average, not an exact figure: if most of the money left right after a rise, it reads higher than the fund's own move. Portfolio returns over shorter periods are chained, so they measure only what was already invested.
 - **Dates decide returns:** a holding entered with today's date and today's price shows no gain. Gold or cash whose real purchase date isn't known shows returns only from the date entered.
 - **Sold positions:** a holding's since-purchase figures cover what you still hold. What sales made is in Realized P&L, before fees.
-- **Benchmarks:** SPY and QQQ stand in for the US indices, so they carry each fund's small fee and tracking gap. BIST 100 is the price index, so it leaves out dividends and reads a little low. No free source gives lira deposit rates by the day, so one money market fund, GTL, stands in for a deposit. Gold is pure gold value, with no dealer spread.
+- **Benchmarks:** SPY and QQQ stand in for the US indices, so they carry each fund's small fee and tracking gap. BIST 100 is the price index, so it leaves out dividends and reads a little low. No free source gives deposit rates by the day, so one money market fund, GTL, stands in for a lira deposit, and BIL, a fund of very short US Treasury bills, stands in for what idle dollars earn. Each shows only in its own currency. Gold is pure gold value, with no dealer spread.
 
 ## The app
 

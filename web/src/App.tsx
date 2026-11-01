@@ -104,6 +104,7 @@ export function App() {
   // Choices follow the owner between devices. This browser's copy shows them at once, then the server's wins once it
   // answers, unless the address asks for something.
   const synced = useRef(false);
+  const sent = useRef<Record<string, string>>({});
   useEffect(() => {
     remember('lang', lang);
     remember('period', period);
@@ -111,8 +112,12 @@ export function App() {
     if (chosen) {
       remember('ccy', chosen);
     }
-    if (synced.current) {
-      void api.setUi({ lang, period, show, theme, ...(chosen ? { ccy: chosen } : {}) }).catch(() => {});
+    // Only what changed, or one device's language change would also overwrite another's period.
+    const now: Record<string, string> = { lang, period, show, theme, ...(chosen ? { ccy: chosen } : {}) };
+    const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => sent.current[k] !== v));
+    sent.current = now;
+    if (synced.current && Object.keys(changed).length > 0) {
+      void api.setUi(changed).catch(() => {});
     }
   }, [lang, period, show, chosen, theme]);
 
@@ -293,6 +298,8 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const real = dollars ? tot.returns.realUsd : tot.returns.real;
   const inflationId = dollars ? 'uscpi' : 'cpi';
   const inflation = tot.benchmarks.find((b) => b.id === inflationId);
+  // Each currency is compared with what idle money earns in that currency.
+  const moneyId = dollars ? 'usmoney' : 'deposit';
   const yearly = ret.perYear !== undefined && ret.perYear !== null;
   const shown = yearly ? ret.perYear! : ret.ret;
   const realShown = yearly ? (real.perYear ?? null) : real.ret;
@@ -334,8 +341,8 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
           <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
           <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
         </div>
-        {tot.benchmarks.filter((b) => b.id !== 'cpi' && b.id !== 'uscpi').map((b) => {
-          const ahead = yearly ? (b.aheadPerYear ?? null) : b.ahead;
+        {tot.benchmarks.filter((b) => !['cpi', 'uscpi', dollars ? 'deposit' : 'usmoney'].includes(b.id)).map((b) => {
+          const ahead = (yearly ? b.aheadPerYear?.[ccy] : b.ahead[ccy]) ?? null;
           const gap = f.pct(ahead === null ? null : Math.abs(ahead), false);
           const amount = yearly ? s.chart.aYear(gap) : gap;
           const own = yearly ? (b.retPerYear?.[ccy] ?? null) : b.ret[ccy];
@@ -369,7 +376,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         </Alert>
       )}
 
-      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
+      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} moneyId={moneyId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
 
       <Risks risks={view.risks} s={s} f={f} />
 

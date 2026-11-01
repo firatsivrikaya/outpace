@@ -1,6 +1,6 @@
 import type { Ledger, MarketDb } from './db.ts';
 import { BUILT_IN_ASSETS, CREATED_ON_USE, PERIODS, todayIn, type Asset, type AssetId, type Profile } from './domain.ts';
-import { closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
+import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
 import { stateOf } from './feeds/feed.ts';
@@ -83,7 +83,8 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     { id: 'gold', names: { en: 'Gold', tr: 'Altın' }, ccy: home, series: goldSeries('GOLD:GAUTRY', store.points(XAU_SERIES), fx.USD) },
     { id: 'usd', names: { en: 'Dollars', tr: 'Dolar' }, ccy: 'USD', series: FLAT },
     { id: 'bist', names: { en: 'BIST 100', tr: 'BIST 100' }, ccy: home, series: series('step', store.points(BIST_100)) },
-    { id: 'deposit', names: { en: 'Money market fund', tr: 'Para piyasası fonu' }, ccy: home, series: series('step', store.points(seriesOf(MONEY_MARKET))) },
+    { id: 'deposit', names: { en: 'Money market fund', tr: 'Para piyasası fonu' }, ccy: home, series: fundSeries(store, ledger, seriesOf(MONEY_MARKET) as AssetId) },
+    ...index('usmoney', 'Dollar money market', 'Dolar para piyasası', DOLLAR_MONEY_MARKET),
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);

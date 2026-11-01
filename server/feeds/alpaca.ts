@@ -3,7 +3,9 @@ import type { Point } from '../series.ts';
 import { fetchOk, type Feed } from './feed.ts';
 
 // The two funds that stand in for the S&P 500 and the Nasdaq 100.
-const BENCH_SYMBOLS = ['SPY', 'QQQ'] as const;
+// Very short US Treasury bills, which stand in for what idle dollars earn.
+export const DOLLAR_MONEY_MARKET = 'BIL';
+const BENCH_SYMBOLS = ['SPY', 'QQQ', DOLLAR_MONEY_MARKET] as const;
 export const closesOf = (symbol: string) => `ALPACA:${symbol}:close`;
 export const dividendsOf = (symbol: string) => `ALPACA:${symbol}:div`;
 export const splitsOf = (symbol: string) => `ALPACA:${symbol}:split`;
@@ -205,12 +207,14 @@ export const quotes: Feed = {
       return (await res.json()) as Record<string, Snapshot>;
     };
     const feeds = await Promise.all(feedsAt(minute, calendar.length > 0).map(read));
+    let priced = false;
     for (const symbol of need.stocks) {
       const bid = latestPrice(feeds.map((f) => f[symbol]));
       if (bid !== null && bid > 0) {
         store.putPoints(liveOf(symbol), [{ day: need.today, bid }]);
+        priced = true;
       }
     }
-    return need.today;
+    return priced ? need.today : null;
   },
 };

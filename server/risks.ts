@@ -3,7 +3,7 @@ import type { ClassId, HoldingView, Limits, RiskView } from '../shared/view.ts';
 export const DEFAULT_LIMITS: Limits = { holding: 0.25, cls: 0.5, currency: 0.6 };
 
 // What a holding's value really moves with. Gold is its own thing: it's priced in dollars but isn't money.
-const MOVES_WITH: Record<ClassId, string | null> = { gold: 'GOLD', fx: null, deposit: 'TRY', fund: 'TRY', bist: 'TRY', crypto: 'USD', us: 'USD' };
+const MOVES_WITH: Record<ClassId, string | null> = { gold: 'GOLD', fx: null, deposit: null, fund: 'TRY', bist: 'TRY', crypto: 'USD', us: 'USD' };
 
 function over(shares: Map<string, number>, total: number, limit: number) {
   return [...shares].map(([what, value]) => ({ what, share: value / total })).filter((x) => x.share > limit);
@@ -26,8 +26,8 @@ export function risksOf(holdings: Pick<HoldingView, 'ticker' | 'cls' | 'unit' | 
   for (const h of worth) {
     const value = h.value[home];
     add(currencies, MOVES_WITH[h.cls] ?? h.quote, value);
-    add(classes, h.cls, value);
     if (h.cls !== 'fx') {
+      add(classes, h.cls, value);
       add(single, h.ticker, value);
     }
   }

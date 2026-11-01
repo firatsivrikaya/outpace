@@ -29,7 +29,7 @@ Everything else works with no keys.
 
 ## Overview
 
-The first page leads with the total value and the money you put in, so one minus the other is your gain. Two rows below it give your return, your return after inflation, and how you stand against the S&P 500, the Nasdaq 100, gold, dollars, BIST 100 and a money market fund. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
+The first page leads with the total value and the money you put in, so one minus the other is your gain. Two rows below it give your return, your return after inflation, and how you stand against the S&P 500, the Nasdaq 100, gold, dollars, BIST 100 and a money market fund. Switching currency recalculates them: in dollars, BIST 100 is the index over each day's rate, and the money market line uses US Treasury bills. Since purchase, with at least a year of history, these are yearly rates, so they read like a bank rate.
 
 **Value over time** draws your portfolio against the money you put in, inflation, the S&P 500, the Nasdaq 100, gold, dollars, BIST 100 and a money market fund, over the chosen period. Hover a line or its name to fade the others, and click to turn it on or off. Off lines stay grey, and your choices stay on that device. Point at the chart, or use the arrow keys, to read any day. Today has no chart. **Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page: in lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
 

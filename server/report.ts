@@ -3,7 +3,7 @@ import { depositAsset, expand, inside, type Posting, type Scope } from './ledger
 import type { ChartLines, ChartView, Measured, Money, Names, SaleView, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { capitalAtWork, shadow, yearlyReturn, type Flow } from './outpace.ts';
-import { at, FLAT, type Point, type Series } from './series.ts';
+import { at, FLAT, series, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
   id: string;
@@ -191,6 +191,15 @@ export function buildReport(
   };
 
   const all: Scope = { kind: 'all' };
+
+  // A yardstick seen from another currency: BIST 100 in dollars is the index over each day's dollar rate.
+  const yardstickIn = (b: Benchmark, ccy: Ccy) => {
+    if (ccy === b.ccy) {
+      return b.series;
+    }
+    const days = [...new Set([firstDay, t1, ...flowsOf(all, ccy).map((f) => f.day)])];
+    return series('step', days.map((day) => ({ day, bid: convert(at(b.series, day).bid, b.ccy, ccy, day) })));
+  };
   // Negative cash stays on the list: it means a deposit is missing, and hiding it would inflate the returns.
   const holdings = assets
     .filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && hasPrice(a, t1))
@@ -254,10 +263,12 @@ export function buildReport(
     value: inEach(display, (c) => valueOf(all, t1, c)),
     returns: returnsOf(all),
     benchmarks: benchmarks.map((b) => {
+      const nothing = Object.fromEntries(display.map((c) => [c, null]));
       if (!reaches(b.series)) {
-        return { id: b.id, names: b.names, ret: Object.fromEntries(display.map((c) => [c, null])), ahead: null, estimated: true };
+        return { id: b.id, names: b.names, ret: nothing, ahead: nothing, estimated: true };
       }
-      const { worth, measured } = against(all, b.ccy, b.series);
+      const { worth } = against(all, b.ccy, b.series);
+      const inCcy = (ccy: Ccy) => yardstickIn(b, ccy);
       // The benchmark's money, valued today in a display currency, against the same money kept in that currency.
       const retIn = (ccy: Ccy) => {
         const { worth: base, capital } = against(all, ccy, FLAT);
@@ -266,7 +277,7 @@ export function buildReport(
       const yearly =
         period === 'all' && yearLong
           ? {
-              aheadPerYear: yearlyReturn(flowsOf(all, b.ccy), valueOf(all, t1, b.ccy), t1, b.series),
+              aheadPerYear: Object.fromEntries(display.map((c) => [c, yearlyReturn(flowsOf(all, c), valueOf(all, t1, c), t1, inCcy(c))])),
               retPerYear: Object.fromEntries(display.map((c) => [c, yearlyReturn(flowsOf(all, c), convert(worth, b.ccy, c, t1), t1, FLAT)])),
             }
           : {};
@@ -274,7 +285,7 @@ export function buildReport(
         id: b.id,
         names: b.names,
         ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
-        ahead: measured.ret,
+        ahead: Object.fromEntries(display.map((c) => [c, against(all, c, inCcy(c)).measured.ret])),
         estimated: at(b.series, t1).estimated,
         ...yearly,
       };

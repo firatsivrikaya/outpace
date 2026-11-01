@@ -26,4 +26,13 @@ describe('risk warnings', () => {
     expect(risksOf([row('A', 'fund', 20), row('B', 'bist', 20), row('C', 'us', 20, 'USD'), row('D', 'gold', 20), row('E', 'crypto', 20, 'USD')], 'TRY', DEFAULT_LIMITS)).toEqual([]);
     expect(risksOf([], 'TRY', DEFAULT_LIMITS)).toEqual([]);
   });
+
+  it('counts a dollar deposit as dollars', () => {
+    const risks = risksOf([row('TRY', 'fx', 10, 'TRY', 'cash'), row('32D', 'deposit', 90, 'USD', 'cash')], 'TRY', DEFAULT_LIMITS);
+    expect(risks.find((r) => r.kind === 'currency')).toMatchObject({ what: 'USD' });
+  });
+
+  it('warns about an all-cash portfolio only as a currency', () => {
+    expect(risksOf([row('TRY', 'fx', 100, 'TRY', 'cash')], 'TRY', DEFAULT_LIMITS).map((r) => r.kind)).toEqual(['currency']);
+  });
 });

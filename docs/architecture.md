@@ -58,8 +58,9 @@ A yardstick is a currency plus a series:
 | Dollars | USD | flat |
 | BIST 100 | home | Price index |
 | Money market | home | GTL fund price |
+| Dollar money market | USD | BIL total return |
 
-Each yardstick is measured once, in its own currency. The TRY/USD switch changes money amounts, never a percentage. At bank sides a verdict in lira and one in dollars differ by up to the spread, so fixing the currency removes the ambiguity.
+The return yardsticks are each measured in their own currency. Benchmark verdicts are worked out for every display currency, with the yardstick converted at each day's rate, so BIST 100 in dollars is the index over the dollar rate. Idle money has one benchmark per currency: the GTL fund in lira, and BIL, very short US Treasury bills, in dollars.
 
 ### Three ways to measure a return
 
@@ -138,7 +139,7 @@ Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger 
 
 ### Showing the overview
 
-The client fetches `/api/v1/view` every minute with its ETag. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times, so the same ledger and prices give the same bytes and an unchanged view costs a 304.
+The client fetches `/api/v1/view` every minute with its ETag. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
 
 Switching period, currency or column needs no request.
 

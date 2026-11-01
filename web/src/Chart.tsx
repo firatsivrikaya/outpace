@@ -19,9 +19,10 @@ const COLORS: Record<string, string> = {
   gold: 'var(--series-4)',
   bist: 'var(--series-5)',
   deposit: 'var(--series-6)',
+  usmoney: 'var(--series-6)',
   usd: 'var(--series-7)',
 };
-const OFF_AT_FIRST = ['gold', 'usd', 'bist', 'deposit'];
+const OFF_AT_FIRST = ['gold', 'usd', 'bist', 'deposit', 'usmoney'];
 const OFF_KEY = 'chartOff';
 
 function savedOff(): string[] | null {
@@ -45,6 +46,7 @@ interface Props {
   chart: ChartView;
   ccy: Ccy;
   inflationId: string;
+  moneyId: string;
   names: Record<string, Names>;
   lang: Lang;
   s: Strings;
@@ -77,7 +79,7 @@ function spread(wanted: number[]) {
   return placed;
 }
 
-export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
+export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
@@ -97,9 +99,9 @@ export function Chart({ chart, ccy, inflationId, names, lang, s, f }: Props) {
     return [
       { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: data.value, strong: true },
       { id: 'invested', name: s.chart.invested, color: 'var(--muted-foreground)', points: data.invested },
-      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', 'deposit'].flatMap(benchmark),
+      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap(benchmark),
     ] as Line[];
-  }, [chart, ccy, inflationId, names, lang, s]);
+  }, [chart, ccy, inflationId, moneyId, names, lang, s]);
 
   // Only the essentials start in colour, and fewer on a phone. Choices stay on this device.
   const off = new Set(picked ?? (width > 0 && width < LABELS_FROM ? ['spx', 'ndx', ...OFF_AT_FIRST] : OFF_AT_FIRST));

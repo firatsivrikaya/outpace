@@ -50,6 +50,7 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; in
 }
 
 export const BIST_100 = 'BIST:XU100';
+// Any stock's rows carry the BIST 100 close, and İş Yatırım has no row of its own for the index.
 const CARRIER = 'THYAO';
 
 const startOf = (days: Day[]) => addDays(days.reduce((min, d) => (d < min ? d : min)), -MARGIN);
@@ -66,29 +67,38 @@ export const bist: Feed = {
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
     const start = localOf(startOf([...need.days, need.today]));
-    // Any stock's rows carry the BIST 100 close, and İş Yatırım has no row of its own for the index.
+        let failure: unknown;
     for (const symbol of new Set([CARRIER, ...need.bist])) {
       const url = `${URL}?hisse=${encodeURIComponent(symbol)}&startdate=${start}&enddate=${localOf(need.today)}`;
-      const { closes, splits, index } = parseBist(await (await fetchOk(fetch, url)).json());
-      if (symbol === CARRIER) {
-        store.putPoints(BIST_100, index);
-        if ((store.points(BIST_100)[0]?.day ?? '9999') > earliest(need)) {
-          store.putMiss(BIST_100, need.today);
-        }
-        if (index.length > 0) {
-          newest.push(index.at(-1)!.day);
-        }
-      }
-      if (!need.bist.includes(symbol)) {
+      // One stock's failure mustn't cost the others their prices. The source still shows the problem afterwards.
+      const answer = await fetchOk(fetch, url).then((res) => res.json()).then(parseBist).catch((e: unknown) => {
+        failure = e;
+        return null;
+      });
+      if (!answer) {
         continue;
       }
-      if (closes.length === 0) {
-        store.putMiss(bistSeriesOf(symbol), need.today);
-        continue;
+      const { closes, splits, index } = answer;
+      store.putPoints(BIST_100, index);
+      if (need.bist.includes(symbol)) {
+        if (closes.length === 0) {
+          store.putMiss(bistSeriesOf(symbol), need.today);
+          continue;
+        }
+        store.putPoints(bistSeriesOf(symbol), closes);
+        store.putPoints(bistSplitsOf(symbol), splits);
+        newest.push(closes.at(-1)!.day);
       }
-      store.putPoints(bistSeriesOf(symbol), closes);
-      store.putPoints(bistSplitsOf(symbol), splits);
-      newest.push(closes.at(-1)!.day);
+    }
+    if ((store.points(BIST_100)[0]?.day ?? '9999') > earliest(need)) {
+      store.putMiss(BIST_100, need.today);
+    }
+    if (failure) {
+      throw failure;
+    }
+    const lastIndex = store.points(BIST_100).at(-1)?.day;
+    if (lastIndex) {
+      newest.push(lastIndex);
     }
     return newest.sort()[0] ?? null;
   },
