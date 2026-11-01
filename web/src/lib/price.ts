@@ -6,7 +6,7 @@ import type { Strings } from './i18n.ts';
 export type Enter = 'amount' | 'units';
 
 // A fund's price on a day, null when there's none yet, and undefined while it loads.
-export function usePriceOn(asset: string | null, day: string, changed = 0) {
+export function usePriceOn(asset: string | null, day: string) {
   const [price, setPrice] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     if (!asset || !day) {
@@ -22,7 +22,7 @@ export function usePriceOn(asset: string | null, day: string, changed = 0) {
     return () => {
       current = false;
     };
-  }, [asset, day, changed]);
+  }, [asset, day]);
   return price;
 }
 

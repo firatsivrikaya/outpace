@@ -12,6 +12,7 @@ import { Freshness, Signed, Warning } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
 import type { Show } from './lib/prefs.ts';
+import { benchmarksFor, returnsIn } from './lib/returns.ts';
 
 interface CcyToggleProps {
   options: Ccy[];
@@ -90,19 +91,15 @@ export function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, s
   }
   const reporting = view.sources.filter((src) => src.asOf !== null || src.error);
   const late = reporting.filter((src) => src.state !== 'live');
-  const dollars = ccy === 'USD';
-  const ret = dollars ? tot.returns.usd : tot.returns.home;
-  const real = dollars ? tot.returns.realUsd : tot.returns.real;
+  const { ret, real } = returnsIn(tot.returns, ccy);
   // The biggest moves, largest first. Under one unit of money it's rounding, not news.
   const moves = tot.moved
     .map((m) => ({ id: m.id, ticker: m.label?.[lang] ?? m.ticker, gain: m.gain[ccy] }))
     .filter((m) => Math.abs(m.gain) >= 1)
     .sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))
     .slice(0, MOVES);
-  const inflationId = dollars ? 'uscpi' : 'cpi';
+  const { inflation: inflationId, money: moneyId, hidden } = benchmarksFor(ccy);
   const inflation = tot.benchmarks.find((b) => b.id === inflationId);
-  // Each currency is compared with what idle money earns in that currency.
-  const moneyId = dollars ? 'usmoney' : 'deposit';
   const yearly = ret.perYear !== undefined && ret.perYear !== null;
   const shown = yearly ? ret.perYear! : ret.ret;
   const realShown = yearly ? (real.perYear ?? null) : real.ret;
@@ -117,7 +114,7 @@ export function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, s
           <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-6xl">{f.money(view.value[ccy], ccy)}</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {other && `${f.money(view.value[other], other)} · `}
-            {s.paidTotal(f.money(view.value[ccy] - view.periods.all.returns[dollars ? 'usd' : 'home'].gain, ccy))}
+            {s.paidTotal(f.money(view.value[ccy] - returnsIn(view.periods.all.returns, ccy).ret.gain, ccy))}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -142,11 +139,11 @@ export function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, s
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
           <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : s.cols.real}</p>
           <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
-          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
+          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(ccy === 'USD', yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
         </div>
       </section>
 
-      <Race benchmarks={tot.benchmarks.filter((b) => b.id !== (dollars ? 'cpi' : 'uscpi') && b.id !== (dollars ? 'deposit' : 'usmoney'))} value={view.value[ccy]} ccy={ccy} lang={lang} s={s} f={f} />
+      <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id))} value={view.value[ccy]} ccy={ccy} lang={lang} s={s} f={f} />
 
       {period !== 'all' && moves.length > 0 && (
         <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
