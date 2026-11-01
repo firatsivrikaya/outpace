@@ -12,10 +12,9 @@ import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
+import { SHOWS, type Show } from './lib/prefs.ts';
+import { returnsIn } from './lib/returns.ts';
 import { UpdatePanel } from './UpdatePanel.tsx';
-
-export type Show = 'ret' | 'real';
-const RETURNS: Show[] = ['ret', 'real'];
 
 interface Props {
   view: View;
@@ -86,7 +85,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
         <CardTitle className="max-[380px]:sr-only">{s.holdings}</CardTitle>
         <CardAction className="flex items-center gap-2">
           <ToggleGroup type="single" size="sm" variant="outline" value={show} onValueChange={(v) => v && onShow(v as Show)} aria-label={s.show} className="md:hidden">
-            {RETURNS.map((k) => (
+            {SHOWS.map((k) => (
               <ToggleGroupItem key={k} value={k} className="px-2">
                 {s.cols[k]}
               </ToggleGroupItem>
@@ -113,7 +112,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               <TableHead className="pl-6">{s.cols.asset}</TableHead>
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
               <TableHead className="hidden text-right md:table-cell">{s.realized.gain}</TableHead>
-              {RETURNS.map((k) => (
+              {SHOWS.map((k) => (
                 <TableHead key={k} className={retClass(k, show, reordering)}>
                   {k === 'ret' && period === 'all' ? s.cols.retTotal : s.cols[k]}
                 </TableHead>
@@ -147,7 +146,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       </span>
                     </TableCell>
                     <TableCell className="hidden md:table-cell" />
-                    {RETURNS.map((k) => (
+                    {SHOWS.map((k) => (
                       <TableCell key={k} className={retClass(k, show, reordering)} />
                     ))}
                   </TableRow>
@@ -221,22 +220,19 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
   const hasSpread = (h.cls === 'gold' || h.cls === 'fx') && bid !== '—' && spread > 0;
   const value = h.value[ccy];
   const ageLabel = src ? sourceAge(src, now, s, f) : '';
-  const yearly = (ccy === 'USD' ? sincePurchase?.usd : sincePurchase?.home)?.perYear;
-  const realYearly = (ccy === 'USD' ? sincePurchase?.realUsd : sincePurchase?.real)?.perYear;
   const qty = s.unit(h, cash && h.quote !== home ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '' : cash ? f.num(h.qty, 2) : f.qty(h.qty));
   const title = h.label ? h.label[lang] : h.ticker;
-  const measured = (k: Show) => (k === 'ret' ? (ccy === 'USD' ? r.usd : r.home) : ccy === 'USD' ? r.realUsd : r.real);
+  const measured = returnsIn(r, ccy);
+  const bought = sincePurchase && returnsIn(sincePurchase, ccy);
   const open = h.costBasis ? value - h.costBasis[ccy] : null;
-  const pnl = period === 'all' ? open : measured('ret').gain;
-  const since = ccy === 'USD' ? sincePurchase?.usd.ret : sincePurchase?.home.ret;
-  const sinceReal = ccy === 'USD' ? sincePurchase?.realUsd.ret : sincePurchase?.real.ret;
+  const pnl = period === 'all' ? open : measured.ret.gain;
   const results = (
     [
       [s.detail.gain, open],
-      [s.cols.retTotal, since],
-      [s.cols.real, sinceReal],
-      [s.chart.perYear, yearly],
-      [s.chart.realPerYear, realYearly],
+      [s.cols.retTotal, bought?.ret.ret],
+      [s.cols.real, bought?.real.ret],
+      [s.chart.perYear, bought?.ret.perYear],
+      [s.chart.realPerYear, bought?.real.perYear],
     ] as const
   ).filter((r): r is readonly [string, number] => typeof r[1] === 'number');
   return (
@@ -270,9 +266,9 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
         </TableCell>
         <TableCell className={cn('text-right font-medium', reorder && 'pr-6 md:pr-2')}>{f.money(value, ccy)}</TableCell>
         <TableCell className="hidden text-right md:table-cell">{pnl === null ? '—' : <Signed value={pnl} text={f.gain(pnl, ccy)} />}</TableCell>
-        {RETURNS.map((k) => (
+        {SHOWS.map((k) => (
           <TableCell key={k} className={retClass(k, show, !!reorder)}>
-            {cash && h.quote === ccy && k === 'ret' ? '—' : <Signed value={measured(k).ret ?? 0} text={f.pct(measured(k).ret)} />}
+            {cash && h.quote === ccy && k === 'ret' ? '—' : <Signed value={measured[k].ret ?? 0} text={f.pct(measured[k].ret)} />}
           </TableCell>
         ))}
       </TableRow>

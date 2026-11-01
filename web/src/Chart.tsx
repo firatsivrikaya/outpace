@@ -3,6 +3,7 @@ import type { Ccy, ChartView, Names } from '../../shared/view.ts';
 import type { Format } from './lib/format.ts';
 import { Signed } from './bits.tsx';
 import type { Lang, Strings } from './lib/i18n.ts';
+import { storage } from './lib/prefs.ts';
 
 const HEIGHT = 300;
 const TOP = 8;
@@ -26,7 +27,7 @@ const OFF_KEY = 'chartOff';
 
 function savedOff(): string[] | null {
   try {
-    const saved = localStorage.getItem(OFF_KEY);
+    const saved = storage.get(OFF_KEY);
     return saved ? (JSON.parse(saved) as string[]) : null;
   } catch {
     return null;
@@ -92,9 +93,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const toggle = (id: string) => {
     const next = off.has(id) ? [...off].filter((x) => x !== id) : [...off, id];
     setPicked(next);
-    try {
-      localStorage.setItem(OFF_KEY, JSON.stringify(next));
-    } catch {}
+    storage.set(OFF_KEY, JSON.stringify(next));
   };
   const lit = lines.filter((l) => !off.has(l.id));
   const stroke = (l: Line) => (off.has(l.id) && focus !== l.id ? 'var(--border)' : l.color);

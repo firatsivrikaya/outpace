@@ -7,6 +7,7 @@ import { CLASSES, type AllocationView, type Ccy, type ClassId, type Targets as S
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
+import { useSave } from './lib/useSave.ts';
 
 const CLOSE_ENOUGH = 0.005;
 
@@ -71,32 +72,25 @@ interface FormProps {
 
 export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
   const [values, setValues] = useState(() => Object.fromEntries(CLASSES.map((c) => [c, targets[c] ? f.editable(Math.round(targets[c] * 1000) / 10) : ''])) as Record<ClassId, string>);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
+  const { error, done, run } = useSave<true>();
   const parsed = CLASSES.map((c) => (values[c].trim() === '' ? 0 : f.parse(values[c])));
   const total = parsed.reduce<number>((sum, n) => sum + (n ?? 0), 0);
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    setDone(false);
-    if (parsed.some((n) => n === null)) {
-      setError(s.update.badNumber);
-      return;
-    }
-    if (total !== 0 && Math.abs(total - 100) > 1e-6) {
-      setError(s.targets.sum);
-      return;
-    }
-    try {
+    void run(async () => {
+      if (parsed.some((n) => n === null)) {
+        throw new Error(s.update.badNumber);
+      }
+      if (total !== 0 && Math.abs(total - 100) > 1e-6) {
+        throw new Error(s.targets.sum);
+      }
       await api.setTargets(Object.fromEntries(CLASSES.map((c, i) => [c, parsed[i]! / 100])));
-      setError('');
-      setDone(true);
       onSaved();
-    } catch (err) {
-      setError((err as Error).message);
-    }
+      return true;
+    });
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="mt-2 space-y-3">
+    <form onSubmit={submit} className="mt-2 space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {CLASSES.map((c) => (
           <label key={c} className="block space-y-1">

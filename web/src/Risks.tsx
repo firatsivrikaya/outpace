@@ -5,6 +5,7 @@ import type { ClassId, Limits, RiskView } from '../../shared/view.ts';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
+import { useSave } from './lib/useSave.ts';
 
 const FIELDS: (keyof Limits)[] = ['holding', 'cls', 'currency'];
 
@@ -35,27 +36,24 @@ export function Risks({ risks, s, f }: { risks: RiskView[]; s: Strings; f: Forma
 
 export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strings; f: Format; onSaved: () => void }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((k) => [k, f.editable(Math.round(limits[k] * 100))])) as Record<keyof Limits, string>);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const submit = async (e: FormEvent) => {
+  const { error, done, run } = useSave<true>();
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    setDone(false);
-    const parsed = FIELDS.map((k) => f.parse(values[k]));
-    if (parsed.some((n) => n === null)) {
-      setError(s.update.badNumber);
-      return;
-    }
-    try {
-      await api.setLimits(Object.fromEntries(FIELDS.map((k, i) => [k, parsed[i]! / 100])) as unknown as Limits);
-      setError('');
-      setDone(true);
+    void run(async () => {
+      const share = (k: keyof Limits) => {
+        const n = f.parse(values[k]);
+        if (n === null) {
+          throw new Error(s.update.badNumber);
+        }
+        return n / 100;
+      };
+      await api.setLimits({ holding: share('holding'), cls: share('cls'), currency: share('currency') });
       onSaved();
-    } catch (err) {
-      setError((err as Error).message);
-    }
+      return true;
+    });
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="mt-2 flex flex-wrap items-end gap-3">
+    <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-3">
       {FIELDS.map((k) => (
         <label key={k} className="block space-y-1">
           <span>{s.risk.fields[k]}</span>

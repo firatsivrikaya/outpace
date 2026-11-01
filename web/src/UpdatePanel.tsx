@@ -1,40 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input, NativeSelect } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { HoldingView } from '../../shared/view.ts';
+import { EnterBy, Labelled } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
+import { holdPreview, usePriceOn, type Enter } from './lib/price.ts';
+import { useSave } from './lib/useSave.ts';
 
 type Mode = 'hold' | 'price';
-export type Enter = 'amount' | 'units';
-
-// A fund's price on a day, null when there's none yet, and undefined while it loads.
-export function usePriceOn(asset: string | null, day: string, changed = 0) {
-  const [price, setPrice] = useState<number | null | undefined>(undefined);
-  useEffect(() => {
-    if (!asset || !day) {
-      setPrice(undefined);
-      return;
-    }
-    let current = true;
-    setPrice(undefined);
-    api
-      .priceOn(asset, day)
-      .then((r) => current && setPrice(r.price))
-      .catch(() => current && setPrice(null));
-    return () => {
-      current = false;
-    };
-  }, [asset, day, changed]);
-  return price;
-}
-
-// What a balance will come to, in words, before it's saved.
-export function holdPreview(s: Strings, f: Format, ccy: string, by: Enter, typed: number, price: number) {
-  return by === 'units' ? s.update.previewUnits(f.qty(typed), f.price(price, ccy), f.money(typed * price, ccy, 2)) : s.update.previewAmount(f.money(typed, ccy, 2), f.price(price, ccy), f.num(typed / price, 2));
-}
 
 interface Props {
   h: HoldingView;
@@ -52,36 +28,25 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   const [by, setBy] = useState<Enter>('amount');
   const [day, setDay] = useState(today);
   const [value, setValue] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const { saving, error, run, reset } = useSave<void>();
   const price = usePriceOn(isFund ? h.id : null, day);
   const typed = f.parse(value);
   const ccy = h.quote;
 
-  const run = async (save: () => Promise<string>) => {
-    setSaving(true);
-    setError('');
-    try {
-      onDone(await save());
-    } catch (e) {
-      setError((e as Error).message);
-      setSaving(false);
-    }
-  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (typed === null) {
-      setError(s.update.badNumber);
-      return;
-    }
     void run(async () => {
+      if (typed === null) {
+        throw new Error(s.update.badNumber);
+      }
       if (mode === 'price') {
         await api.setPrice({ asset: h.id, day, price: typed });
-        return s.update.corrected;
+        onDone(s.update.corrected);
+        return;
       }
       const target = isFund ? { asset: h.id, [by]: typed } : { ccy, amount: typed };
       const { entry } = await api.setBalance({ ...target, day });
-      return entry ? s.tx.balance.done : s.tx.balance.same;
+      onDone(entry ? s.tx.balance.done : s.tx.balance.same);
     });
   };
 
@@ -108,7 +73,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
             if (v) {
               setMode(v as Mode);
               setValue('');
-              setError('');
+              reset();
             }
           }}
           aria-label={s.update.open}
@@ -123,23 +88,13 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
       )}
       <form onSubmit={submit} className="space-y-3">
         <div className="grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-3">
-          <label className="block space-y-1 text-xs text-muted-foreground">
-            <span>{s.detail.tradeCols.day}</span>
+          <Labelled label={s.detail.tradeCols.day}>
             <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
-          </label>
-          {isFund && mode === 'hold' && (
-            <label className="block space-y-1 text-xs text-muted-foreground">
-              <span>{s.tx.balance.by}</span>
-              <NativeSelect value={by} onChange={(e) => setBy(e.target.value as Enter)}>
-                <option value="amount">{s.tx.fields.amount}</option>
-                <option value="units">{s.tx.fields.qty}</option>
-              </NativeSelect>
-            </label>
-          )}
-          <label className="col-span-2 block space-y-1 text-xs text-muted-foreground sm:col-span-1">
-            <span>{mode === 'price' ? s.update.newPrice : s.tx.balance.amount}</span>
+          </Labelled>
+          {isFund && mode === 'hold' && <EnterBy s={s} value={by} onChange={setBy} />}
+          <Labelled label={mode === 'price' ? s.update.newPrice : s.tx.balance.amount} className="col-span-2 sm:col-span-1">
             <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
-          </label>
+          </Labelled>
         </div>
         <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground tabular-nums">
           {preview}
@@ -171,7 +126,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
                   onClick={() =>
                     void run(async () => {
                       await api.clearPrice(h.id, e.day);
-                      return s.update.undone;
+                      onDone(s.update.undone);
                     })
                   }
                 >
