@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LIMITS, risksOf } from './risks.ts';
+import { allocationOf, DEFAULT_LIMITS, risksOf } from './risks.ts';
 import type { ClassId, Unit } from '../shared/view.ts';
 
 const row = (ticker: string, cls: ClassId, TRY: number, quote = 'TRY', unit: Unit = 'share') => ({ id: ticker, ticker, cls, quote, unit, value: { TRY } });
@@ -41,5 +41,32 @@ describe('deposits of the same length', () => {
   it('counts each one on its own', () => {
     const deposits = [row('TRY', 'fx', 60), { ...row('32D', 'deposit', 20), id: 'DEPOSIT:a' }, { ...row('32D', 'deposit', 20), id: 'DEPOSIT:b' }];
     expect(risksOf(deposits, 'TRY', DEFAULT_LIMITS).filter((r) => r.kind === 'holding')).toEqual([]);
+  });
+});
+
+describe('target allocation', () => {
+  const held = [
+    { cls: 'bist' as const, value: { TRY: 700, USD: 14 } },
+    { cls: 'gold' as const, value: { TRY: 300, USD: 6 } },
+  ];
+
+  it('says what to buy and sell, in each currency, the furthest from target first', () => {
+    const rows = allocationOf(held, { bist: 0.4, gold: 0.35, fund: 0.25 }, 'TRY', ['TRY', 'USD']);
+    expect(rows.map((r) => r.cls)).toEqual(['bist', 'fund', 'gold']);
+    expect(rows[0]).toMatchObject({ share: 0.7, target: 0.4 });
+    expect(rows[0].change.TRY).toBeCloseTo(-300, 9);
+    expect(rows[0].change.USD).toBeCloseTo(-6, 9);
+    expect(rows[1]).toMatchObject({ share: 0, target: 0.25, change: { TRY: 250, USD: 5 } });
+    expect(rows[2].change.TRY).toBeCloseTo(50, 9);
+  });
+
+  it('reads a held class with no target as a target of nothing', () => {
+    expect(allocationOf(held, { bist: 1 }, 'TRY', ['TRY']).find((r) => r.cls === 'gold')).toMatchObject({ target: 0, change: { TRY: -300 } });
+  });
+
+  it('leaves negative cash out of the shares', () => {
+    const rows = allocationOf([...held, { cls: 'fx' as const, value: { TRY: -100, USD: -2 } }], {}, 'TRY', ['TRY']);
+    expect(rows.map((r) => r.cls)).not.toContain('fx');
+    expect(rows.find((r) => r.cls === 'bist')!.share).toBeCloseTo(0.7, 9);
   });
 });

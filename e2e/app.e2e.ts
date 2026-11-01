@@ -318,6 +318,23 @@ describe('the overview', () => {
     await expect.poll(() => page.getByText(/of your money is in lira/).count()).toBe(0);
   });
 
+  it('sets a target allocation and says what to buy and sell', async () => {
+    await seed();
+    await page.goto(app.url);
+    await page.getByText('Target allocation').click();
+    await page.getByLabel('TEFAS funds (%)').fill('40');
+    await page.getByRole('button', { name: 'Save' }).first().click();
+    await page.getByText(/must add up to 100/).waitFor();
+    await page.getByLabel('Gold (%)').fill('60');
+    await page.getByRole('button', { name: 'Save' }).first().click();
+    const gold = page.getByRole('row', { name: /^Gold/ });
+    await gold.getByText(/Buy/).waitFor();
+    await page.getByLabel('TEFAS funds (%)').fill('');
+    await page.getByLabel('Gold (%)').fill('');
+    await page.getByRole('button', { name: 'Save' }).first().click();
+    await expect.poll(() => gold.count()).toBe(0);
+  });
+
   it('carries choices to another device', async () => {
     await page.goto(app.url);
     await page.getByRole('radio', { name: '$ USD' }).click();

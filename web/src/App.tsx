@@ -17,6 +17,7 @@ import { Chart } from './Chart.tsx';
 import { api } from './lib/api.ts';
 import { Realized } from './Realized.tsx';
 import { LimitsForm, Risks } from './Risks.tsx';
+import { Targets, TargetsForm } from './Targets.tsx';
 import { Holdings, minutesSince, sourceAge, type Show } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
@@ -413,6 +414,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
       <Risks risks={view.risks} s={s} f={f} />
 
       <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onChanged={onChanged} />
+      <Targets allocation={view.allocation} targets={view.targets} ccy={ccy} s={s} f={f} />
       <Realized realized={view.realized} ccy={ccy} lang={lang} s={s} f={f} />
 
       <footer className="space-y-2 text-xs text-muted-foreground">
@@ -423,6 +425,12 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
             <Sources sources={reporting} lang={lang} now={now} s={s} f={f} />
           </div>
         </details>
+        {!view.sample && (
+          <details>
+            <summary className="cursor-pointer">{s.targets.set}</summary>
+            <TargetsForm allocation={view.allocation} targets={view.targets} s={s} f={f} onSaved={onChanged} />
+          </details>
+        )}
         {!view.sample && (
           <details>
             <summary className="cursor-pointer">{s.risk.limits}</summary>

@@ -1,4 +1,4 @@
-import type { AssetView, EntryView, Limits, Order } from '../../../shared/view.ts';
+import type { AssetView, EntryView, Limits, Order, Targets } from '../../../shared/view.ts';
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/v1${path}`, init);
@@ -21,6 +21,7 @@ export const api = {
   setPrice: (price: { asset: string; day: string; price: number }) => call('/price', { method: 'PUT', body: JSON.stringify(price) }),
   clearPrice: (asset: string, day: string) => call(`/price?asset=${encodeURIComponent(asset)}&day=${day}`, { method: 'DELETE' }),
   setUi: (ui: Record<string, string>) => call('/ui', { method: 'PUT', body: JSON.stringify(ui) }),
+  setTargets: (targets: Targets) => call('/targets', { method: 'PUT', body: JSON.stringify(targets) }),
   setLimits: (limits: Limits) => call('/limits', { method: 'PUT', body: JSON.stringify(limits) }),
   setOrder: (order: Order) => call('/order', { method: 'PUT', body: JSON.stringify(order) }),
   removeEntry: (id: string) => call(`/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }),

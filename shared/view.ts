@@ -6,6 +6,7 @@ export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
 export type Ccy = string;
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 export type ClassId = 'gold' | 'fx' | 'deposit' | 'fund' | 'bist' | 'crypto' | 'us';
+export const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
 export type Unit = 'g' | 'piece' | 'share' | 'coin' | 'cash';
 
 export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
@@ -149,6 +150,17 @@ export interface ChartView {
   lines: Record<Ccy, ChartLines>;
 }
 
+// The share of the portfolio each class should hold. Empty until the user sets them.
+export type Targets = Partial<Record<ClassId, number>>;
+
+export interface AllocationView {
+  cls: ClassId;
+  share: number;
+  target: number;
+  // What buying or selling would take to reach the target. Negative is a sale.
+  change: Money;
+}
+
 export interface PeriodView {
   // Absent for a window too short to draw.
   chart?: ChartView;
@@ -209,6 +221,8 @@ export interface View {
   suspects: SuspectView[];
   risks: RiskView[];
   limits: Limits;
+  targets: Targets;
+  allocation: AllocationView[];
   // The screen choices last made on any device: language, theme, period, column and currency.
   ui: Record<string, string>;
   // Held but with no price yet, so missing from every total.

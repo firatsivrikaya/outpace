@@ -1,4 +1,4 @@
-import type { ClassId, HoldingView, Limits, RiskView } from '../shared/view.ts';
+import { CLASSES, type AllocationView, type ClassId, type HoldingView, type Limits, type RiskView, type Targets } from '../shared/view.ts';
 
 export const DEFAULT_LIMITS: Limits = { holding: 0.25, cls: 0.5, currency: 0.6 };
 
@@ -37,4 +37,24 @@ export function risksOf(holdings: Pick<HoldingView, 'id' | 'ticker' | 'cls' | 'u
     ...over(currencies, total, limits.currency).map((x) => ({ ...x, kind: 'currency' as const, limit: limits.currency })),
   ];
   return risks.sort((a, b) => b.share - b.limit - (a.share - a.limit));
+}
+
+// Every class that's held or has a target, the furthest from its target first. Each amount is in its own currency,
+// so the page can follow the currency toggle.
+export function allocationOf(holdings: Pick<HoldingView, 'cls' | 'value'>[], targets: Targets, home: string, display: string[]): AllocationView[] {
+  const worth = holdings.filter((h) => h.value[home] > 0);
+  const sum = (list: typeof worth, ccy: string) => list.reduce((total, h) => total + h.value[ccy], 0);
+  const total = sum(worth, home);
+  return CLASSES.filter((cls) => targets[cls] !== undefined || worth.some((h) => h.cls === cls))
+    .map((cls) => {
+      const inClass = worth.filter((h) => h.cls === cls);
+      const target = targets[cls] ?? 0;
+      return {
+        cls,
+        share: total > 0 ? sum(inClass, home) / total : 0,
+        target,
+        change: Object.fromEntries(display.map((c) => [c, target * sum(worth, c) - sum(inClass, c)])),
+      };
+    })
+    .sort((a, b) => Math.abs(b.target - b.share) - Math.abs(a.target - a.share));
 }

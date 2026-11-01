@@ -5,7 +5,7 @@ import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
 import { DUST, grownBy } from './report.ts';
 import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
-import type { EntryView, Limits, Order } from '../shared/view.ts';
+import { CLASSES, type ClassId, type EntryView, type Limits, type Order, type Targets } from '../shared/view.ts';
 
 export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse() as EntryView[];
 
@@ -160,6 +160,22 @@ export function setLimits(ledger: Ledger, body: Record<string, unknown>) {
     throw new Error('A limit is between 1 and 100');
   }
   ledger.setPref('limits', { holding, cls, currency });
+}
+
+export const targetsOf = (ledger: Ledger) => ledger.pref<Targets>('targets', {});
+
+// Shares of the whole, so they add up to everything, or to nothing when the targets are being removed.
+export function setTargets(ledger: Ledger, body: Record<string, unknown>) {
+  const entries = Object.entries(body);
+  if (entries.some(([cls, v]) => !CLASSES.includes(cls as ClassId) || typeof v !== 'number' || !(v >= 0 && v <= 1))) {
+    throw new Error('A target is a class and a share between 0 and 100');
+  }
+  const chosen = entries.filter(([, v]) => (v as number) > 0);
+  const total = chosen.reduce((sum, [, v]) => sum + (v as number), 0);
+  if (chosen.length > 0 && Math.abs(total - 1) > 1e-6) {
+    throw new Error('Targets must add up to 100');
+  }
+  ledger.setPref('targets', Object.fromEntries(chosen));
 }
 
 const UI_KEYS = ['lang', 'theme', 'period', 'show', 'ccy'];

@@ -68,6 +68,8 @@ const TRADES: [string, number, number][] = [
   ['CRYPTO:ETH', 380, 0.4],
 ];
 
+const SAMPLE_TARGETS = { fund: 0.3, bist: 0.15, us: 0.3, gold: 0.15, fx: 0.1 };
+
 export function sampleView(now = Date.now()): View {
   const dayAt = (ago: number) => new Date(now - ago * DAY).toISOString().slice(0, 10) as Day;
   const pointsOf = (today: number, growth: number): Point[] => {
@@ -101,7 +103,7 @@ export function sampleView(now = Date.now()): View {
     { id: 'c3', day: dayAt(90), broker: 'sample', ccy: 'TRY', kind: 'deposit', amount: 18_450 },
     { id: 'd1', day: dayAt(20), broker: 'sample', ccy: 'TRY', kind: 'depositOpen', amount: 200_000, rate: 0.42, tax: 0.1, matures: dayAt(-12), funding: 'external' },
   ];
-  const ledger = { transactions: () => txns, pref: <T,>(_key: string, fallback: T) => fallback } as unknown as Ledger;
+  const ledger = { transactions: () => txns, pref: <T,>(key: string, fallback: T) => (key === 'targets' ? (SAMPLE_TARGETS as T) : fallback) } as unknown as Ledger;
   return { ...view(store, ledger, DEFAULT_PROFILE, now), sample: true };
 }
 

@@ -12,7 +12,6 @@ Agreed next steps, in order. Tick them off here as they land.
 
 From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a decision on whether it earns its place.
 
-- **Target allocation:** set a share for each class and see what to buy or sell to get there. Portfolio Performance and Snowball both have it.
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
 - **Interest on cash:** under Parked with its details.
@@ -42,6 +41,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Reordering classes and holdings, saved on the server.
 - [x] Daily backups, 14 days kept.
 - [x] Realized P&L by asset and year.
+- [x] Target allocation by class.
 - [x] Risk warnings with limits the owner sets.
 - [x] Bad-price check, what moved, and yearly returns on holdings.
 - [x] Gold, dollars, BIST 100 and a money market fund as benchmarks, with clickable chart lines.

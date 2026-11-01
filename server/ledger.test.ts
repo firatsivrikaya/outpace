@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderOf, setBalance, setOrder } from './entries.ts';
+import { orderOf, setBalance, setOrder, setTargets, targetsOf } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
 import { CASH_ASSETS, DEFAULT_PROFILE as TR, type Asset, type AssetId, type Day, type Txn } from './domain.ts';
 import { accrual, depositAsset, expand } from './ledger.ts';
@@ -258,6 +258,19 @@ describe('setting a cash balance', () => {
 
   it('refuses a negative balance', () => {
     expect(() => set(start(), -1)).toThrow();
+  });
+});
+
+describe('target allocation', () => {
+  it('keeps targets that add up to 100, and removes them when all are empty', () => {
+    const ledger = openLedger(':memory:');
+    setTargets(ledger, { bist: 0.5, gold: 0.5, fund: 0 });
+    expect(targetsOf(ledger)).toEqual({ bist: 0.5, gold: 0.5 });
+    expect(() => setTargets(ledger, { bist: 0.5 })).toThrow('add up to 100');
+    expect(() => setTargets(ledger, { house: 1 })).toThrow('A target');
+    expect(targetsOf(ledger)).toEqual({ bist: 0.5, gold: 0.5 });
+    setTargets(ledger, { bist: 0, gold: 0 });
+    expect(targetsOf(ledger)).toEqual({});
   });
 });
 

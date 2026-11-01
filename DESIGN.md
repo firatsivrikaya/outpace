@@ -254,6 +254,9 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Worth knowing
 - Plain muted sentences between the chart and Holdings, never an alert: too much in one place isn't an error. Shown only when a limit is passed.
 
+### Target allocation
+- A card between Holdings and Realized P&L, only once targets exist. One table of class, now, target and what to do, the furthest from target first. Buy and Sell stay in the foreground colour, because they're steps, not gains or losses. The form lives at the foot of the page beside the warning limits, with today's share as each box's placeholder.
+
 ### Realized P&L
 - A card under Holdings, hidden until something is sold: the total, then each year, then one row per asset that opens to its sales.
 

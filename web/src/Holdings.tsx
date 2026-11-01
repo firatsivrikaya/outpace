@@ -5,7 +5,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import type { Ccy, ClassId, HoldingView, Order, Period, SourceView, View } from '../../shared/view.ts';
+import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Freshness, Signed } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
@@ -15,7 +15,6 @@ import { UpdatePanel } from './UpdatePanel.tsx';
 
 export type Show = 'ret' | 'real';
 const RETURNS: Show[] = ['ret', 'real'];
-const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
 
 interface Props {
   view: View;

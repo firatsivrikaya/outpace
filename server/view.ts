@@ -11,8 +11,8 @@ import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
 import { fundSeries, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
 import { buildReport, inEach, positions, type Benchmark } from './report.ts';
-import { limitsOf, orderOf, uiOf } from './entries.ts';
-import { risksOf } from './risks.ts';
+import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
+import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
 import { at, FLAT, screened, series, totalReturn } from './series.ts';
 import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
@@ -176,6 +176,8 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     suspects,
     risks: risksOf(holdings, home, limitsOf(ledger)),
     limits: limitsOf(ledger),
+    targets: targetsOf(ledger),
+    allocation: allocationOf(holdings, targetsOf(ledger), home, display),
     ui: uiOf(ledger),
     unpriced: latest.unpriced,
     periods,
