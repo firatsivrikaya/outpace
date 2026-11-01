@@ -14,7 +14,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 
 - **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
-- **Interest on cash:** under Parked with its details.
+- **Interest on cash:** a balance that earns interest only counts it when it's entered as an interest entry, so the return can read low. Worth it only if a real part of the cash earns interest.
 - **Price alerts,** only if tickr can't cover them.
 
 ## Parked

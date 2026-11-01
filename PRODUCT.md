@@ -36,7 +36,7 @@ Every holding and the total are shown in TRY or USD, before and after inflation:
 - Every asset has one standard identifier, `MARKET:SYMBOL`, and users pick assets from a search over these identifiers, never by free text. The symbol is the market's own code where one exists: `BIST:THYAO`, `TEFAS:TTE`, `NASDAQ:QQQM`, `NYSEARCA:SPY`, `FX:USDTRY`, `CRYPTO:BTC`, `CASH:TRY`, `GOLD:XAUUSD`. The market prefix is required because bare codes collide (TEFAS fund MAC and NYSE stock MAC). Where no ticker exists, Outpace defines its own codes: `GOLD:GAUTRY` for gram gold, `GOLD:CEYREK`, `GOLD:YARIM`, `GOLD:TAM`, `GOLD:CUMHURIYET`, `GOLD:ATA` and `GOLD:BILEZIK22` (per gram) for physical gold. A deposit is not a listed asset; it is a cash position with its own rate and maturity.
 - Self-hosted and single-user for now; the data model keeps a user id so accounts can come later.
 - English is the primary language; Turkish is a full translation, switchable. Numbers follow the active locale (1.234,56 ₺ in Turkish).
-- Benchmarks: TÜFE, S&P 500 and Nasdaq 100, all handled the same way, as dated series the deposits are replayed into. Beating TÜFE equals the real return. The US indices are SPY and QQQ with dividends reinvested, measured in dollars.
+- Benchmarks: TÜFE, US CPI, S&P 500, Nasdaq 100, gold, dollars, BIST 100 and a money market fund in each currency, all handled the same way, as dated series the deposits are replayed into. Beating TÜFE equals the real return. The US indices are SPY and QQQ with dividends reinvested, measured in dollars.
 - CPI comes from the TCMB consumer prices page, a public table of monthly and annual TÜFE changes since 2005, chained into an index. No key is needed. The current month is estimated from the last monthly rate until TÜİK publishes it.
 - Holdings since purchase show open lots against cost, as brokers do. Other periods are time-weighted. The total since purchase and the benchmarks replay the money into a shadow.
 - Undecided: for users outside Turkey, which home currency and which inflation index replace TRY and TÜFE. The benchmark model already allows any series.
@@ -51,7 +51,7 @@ Every holding and the total are shown in TRY or USD, before and after inflation:
 ## Evidence on Hand
 
 - The owner's real Midas order history in /home/firat/dev/midas-export. It is private and must never appear in mockups, fixtures or anything that leaves the machine. Mockups use made-up sample data.
-- The name is Outpace, chosen on 2026-10-28 to replace the working name Portföy. No logo or other visual assets exist yet.
+- The name is Outpace, chosen on 2026-10-28 to replace the working name Portföy. The only visual asset is the app icon, a white rising line above a dashed gray one, made from the value chart's own marks.
 
 ## Product Principles
 

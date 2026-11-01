@@ -1,6 +1,6 @@
 # Limits
 
-What Outpace can't do, and why. Most limits come from the free data sources it uses; the rest are deliberate. Checked on 2026-10-31.
+What Outpace can't do, and why. Most limits come from the free data sources it uses; the rest are deliberate. Checked on 2026-11-01.
 
 ## Prices
 
@@ -13,6 +13,7 @@ What Outpace can't do, and why. Most limits come from the free data sources it u
 | USD and EUR | Business days only; a weekend uses Friday's rate. A new ledger's old rates fill in 50 days a minute, so past charts and gold prices can be off for the first minutes | TCMB publishes on business days, one file per day. |
 | Crypto | USDT pairs, with USDT treated as a dollar | Binance's most complete free history. Only eight coins are built in. |
 | US stocks | Latest trade on Alpaca's free plan, which can lag | Real-time consolidated data is a paid plan. |
+| BIST consolidations | Read from the gap between raw and adjusted prices, but no real one has been seen yet | They're rare. The rule was checked against real stocks for false alarms, and against made-up rows for the sum itself. |
 | Catalog of US stocks | Read from Alpaca's paper-trading address | Paper keys are refused by the live address. |
 
 ## Inflation
@@ -39,6 +40,7 @@ So **After inflation** over Today and 1W is mostly the plain return minus a smal
 | Home currency is lira | TCMB is the only currency source, so another home currency has no rates. |
 | Entries start in 2005 | No rates or inflation reach further back. An entry can't be dated after today either. |
 | After inflation in dollars starts in 2017 | BLS's keyless API answers ten years at a time. An entry older than that leaves the column empty, and the same goes for a benchmark that starts after your first entry. |
+| Target allocation is by class, not by holding | A class is the level people plan at. Amounts are at today's values, before fees and tax. |
 | Shows TRY and USD only | Euros can be held and valued, and show up in lira and dollars. |
 | Offline is read-only, and shows the last numbers this device saw | The ledger lives on the computer, so a change made elsewhere would have nothing to merge with. |
 | Prices stop while the app is off | You start it by hand, and it catches up on the next start. |
