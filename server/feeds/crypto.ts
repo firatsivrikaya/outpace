@@ -1,5 +1,5 @@
 import type { Day } from '../domain.ts';
-import { earliest, pullStart, startsAfter, type Feed } from './feed.ts';
+import { earliest, keepGoing, pullStart, startsAfter, type Feed } from './feed.ts';
 import { klinePages } from './gold.ts';
 
 const cryptoSeriesOf = (symbol: string) => `CRYPTO:${symbol}`;
@@ -12,18 +12,27 @@ export const crypto: Feed = {
   lag: 1,
   wants: ({ store, need }) => need.crypto.some((s) => startsAfter(store, cryptoSeriesOf(s), earliest(need)) && !store.missed(cryptoSeriesOf(s), need.today)),
   async pull({ store, fetch, need }) {
-    const newest: Day[] = [];
     const start = pullStart(need);
-    for (const symbol of need.crypto) {
+    const failures = keepGoing();
+    const pullCoin = async (symbol: string) => {
+      const id = cryptoSeriesOf(symbol);
       for await (const points of klinePages(fetch, `${symbol}USDT`, start)) {
-        store.putPoints(cryptoSeriesOf(symbol), points);
+        store.putPoints(id, points);
       }
       // A coin that started after the ledger's first day can't go back further, so don't keep asking.
-      if (startsAfter(store, cryptoSeriesOf(symbol), start)) {
-        store.putMiss(cryptoSeriesOf(symbol), need.today);
+      if (startsAfter(store, id, start)) {
+        store.putMiss(id, need.today);
       }
-      newest.push(store.points(cryptoSeriesOf(symbol)).at(-1)!.day);
+    };
+    const newest: Day[] = [];
+    for (const symbol of need.crypto) {
+      await failures.attempt(pullCoin(symbol));
+      const last = store.points(cryptoSeriesOf(symbol)).at(-1)?.day;
+      if (last) {
+        newest.push(last);
+      }
     }
-    return newest.sort()[0] ?? null;
+    failures.rethrow();
+    return newest.sort().at(-1) ?? null;
   },
 };

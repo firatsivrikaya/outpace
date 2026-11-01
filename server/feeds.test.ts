@@ -7,6 +7,7 @@ import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { bist, parseBist } from './feeds/bist.ts';
 import { alpaca, closesOf, dividendsOf, feedsAt, latestPrice, quotes, parseActions, parseBars, parseCatalog, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
+import { crypto } from './feeds/crypto.ts';
 import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from './feeds/feed.ts';
 import { binance, goldSeries, parseKlines, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
@@ -202,6 +203,34 @@ describe('sources that answer in pages', () => {
     expect(store.points(dividendsOf('SPY'))).toEqual([{ day: '2026-10-20', bid: 1.5 }]);
     expect(store.points(splitsOf('SPY'))).toEqual([{ day: '2026-10-21', bid: 2 }]);
     expect(store.source('alpaca')).toMatchObject({ error: null, asOf: '2026-10-29' });
+  });
+});
+
+describe('crypto', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-20')], funds: [], stocks: [], bist: [], crypto: ['BAD', 'AAA'] };
+  const kline = (day: string) => [Date.parse(`${day}T00:00:00Z`), '0', '0', '0', '2'];
+
+  it('keeps the other coins when one fails, and still reports the failure', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (url: string) => (url.includes('BADUSDT') ? new Response('', { status: 400 }) : Response.json([kline('2026-10-29')]))) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need }, 0);
+    expect(store.points('CRYPTO:AAA')).toHaveLength(1);
+    expect(store.source('crypto').error).toContain('400');
+  });
+
+  it('dates itself by its newest point, so a delisted coin can\'t make it look behind', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (url: string) => Response.json([kline(url.includes('BADUSDT') ? '2026-09-02' : '2026-10-29')])) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need }, 0);
+    expect(store.source('crypto')).toMatchObject({ error: null, asOf: '2026-10-29' });
+  });
+
+  it('marks a coin with no history as missed instead of failing the source', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async () => Response.json([])) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need }, 0);
+    expect(store.source('crypto')).toMatchObject({ error: null, asOf: null });
+    expect(crypto.wants!({ store, fetch: fetchFn, need })).toBe(false);
   });
 });
 
