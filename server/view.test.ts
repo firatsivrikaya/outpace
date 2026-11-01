@@ -40,6 +40,20 @@ describe('stored choices that no longer parse', () => {
   });
 });
 
+describe('what a holding cost', () => {
+  it('is nothing for cash, a total for a deposit, and a unit price too for anything else', () => {
+    const { market, ledger } = setup();
+    market.putPoints('TEFAS:FFF', [{ day: d('2026-01-05'), bid: 2 }]);
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 1000 }, 'money');
+    addEntry(market, ledger, { kind: 'depositOpen', day: '2026-01-05', ccy: 'TRY', amount: 500, rate: 0.4, tax: 0, matures: '2027-01-05', funding: 'cash' }, 'term');
+    addEntry(market, ledger, { kind: 'buy', day: '2026-01-05', ccy: 'TRY', asset: 'TEFAS:FFF', qty: 100, price: 2, fee: 0, funding: 'cash' }, 'fund');
+    const { holdings } = view(market, ledger, DEFAULT_PROFILE, NOW);
+    expect(holdings.find((h) => h.cls === 'fx')?.cost).toEqual({ kind: 'cash' });
+    expect(holdings.find((h) => h.cls === 'deposit')?.cost).toEqual({ kind: 'deposit', basis: { TRY: 500, USD: 12.5 }, firstBought: '2026-01-05' });
+    expect(holdings.find((h) => h.cls === 'fund')?.cost).toEqual({ kind: 'position', basis: { TRY: 200, USD: 5 }, avg: { amount: 2, ccy: 'TRY' }, firstBought: '2026-01-05' });
+  });
+});
+
 describe('what moved, as the screen gets it', () => {
   it('names a fee with no asset as Fees, in both languages and every currency', () => {
     const { market, ledger } = setup();
@@ -67,12 +81,18 @@ describe('a holding on an ex-date, before that day\'s first price', () => {
     addEntry(market, ledger, trade('2026-01-05', 10, 100), 'old');
     return { market, ledger };
   };
-  const row = ({ market, ledger }: ReturnType<typeof onTheMorning>) => view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === stock.id)!;
+  const row = ({ market, ledger }: ReturnType<typeof onTheMorning>) => {
+    const h = view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((x) => x.id === stock.id)!;
+    if (h.cost.kind !== 'position') {
+      throw new Error('A stock is a position');
+    }
+    return { qty: h.qty, avgCost: h.cost.avg, costBasis: h.cost.basis };
+  };
 
   it('pairs the old quantity with the old average cost', () => {
     const { qty, avgCost, costBasis } = row(onTheMorning());
     expect([qty, avgCost]).toEqual([10, { amount: 100, ccy: 'USD' }]);
-    expect(costBasis?.USD).toBeCloseTo(1000, 9);
+    expect(costBasis.USD).toBeCloseTo(1000, 9);
   });
 
   it('counts shares bought that morning in old shares too: 4 at $50 are 2 at $100', () => {

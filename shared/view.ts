@@ -58,6 +58,13 @@ export interface TradeView {
   fromBalance?: boolean;
 }
 
+// What a holding cost: what today's quantity cost at the rates of the days it was bought. Cash has no cost to show,
+// and a deposit has no price per unit.
+export type Cost =
+  | { kind: 'cash' }
+  | { kind: 'deposit'; basis: Money; firstBought: string }
+  | { kind: 'position'; basis: Money; avg: { amount: number; ccy: Ccy }; firstBought: string };
+
 export interface HoldingView {
   id: string;
   ticker: string;
@@ -74,10 +81,7 @@ export interface HoldingView {
   // Foreign cash shows its pair rate, home currency per unit, instead of a price.
   pair?: { bid: number; ask: number };
   value: Money;
-  // What today's quantity cost at the rates of the days it was bought; null for cash.
-  costBasis: Money | null;
-  avgCost: { amount: number; ccy: Ccy } | null;
-  firstBought: string | null;
+  cost: Cost;
   source: string | null;
   // The day of a price the user corrected, while that is still the price in use.
   priceEdit?: string;
@@ -113,13 +117,8 @@ export interface Limits {
   currency: number;
 }
 
-export interface RiskView {
-  kind: 'holding' | 'class' | 'currency';
-  // A ticker, a class id, or what a currency share moves with: a currency code or GOLD.
-  what: string;
-  share: number;
-  limit: number;
-}
+// `what` is a ticker, a class id, or what a currency share moves with: a currency code or GOLD.
+export type RiskView = { share: number; limit: number } & ({ kind: 'holding'; what: string } | { kind: 'class'; what: ClassId } | { kind: 'currency'; what: string });
 
 // A price kept out of the totals because it jumped too far, until later prices confirm it.
 export interface SuspectView {
@@ -212,7 +211,7 @@ export interface Order {
   holdings: string[];
 }
 
-export const VIEW_VERSION = 2;
+export const VIEW_VERSION = 3;
 
 export interface View {
   version: number;

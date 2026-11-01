@@ -265,8 +265,7 @@ async function holdings(c: Ctx) {
   await c.step('unrealized-pnl-adds-up', async () => {
     await c.open('/');
     const view = await c.view();
-    const held = view.holdings.filter((h) => h.costBasis);
-    const sum = held.reduce((a, h) => a + h.value.TRY - h.costBasis!.TRY, 0);
+    const sum = view.holdings.reduce((a, h) => (h.cost.kind === 'cash' ? a : a + h.value.TRY - h.cost.basis.TRY), 0);
     await list().locator('dd').first().getByText(f.gain(sum, 'TRY'), { exact: true }).waitFor();
     await list().getByText(s.share(f.pct(view.holdings.filter((h) => h.cls === 'fund').reduce((a, h) => a + h.value.TRY, 0) / view.value.TRY, false))).waitFor();
   });

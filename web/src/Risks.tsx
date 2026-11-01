@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { ClassId, Limits, RiskView } from '../../shared/view.ts';
+import type { Limits, RiskView } from '../../shared/view.ts';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -11,7 +11,7 @@ const FIELDS: (keyof Limits)[] = ['holding', 'cls', 'currency'];
 
 function sentence(r: RiskView, s: Strings, f: Format) {
   const pct = f.pct(r.share, false);
-  const name = r.kind === 'class' ? s.classes[r.what as ClassId] : r.kind === 'currency' ? (s.risk.moves[r.what] ?? r.what) : r.what;
+  const name = r.kind === 'class' ? s.classes[r.what] : r.kind === 'currency' ? (s.risk.moves[r.what] ?? r.what) : r.what;
   return s.risk[r.kind](name, pct);
 }
 

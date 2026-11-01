@@ -17,7 +17,7 @@ import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
 import { at, FLAT, screened, series, totalReturn } from './series.ts';
 import { VIEW_VERSION } from '../shared/view.ts';
-import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
+import type { ClassId, Cost, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
 function lostAsset(id: AssetId): Asset[] {
@@ -135,6 +135,14 @@ function editedDay({ market, edits, today }: Scene, id: AssetId) {
   return all.length === 0 ? {} : { priceEdits: all, ...(day && edits[id]?.[day] !== undefined ? { priceEdit: day } : {}) };
 }
 
+function costOf(a: Asset, p: Position | undefined): Cost {
+  if (a.market === 'CASH' || !p?.firstBought) {
+    return { kind: 'cash' };
+  }
+  const { costBasis: basis, firstBought } = p;
+  return a.market === 'DEPOSIT' ? { kind: 'deposit', basis, firstBought } : { kind: 'position', basis, avg: p.avgCost, firstBought };
+}
+
 function holdingOf(h: ReturnType<typeof buildReport>['holdings'][number], scene: Scene): HoldingView {
   const { home, display, today, convert, byId, held } = scene;
   const a = byId.get(h.assetId)!;
@@ -153,9 +161,7 @@ function holdingOf(h: ReturnType<typeof buildReport>['holdings'][number], scene:
     ask: money(h.ask),
     ...(foreignCash ? { pair: rateOn(scene, a.quote) } : {}),
     value: h.value,
-    costBasis: a.market === 'CASH' ? null : (p?.costBasis ?? null),
-    avgCost: a.market === 'DEPOSIT' || a.market === 'CASH' ? null : (p?.avgCost ?? null),
-    firstBought: a.market === 'CASH' ? null : (p?.firstBought ?? null),
+    cost: costOf(a, p),
     // Foreign cash moves with the TCMB rate that prices it.
     source: a.market === 'CASH' ? (foreignCash ? tcmb.id : null) : pricing(a).source,
     ...editedDay(scene, a.id),

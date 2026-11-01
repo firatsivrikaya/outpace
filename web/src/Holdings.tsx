@@ -59,8 +59,8 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
   const [reordering, setReordering] = useState(false);
   useEffect(() => setOrder(view.order), [view.order]);
 
-  const held = view.holdings.filter((h) => h.costBasis);
-  const unrealized = held.reduce((sum, h) => sum + h.value[ccy] - h.costBasis![ccy], 0);
+  const costed = view.holdings.flatMap((h) => (h.cost.kind === 'cash' ? [] : [h.value[ccy] - h.cost.basis[ccy]]));
+  const unrealized = costed.reduce((sum, gain) => sum + gain, 0);
 
   const classes = ordered(
     CLASSES.filter((c) => view.holdings.some((h) => h.cls === c)),
@@ -98,7 +98,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4 px-0">
-        {held.length > 0 && (
+        {costed.length > 0 && (
           <dl className="px-6 tabular-nums">
             <dt className="text-xs text-muted-foreground">{s.detail.gain}</dt>
             <dd className="text-xl font-semibold tracking-tight">
@@ -224,7 +224,8 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
   const title = h.label ? h.label[lang] : h.ticker;
   const measured = returnsIn(r, ccy);
   const bought = sincePurchase && returnsIn(sincePurchase, ccy);
-  const open = h.costBasis ? value - h.costBasis[ccy] : null;
+  const { cost } = h;
+  const open = cost.kind === 'cash' ? null : value - cost.basis[ccy];
   const pnl = period === 'all' ? open : measured.ret.gain;
   const results = (
     [
@@ -298,9 +299,9 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
               ) : (
                 bid !== '—' && <Item label={s.cols.price} value={h.priceEdit ? `${bid} · ${s.update.yours}` : bid} />
               )}
-              {h.costBasis && <Item label={s.detail.paid} value={f.money(h.costBasis[ccy], ccy)} />}
-              {h.avgCost && <Item label={s.detail.cost} value={f.price(h.avgCost.amount, h.avgCost.ccy)} />}
-              {h.firstBought && <Item label={s.detail.bought} value={f.date(h.firstBought)} />}
+              {cost.kind !== 'cash' && <Item label={s.detail.paid} value={f.money(cost.basis[ccy], ccy)} />}
+              {cost.kind === 'position' && <Item label={s.detail.cost} value={f.price(cost.avg.amount, cost.avg.ccy)} />}
+              {cost.kind !== 'cash' && <Item label={s.detail.bought} value={f.date(cost.firstBought)} />}
               {src && (
                 <Item label={s.detail.source} value={`${src.names[lang]} · ${ageLabel}`} className="col-span-2 sm:col-span-1" />
               )}

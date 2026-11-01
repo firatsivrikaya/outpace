@@ -20,9 +20,12 @@ describe('the sample portfolio', () => {
   });
 
   it('agrees with itself: a row’s return is its value against its cost', () => {
-    for (const h of view.holdings.filter((x) => x.costBasis && x.cls !== 'deposit')) {
+    for (const h of view.holdings) {
+      if (h.cost.kind !== 'position') {
+        continue;
+      }
       const ret = view.periods.all.holdings[h.id].home.ret!;
-      expect(h.value.TRY / h.costBasis!.TRY - 1).toBeCloseTo(ret, 6);
+      expect(h.value.TRY / h.cost.basis.TRY - 1).toBeCloseTo(ret, 6);
     }
   });
 });

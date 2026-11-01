@@ -5,11 +5,11 @@ export const DEFAULT_LIMITS: Limits = { holding: 0.25, cls: 0.5, currency: 0.6 }
 // What a holding's value really moves with. Gold is its own thing: it's priced in dollars but isn't money.
 const MOVES_WITH: Record<ClassId, string | null> = { gold: 'GOLD', fx: null, deposit: null, fund: 'TRY', bist: 'TRY', crypto: 'USD', us: 'USD' };
 
-function over(shares: Map<string, number>, total: number, limit: number) {
+function over<K extends string>(shares: Map<K, number>, total: number, limit: number) {
   return [...shares].map(([what, value]) => ({ what, share: value / total })).filter((x) => x.share > limit);
 }
 
-function add(shares: Map<string, number>, key: string, value: number) {
+function add<K extends string>(shares: Map<K, number>, key: K, value: number) {
   shares.set(key, (shares.get(key) ?? 0) + value);
 }
 
@@ -21,7 +21,7 @@ export function risksOf(holdings: Pick<HoldingView, 'id' | 'ticker' | 'cls' | 'u
     return [];
   }
   const single = new Map<string, number>();
-  const classes = new Map<string, number>();
+  const classes = new Map<ClassId, number>();
   const currencies = new Map<string, number>();
   for (const h of worth) {
     const value = h.value[home];
