@@ -12,29 +12,29 @@ Agreed next steps, in order. Tick them off here as they land.
 
 From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a decision on whether it earns its place.
 
-- **Dividend calendar:** dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
-- **Net worth:** a house, a car or a debt as hand-entered values, as Kubera does.
-- **Interest on cash:** a balance that earns interest only counts it when it's entered as an interest entry, so the return can read low. Worth it only if a real part of the cash earns interest.
+- **Dividend calendar.** Dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
+- **Net worth.** A house, a car or a debt as hand-entered values, as Kubera does.
+- **Interest on cash.** A balance that earns interest only counts it when it's entered as an interest entry, so the return can read low. Worth it only if a real part of the cash earns interest.
 - **Price alerts,** only if tickr can't cover them.
 
 ## Parked
 
-- **Broker connections, social features, tax reports:** other apps have them, but Midas offers no connection, the owner's data stays private, and Turkish tax rules are a project of their own.
-- **Automatic sync from tickr:** skipped because the entries are few and it would tie the two apps together. Prices already match tickr's within 0.15% in the last check.
-- **Bank gold's spread:** the owner chose market value, so the bank's discount isn't applied.
-- **Bank gold as its own row:** it adds a row and changes no answer.
-- **Dealer prices for gold:** Nadir and Kapalıçarşı have no public feed. A field for typing a price would be the clean way if the gaps start to matter.
-- **Automatic start at boot:** the owner runs the app by hand.
-- **Importing a broker's export:** dropped in favour of adding entries directly, so a one-off import doesn't become a feature to maintain.
+- **Broker connections, social features, tax reports.** Other apps have them, but Midas offers no connection, the owner's data stays private, and Turkish tax rules are a project of their own.
+- **Automatic sync from tickr.** Skipped because the entries are few and it would tie the two apps together. Prices already match tickr's within 0.15% in the last check.
+- **Bank gold's spread.** The owner chose market value, so the bank's discount isn't applied.
+- **Bank gold as its own row.** It adds a row and changes no answer.
+- **Dealer prices for gold.** Nadir and Kapalıçarşı have no public feed. A field for typing a price would be the clean way if the gaps start to matter.
+- **Automatic start at boot.** The owner runs the app by hand.
+- **Importing a broker's export.** Dropped in favour of adding entries directly, so a one-off import doesn't become a feature to maintain.
 
 ## Done
 
 - [x] Double-entry ledger with immutable entries, one file per user.
 - [x] TEFAS, BIST, gold, cash, term deposits, crypto and US stocks, with splits and BIST bonus issues.
 - [x] TRY, USD and real returns over six periods, and benchmarks against TÜFE, S&P 500 and Nasdaq 100.
-- [x] Since-purchase returns matching tickr: open lots, first in first out, fees apart.
+- [x] Since-purchase returns matching tickr, with open lots, first in first out, fees apart.
 - [x] US prices chosen by tickr's rule, checked against tickr's own client.
-- [x] Period returns count only what was held, and new money no longer waters them down. Rebuilt independently from the raw ledger: value and profit matched in all six periods.
+- [x] Period returns count only what was held, and new money no longer waters them down. Rebuilt independently from the raw ledger, and value and profit matched in all six periods.
 - [x] Cash lots, so dollars against dollars read 0%.
 - [x] Set cash balance, and a sale can't exceed what was held.
 - [x] Reordering classes and holdings, saved on the server.
@@ -47,9 +47,12 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Bad-price check, what moved, and yearly returns on holdings.
 - [x] Gold, dollars, BIST 100 and a money market fund as benchmarks, with clickable chart lines.
 - [x] One ranked list of where else the money could have gone, in place of the benchmark tiles.
-- [x] Chart of value over time, and yearly returns on the total.
+- [x] The Ahead or behind chart, and yearly returns on the total.
 - [x] Edit an entry, and Sell all.
 - [x] Browser tests that run every form against the real app on made-up data.
 - [x] Phone access through Tailscale, on the owner's own devices only.
 - [x] One currency toggle for the whole page, with after-inflation figures in lira against TÜFE and in dollars against US CPI.
 - [x] English and Turkish, light and dark, desktop and phone layouts, with the form and layouts checked in a real browser.
+- [x] Returns rebuilt on gross same-day entries, fees read from the ledger, negative cash counted as money that arrived, and yearly rates that wait for the money to be in for a year.
+- [x] `npm run verify:money`, `npm run verify:app` and `npm run restart`, with the rules in `CLAUDE.md`.
+- [x] An error boundary, and a saved offline copy that carries `VIEW_VERSION`.

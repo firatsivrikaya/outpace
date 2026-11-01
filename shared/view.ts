@@ -35,7 +35,7 @@ export interface Returns {
 export interface BenchmarkView {
   id: string;
   names: Names;
-  // The benchmark's own return on the same money, shown in either display currency.
+  // The yardstick's own move over the window, seen from each display currency.
   ret: Record<Ccy, number | null>;
   worth: Record<Ccy, number | null>;
   retPerYear?: Record<Ccy, number | null>;

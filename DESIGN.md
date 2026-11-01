@@ -18,6 +18,13 @@ colors:
   warn: "oklch(0.55 0.13 70)"
   warn-bg: "oklch(0.97 0.04 85)"
   warn-border: "oklch(0.88 0.09 85)"
+  series-1: "#2a78d6"
+  series-2: "#eb6834"
+  series-3: "#1baf7a"
+  series-4: "#eda100"
+  series-5: "#e87ba4"
+  series-6: "#008300"
+  series-7: "#6250d6"
   background-dark: "oklch(0.145 0 0)"
   foreground-dark: "oklch(0.985 0 0)"
   card-dark: "oklch(0.18 0 0)"
@@ -34,12 +41,19 @@ colors:
   warn-dark: "oklch(0.82 0.13 80)"
   warn-bg-dark: "oklch(0.82 0.13 80 / 8%)"
   warn-border-dark: "oklch(0.82 0.13 80 / 30%)"
+  series-1-dark: "#3987e5"
+  series-2-dark: "#d95926"
+  series-3-dark: "#199e70"
+  series-4-dark: "#c98500"
+  series-5-dark: "#d55181"
+  series-6-dark: "#008300"
+  series-7-dark: "#9085e9"
 typography:
   display:
     fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.875rem"
+    fontSize: "3.75rem"
     fontWeight: 600
-    lineHeight: 1.2
+    lineHeight: 1
     letterSpacing: "-0.025em"
     fontFeature: "'tnum'"
   headline:
@@ -73,10 +87,7 @@ rounded:
 spacing:
   table-cell: "8px"
   card-inset: "24px"
-  card-inset-phone: "12px"
-  grid-gap: "16px"
-  grid-gap-phone: "12px"
-  section: "24px"
+  section: "32px"
 components:
   button-secondary:
     backgroundColor: "{colors.muted}"
@@ -125,63 +136,66 @@ components:
     size: "6px"
 ---
 
-# Design System: Outpace
+# Outpace design system
 
 ## Overview
 
-**Creative North Star: "The Category Standard, Done Cleanly"**
+**The category standard, done cleanly.**
 
-Outpace uses stock shadcn/ui components on the shadcn neutral palette, held to the craft level of the Linear and Vercel dashboards. Nothing on the screen is bespoke. Cards, tables, toggle groups, badges, an alert and a dropdown menu do all the work. The product's own ideas carry the page: the three returns (TRY, USD, real) and the benchmark verdicts against Turkish CPI, the S&P 500 and the Nasdaq 100.
+Outpace uses stock shadcn/ui components on the shadcn neutral palette, held to the craft level of the Linear and Vercel dashboards. Cards, tables, toggle groups, badges, alerts and dropdown menus do almost all the work. The one hand-drawn piece is the Ahead or behind chart, an SVG with no chart library. The product's own ideas carry the page. They are the return, the return after inflation, the ranked list of where else the money could have gone, and that chart.
 
-The page is dense but calm. Grays do the structure, and color is kept for meaning: green and red on figures, amber for an old price. Every number uses tabular figures so columns line up. Light and dark are equal themes. The theme follows the device by default, and a menu in the top bar can fix it to light or dark.
+The page is dense but calm. Grays do the structure, and color is kept for meaning. Green and red go on figures, amber goes on anything to treat with care, and seven chart colours tell the chart's lines apart. Every number uses tabular figures so columns line up. Light and dark are equal themes. The theme follows the device by default, and a menu in the top bar can fix it to light or dark.
 
 **Key Characteristics:**
 - Stock shadcn/ui components with the neutral palette, light and dark.
 - Geist for everything, tabular figures on by default.
-- Color only where it carries meaning: gain, loss, freshness, stale-price alert.
-- Thin borders and near-flat cards; depth comes from tone, not shadow.
+- Color only where it carries meaning, which means gain, loss, freshness, warnings and the chart's lines.
+- Thin borders and near-flat cards. Depth comes from tone, not shadow.
 - One layout from 360px phones to wide desktops, with a bottom nav on phones.
 
 ## Colors
 
-A neutral gray scale with three semantic hues (green, red, amber) that never appear as decoration.
+A neutral gray scale with three semantic hues (green, red, amber) that never appear as decoration, and seven chart colours that appear only on the chart.
 
 ### Primary
-- **Near Black / Near White** (primary, primary-dark): the strongest neutral. Used by the selection highlight and any default (filled) button. The overview screen itself has no filled button.
+- **Near Black / Near White** (primary, primary-dark). The strongest neutral. Used by the selection highlight and any default (filled) button. These are the Save button on Add a transaction, the empty page's Add a transaction, and the crash screen's Reload. An overview with data has no filled button.
 
 ### Semantic
-- **Gain Green** (gain, gain-dark): positive returns and how far the portfolio is ahead of a benchmark. Also the dot for a live price.
-- **Loss Red** (loss, loss-dark): negative returns and how far the portfolio is behind a benchmark. Also the dot for a failed source.
-- **Stale Amber** (warn, warn-bg, warn-border and their dark versions): the old-prices alert (tinted background, border, warning icon) and the dot for an old price. Nothing else.
+- **Gain Green** (gain, gain-dark). Positive returns and how far the portfolio is ahead of an alternative. Also the dot for a live price.
+- **Loss Red** (loss, loss-dark). Negative returns, how far the portfolio is behind an alternative, and error text. Also the dot for a failed source.
+- **Warning Amber** (warn, warn-bg, warn-border and their dark versions). The dot for an old price. The warning alerts, which use the tinted background, the border and a warning icon, for a suspect price, a holding with no price, and a source that's behind. The tinted background of the server-down line and the offline line.
+
+### Chart
+- **Series 1 to 7** (series-1 to series-7 and their dark versions). One colour per line on the Ahead or behind chart. Series 1 is inflation, 2 the S&P 500, 3 the Nasdaq 100, 4 gold, 5 BIST 100, 6 the money market fund, and 7 dollars. The US and Turkish versions of inflation and money market share a colour, because only one of each shows. The values are plain hex, and they live only on the chart's lines and their keys.
 
 ### Neutral
-- **Background** (background, background-dark): page and top bar. The dark page is gray 0.145.
-- **Card** (card, card-dark): same as the page in light; one step lighter (0.18) in dark so cards separate.
-- **Muted** (muted, muted-dark): asset-class group rows (at 50%), row hover and the open row, the active nav button.
-- **Muted Foreground** (muted-foreground, muted-foreground-dark): secondary text, subtitles, prices in the table, benchmark returns, timestamps. Darkened to 0.52 in light and lightened to 0.72 in dark, from the shadcn defaults, for legibility at 12px. Also the gray "waiting" dot at 50% opacity.
-- **Border / Input** (border, input and dark versions): every hairline: card edges, table rows, outline buttons and toggles. In dark these are white at 10% and 15%.
-- **Ring** (ring, ring-dark): focus rings, at 50% opacity, 3px.
+- **Background** (background, background-dark). Page and top bar. The dark page is gray 0.145.
+- **Card** (card, card-dark). Same as the page in light. One step lighter (0.18) in dark so cards separate.
+- **Muted** (muted, muted-dark). Asset-class group rows (at 50%), row hover and the open row, the active nav button, the You row in the ranked list.
+- **Muted Foreground** (muted-foreground, muted-foreground-dark). Secondary text, subtitles, column heads, timestamps. Darkened to 0.52 in light and lightened to 0.72 in dark, from the shadcn defaults, for legibility at 12px. Also the gray "waiting" dot at 50% opacity.
+- **Border / Input** (border, input and dark versions). Every hairline, meaning card edges, table rows, outline buttons and toggles, and a chart line that's off. In dark these are white at 10% and 15%.
+- **Ring** (ring, ring-dark). Focus rings, at 50% opacity, 3px.
 
 ### Named Rules
-**The Figures Only Rule.** Green and red color figures, never surfaces, icons, borders or headings. A return is green above +0.05%, red below −0.05%, and plain foreground in between. Negative numbers use a true minus sign (−).
+**The Figures Only Rule.** Green and red color figures, never surfaces, icons, borders or headings. A return is green above +0.05%, red below −0.05%, and plain foreground in between. Negative numbers use a true minus sign (−). There are three exceptions. Freshness dots use both, error text uses red, and the History ledger colours Buy green and Sell red.
 
-**The Amber Means Old Rule.** Amber marks an old price and nothing else: the stale-price alert and the "old" freshness dot.
+**The Amber Means Take Care Rule.** Amber marks a number to treat with care, and nothing else. That means an old, suspect or missing price, or numbers that aren't live because the server can't be reached.
 
-**The One Dot Scale Rule.** Price freshness has one scale, used everywhere a price age appears (holding rows, price sources): green live, gray waiting, amber old, red failed. The dot is a 6px circle next to a short muted label; the label always says the age in words, so color is never the only signal.
+**The One Dot Scale Rule.** Price freshness has one scale, used wherever a dot appears: green live, gray waiting, amber old, red failed. Holding rows show a dot only when their source is old or failed, and the foot of the page shows one per source. The dot is a 6px circle next to a short muted label. The label always says the age in words, so color is never the only signal.
 
 ## Typography
 
-**Body Font:** Geist Variable (with ui-sans-serif, system-ui)
+**Body font.** Geist Variable (with ui-sans-serif, system-ui)
 
-**Character:** One neutral grotesque at a few weights. Hierarchy comes from size and weight (400, 500, 600), with slight negative tracking on the large figures. `font-feature-settings: 'tnum'` is set on the body, so every figure is tabular.
+**Character.** One neutral grotesque at a few weights. Hierarchy comes from size and weight (400, 500, 600), with slight negative tracking on the large figures. `font-feature-settings: 'tnum'` is set on the body, so every figure is tabular.
 
 ### Hierarchy
-- **Display** (600, 1.875rem, tight tracking): the summary row's figures, 1.25rem on phones. The total itself is 3.75rem, 2.25rem on phones.
-- **Chart text** (11px): axis labels inside the chart, the only text below 12px.
-- **Headline** (600, 1.5rem, tight tracking): the page title.
-- **Title** (600, 1rem, line-height 1): card titles (Holdings, Benchmarks, Price sources) and the wordmark.
-- **Body** (400 or 500, 0.875rem): table cells, descriptions, alert text. Holding names and values use 500.
-- **Label** (400 or 500, 0.75rem): subtitles, freshness labels, group rows, detail labels, the footnote, badges.
+- **Display** (600, 3.75rem, tight tracking). The total, 2.25rem on phones.
+- **Headline** (600, 1.5rem, tight tracking). The page title on Transactions and the empty page. The two return figures use this size, and 1.25rem on phones. So do the totals on the Holdings and Realized P&L cards, at 1.25rem everywhere.
+- **Title** (600, 1rem, line-height 1). Card titles (Holdings, Target allocation, Realized P&L, All transactions) and the wordmark.
+- **Body** (400 or 500, 0.875rem). Table cells, descriptions, alert text. Holding names and values use 500, and so do the section headings on the overview, such as the ranked list's and the chart's.
+- **Label** (400 or 500, 0.75rem). Subtitles, freshness labels, group rows, detail labels, the footer, badges.
+- **Chart text** (11px). Axis labels inside the chart, the only text below 12px.
 
 ### Named Rules
 **The Sentence Case Rule.** No uppercase labels, no letter-spaced small caps, no kicker text above headings. Labels are sentence case at 12px in the muted color.
@@ -190,87 +204,102 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 
 A centered column, max 1280px (max-w-7xl), with 16px side padding on phones and 24px from 640px up. Sections stack with 32px between them.
 
-Order on the page: top bar, the total with the currency and period toggles, one hairline row of the return and the return after inflation, then the ranked list of where else the money could have gone, a warning only when a source is behind, the value chart, holdings at full width, then a footer with the sources that aren't live, all of them behind a disclosure, and a footnote.
+The order on the page, top to bottom:
+
+1. The top bar, then the server-down line or the offline line when one applies.
+2. The total with the currency and period toggles.
+3. One hairline row with the return and the return after inflation.
+4. The ranked list of where else the money could have gone.
+5. What moved, on every period but Since purchase.
+6. Warnings, each only when it applies, for a suspect price, a holding with no price, and a source that's behind.
+7. The Ahead or behind chart, on every period but Today.
+8. Worth knowing, only when a limit is passed.
+9. Holdings at full width.
+10. Target allocation, only once targets exist.
+11. Realized P&L, only once something is sold.
+12. A footer with the sources that aren't live, then disclosures for all sources, the target form and the warning limits, then a footnote.
 
 **Breakpoints** (Tailwind defaults):
-- **sm (640px):** period toggle shows full labels (Today, 1W, ... Since purchase) and sits to the right of the title; below it, the toggle is a six-column grid under the title with short labels. Card insets grow from 12px to 24px; card gap from 12px to 16px.
-- **md (768px):** the nav moves from the bottom bar into the top bar. The holdings table shows both return columns, and the return toggle hides.
-- **lg (1024px):** the summary row goes from two across on two lines to four across, and the toggles sit to the right of the total.
-- **xl (1280px):** the opened row's detail grid goes to six columns (two on phones, three from sm).
+- **sm (640px).** The period toggle goes from a six-column grid with short labels to one row with full labels (Today, 1W, ... Since purchase).
+- **md (768px).** The nav moves from the bottom bar into the top bar. The holdings table adds P&L and shows both return columns, and the return toggle hides. Realized P&L shows every column, and its Sort menu hides.
+- **lg (1024px).** The toggles sit to the right of the total. The chart's list of lines moves from two columns under the chart to one column beside it.
+- **xl (1280px).** The opened row's detail grid goes to six columns (two on phones, three from sm).
+
+The return row stays two across at every width.
 
 ### Named Rules
 **The Verdict First Rule.** The returns and the ranked list sit directly under the total, above everything else, at every width.
 
-**The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding; the page gets 80px bottom padding so it never covers content.
+**The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding. The page gets 80px bottom padding so it never covers content.
 
 **The One Return Column Rule.** Below md, the holdings table shows Asset, Value and one return column. A Return / After inflation toggle in the Holdings card header picks which one.
 
 ## Elevation & Depth
 
-Nearly flat. Cards carry the stock shadcn `shadow-sm` and a 1px border; outline buttons and toggles carry `shadow-xs`. Depth otherwise comes from tone: muted group rows, the muted open row, and in dark a card one step lighter than the page. Only the dropdown menu floats (`shadow-md`).
+Nearly flat. Cards carry the stock shadcn `shadow-sm` and a 1px border. Outline buttons and toggles carry `shadow-xs`. Depth otherwise comes from tone, meaning muted group rows, the muted open row, and in dark a card one step lighter than the page. Only the dropdown menu floats (`shadow-md`).
 
 ### Named Rules
 **The Hairline Rule.** Separation is a 1px border or a tone step. No heavy or offset shadows, no gradients.
 
 ## Shapes
 
-Soft, small radii from one base of 10px: 6px, 8px for buttons, toggles and menus, 10px for the alert, 14px for cards. Badges and freshness dots are fully round. Tables have square rows that run edge to edge inside their card.
+Soft, small radii from one base of 10px. The sizes are 6px, 8px for buttons, toggles and menus, 10px for alerts, and 14px for cards. Badges and freshness dots are fully round. Tables have square rows that run edge to edge inside their card.
 
 ## Components
 
-Stock shadcn/ui throughout. Only two small project components exist: the freshness dot and the signed figure.
+Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the signed figure, the hand-drawn chart, and the crash screen.
 
 ### Buttons
-- **Shape:** gently rounded (8px), 32px tall in the top bar.
-- **Nav:** the current page is a secondary button (muted fill); the others are ghost buttons.
-- **Theme menu:** a 32px outline icon button showing sun, moon or monitor, opening a radio menu (System, Light, Dark).
-- **Focus:** 3px ring in the ring color at 50%.
+- **Shape.** Gently rounded (8px), 32px tall in the top bar.
+- **Nav.** The current page is a secondary button (muted fill), and the others are ghost buttons.
+- **Theme menu.** A 32px outline icon button showing sun, moon or monitor, opening a radio menu (System, Light, Dark).
+- **Focus.** 3px ring in the ring color at 50%.
 
 ### Toggle groups
-- **Style:** outline, joined, 32px tall. The selected item takes the accent fill.
-- **Uses:** language (EN / TR), period, and the phone return-column switch.
+- **Style.** Outline, joined, 32px tall. The selected item takes the accent fill.
+- **Uses.** Language (EN / TR), currency, period, and the phone return-column switch.
 
 ### Badges
-- **Outline badge:** "Sample data" in the muted color.
+- **Outline badge.** "Sample data" in the muted color.
 
 ### Cards
-- **Corner Style:** 14px.
-- **Background:** card color, 1px border, `shadow-sm`.
-- **Internal Padding:** 24px.
+- **Corner Style.** 14px.
+- **Background.** Card color, 1px border, `shadow-sm`.
+- **Internal Padding.** 24px, with tables running edge to edge.
 
-### Stale-price alert
-- Stock shadcn alert recolored with warn-bg, warn-border and an amber warning icon. Title plus a short bulleted list, one line per troubled source. Text stays foreground color.
+### Warning alerts
+- Stock shadcn alert recolored with warn-bg, warn-border and an amber warning icon. No title, and one line per suspect price or troubled source. Text stays foreground color.
 
 ### Holdings table
-- The card opens with total Unrealized P&L, the mirror of Realized P&L's total. Each row carries its P&L in money from md up. An open row leads with its results, the only coloured figures, then quiet facts, then the same Ledger Realized P&L uses, so an asset's record reads the same open or closed.
+- The card opens with total Unrealized P&L, the mirror of Realized P&L's total. Each row carries its P&L in money from md up. An open row leads with its results, then quiet facts, then the same Ledger Realized P&L uses, so an asset's record reads the same open or closed.
 - Grouped by asset class. Each group starts with a muted row giving the class name, its share of the portfolio and its total.
-- **Asset cell (ticker headline, name and specs as subtitle):** the ticker leads in 500 weight: THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text: the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), the quantity on screens below lg, then the freshness dot and age. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
-- **Columns:** Asset, Value, Return, After inflation, all in the chosen currency. A class's total sits under Value. Since purchase, Return reads Total return. Quantity and price live in the opened row, so the list stays scannable.
-- **Opening a row:** the whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
-- **Detail row:** quantity, price, cost basis, unrealized P&L, average cost, first purchase and source, then the trades. Gold and currencies show Bid, Ask and Spread in place of Price when their source gives a spread.
+- **Asset cell (ticker headline, name and specs as subtitle).** The ticker leads in 500 weight, as in THYAO, TTE, QQQM, BTC, USDTRY, EURTRY, TRY, and Outpace's own gold codes GAUTRY, CEYREK, CUMHURIYET, BILEZIK22. The headline is the bare symbol, without the market prefix. Below it, in 12px muted text, come the name and specs in the active language (for example GAUTRY over "Gram gold · 24 karat", USDTRY over "US dollar"), then the freshness dot and age if the source is old or failed. A deposit has no ticker, so it leads with its name ("32-day deposit") and puts rate and maturity in the subtitle.
+- **Columns.** Asset, Value, P&L, Return, After inflation, all in the chosen currency. P&L shows from md up. A class's total sits under Value. Since purchase, Return reads Total return. Quantity and price live in the opened row, so the list stays scannable.
+- **Opening a row.** The whole row is a button (click, Enter or Space) with a chevron that turns 90°. The open row takes the muted fill and a detail row appears below it.
+- **Detail row.** Results first, which are P&L, Total return, After inflation and the two yearly rates when they exist. Then quantity, price, cost basis, average cost, first purchase and source, then the trades. Foreign currencies show Bid, Ask and Spread in place of Price. Gold has one price.
 
 ### Reorder mode
-- An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons, and rows stop opening. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
+- An outline **Reorder** button sits at the right of the holdings controls. While it is on, each class row and holding row gets up and down arrow buttons. On phones the return column hides and the arrows grow to comfortable touch targets. Arrows, not dragging, so it works the same with a finger, a mouse and a keyboard.
 
 ### Worth knowing
-- Plain muted sentences between the chart and Holdings, never an alert: too much in one place isn't an error. Shown only when a limit is passed.
+- Plain muted sentences between the chart and Holdings, never an alert, because too much in one place isn't an error. Shown only when a limit is passed.
 
 ### Target allocation
 - A card between Holdings and Realized P&L, only once targets exist. One table of class, now, target and what to do, the furthest from target first. Buy and Sell stay in the foreground colour, because they're steps, not gains or losses. The form lives at the foot of the page beside the warning limits, with today's share as each box's placeholder.
 
 ### Realized P&L
-- A card under Holdings, hidden until something is sold: the total, then each year, then one flat table with a row per sell, newest first: asset, date, quantity, price, sold for, cost basis, P&L and return. Ten rows show until Show all. Headers sort, each with a faint arrow that strengthens on the active one, and the total and each year are toggles that filter the rows. Tickers carry a resting hairline underline, because they're the way in and need no colour. Below md, date, quantity, price and total stack under the asset, and a Sort menu names the current order.
-- A ticker, or the asset menu, opens its History in the same card: name, Realized P&L, Bought, Sold and Still held, then a fixed newest-first ledger with Held after on every row. It doesn't sort, because each row follows from the one below it. Buy is green and Sell is red, on the owner's request, the one place these colours mark a side and not a result. A balance change stays neutral. Balance changes appear here and not in the statement, so the statement's rows still add up to Total. Focus moves to the heading and back to the asset menu, so it never falls off the page.
+- A card under Holdings, hidden until something is sold. It has the total, each year and all trading fees, then one flat table with a row per sell, newest first, showing asset, date, quantity, price, sold for, cost basis, P&L and return. Ten rows show until Show all. Headers sort, each with a faint arrow that strengthens on the active one, and the total and each year are toggles that filter the rows. Tickers carry a resting hairline underline, because they're the way in and need no colour. Below md, date, quantity, price and total stack under the asset, and a Sort menu with five orders names the current one.
+- A ticker, or the asset menu, opens its History in the same card. It shows the name, Realized P&L, Bought, Sold and Still held, then a fixed newest-first ledger with Held after on every row. It doesn't sort, because each row follows from the one below it. Buy is green and Sell is red, on the owner's request, the one place these colours mark a side and not a result. A balance change stays neutral. Balance changes appear here and not in the statement, so the statement's rows still add up to Total. Focus moves to the heading and back to the asset menu, so it never falls off the page.
 
 ### Ahead or behind chart
-- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls: to the right from lg, in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
-- The portfolio is the heavy zero line, labelled You. Every other line is the portfolio minus that alternative, so above is ahead and below is behind, and its right edge is the You vs it column of the ranked list. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Five lines start off.
+- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls. The list sits to the right from lg, and in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
+- The portfolio is the heavy zero line, labelled You. Every other line is the portfolio minus that alternative, so above is ahead and below is behind, and its right edge is the You vs it column of the ranked list. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Four lines start off, and each device keeps its own choices.
 
 ### Update panel
-- A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**; cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
+- A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**, and cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
 
 ### Transaction forms
-- Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline: a muted status line on success, loss-colored text on an error.
+- Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline, with a muted status line on success and loss-colored text on an error.
 
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.
@@ -278,20 +307,24 @@ Stock shadcn/ui throughout. Only two small project components exist: the freshne
 ### Offline line
 - One full-width line under the top bar on the warning background, in the same place as the server-down line, saying when the numbers are from. It leaves by itself once the server answers.
 
+### Crash screen
+- A short centered message that the data is safe, with a filled Reload button, in place of a blank page.
+
 ### Top bar
-- Sticky, 56px, page background, bottom border. Wordmark "Outpace" in 600 with tight tracking, then nav, then on the right: Sample data badge, EN/TR toggle, theme menu.
+- Sticky, 56px, page background, bottom border. Wordmark "Outpace" in 600 with tight tracking, then nav, then on the right the Sample data badge, EN/TR toggle and theme menu.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** use stock shadcn/ui components and the existing tokens before writing anything custom.
-- **Do** keep green and red on figures only, and show every return in all three forms (TRY, USD, real) somewhere on the screen.
-- **Do** show a freshness dot and age wherever a price appears.
+- **Do** keep green and red on figures, apart from the exceptions in The Figures Only Rule, and show the return and the return after inflation in the chosen currency.
+- **Do** show how old a price is where it's in doubt, with a dot and age on an old or failed row, the age in the opened row, and every source at the foot of the page.
 - **Do** lead a holding with its ticker (ticker headline, name and specs as subtitle). Only a deposit, which has no ticker, leads with its name.
 - **Do** check every screen at 360px and in both themes and both languages.
 
 ### Don't:
-- **Don't** use amber for anything but an old price.
-- **Don't** add bid, ask or spread columns to the table; they belong in the opened row, and only where a dealer spread exists.
+- **Don't** use amber for anything but The Amber Means Take Care Rule.
+- **Don't** use the chart colours off the chart.
+- **Don't** add bid, ask or spread columns to the table. They belong in the opened row, and only where a source gives a spread.
 - **Don't** add uppercase kickers, eyebrows, gradients, or decorative color.
 - **Don't** bring back the exchange-board look of the rejected Portföy design.
