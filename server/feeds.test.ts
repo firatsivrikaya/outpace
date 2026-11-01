@@ -12,7 +12,7 @@ import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from '.
 import { binance, goldSeries, parseKlines, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
-import { fundSeries, priceOn } from './pricing.ts';
+import { fundSeries, priceEditsOf, priceOn } from './pricing.ts';
 import { at, series, totalReturn } from './series.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./feeds/fixtures/${name}`, import.meta.url), 'utf8');
@@ -506,6 +506,38 @@ describe('fund and BIST prices', () => {
     const own = fundSeries(store, ledger, 'TEFAS:AAA' as AssetId);
     expect(own.points.map((p) => p.bid)).toEqual([100, 101, 100, 100, 100, 100]);
     expect(priceOn(store, ledger, 'TEFAS:AAA' as AssetId, days[1])).toBe(101);
+  });
+});
+
+describe('a preference', () => {
+  const positive = (raw: unknown) => {
+    if (typeof raw !== 'number' || raw <= 0) {
+      throw new Error('Not a positive number');
+    }
+    return raw;
+  };
+
+  it('goes through the caller\'s parser, and a missing one is the fallback', () => {
+    const ledger = openLedger(':memory:');
+    expect(ledger.pref('size', positive, 3)).toBe(3);
+    ledger.setPref('size', 5);
+    expect(ledger.pref('size', positive, 3)).toBe(5);
+    ledger.setPref('size', 'big');
+    expect(() => ledger.pref('size', positive, 3)).toThrow('Not a positive number');
+  });
+
+  it('still reads with no parser', () => {
+    const ledger = openLedger(':memory:');
+    expect(ledger.pref<{ a: number }>('thing', { a: 1 })).toEqual({ a: 1 });
+    ledger.setPref('thing', { a: 2 });
+    expect(ledger.pref<{ a: number }>('thing', { a: 1 })).toEqual({ a: 2 });
+  });
+
+  it('a stored price correction that is no price is refused by name', () => {
+    const ledger = openLedger(':memory:');
+    expect(priceEditsOf(ledger)).toEqual({});
+    ledger.setPref('prices', { 'TEFAS:AAA': { '2026-01-05': 0 } });
+    expect(() => priceEditsOf(ledger)).toThrow('Price correction for TEFAS:AAA on 2026-01-05');
   });
 });
 

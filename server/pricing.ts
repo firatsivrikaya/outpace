@@ -3,6 +3,7 @@ import { BUILT_IN_ASSETS, CREATED_ON_USE, US_MARKETS, parseDay, type Asset, type
 import { quotes, splitsOf } from './feeds/alpaca.ts';
 import { bist, bistSplitsOf } from './feeds/bist.ts';
 import { crypto } from './feeds/crypto.ts';
+import { asObject, asPositive } from './feeds/feed.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
@@ -57,7 +58,15 @@ export const pricing = (a: Asset) => PRICES[a.priceSeries] ?? PRICES[a.market];
 export const splitsFor = (store: MarketDb, market: string, symbol: string) =>
   US_MARKETS.includes(market) ? store.points(splitsOf(symbol)) : market === 'BIST' ? store.points(bistSplitsOf(symbol)) : [];
 
-export const priceEditsOf = (ledger: Ledger) => ledger.pref<Record<string, Record<string, number>>>('prices', {});
+const parseEdits = (raw: unknown): Record<string, Edits> =>
+  Object.fromEntries(
+    Object.entries(asObject(raw, 'Price corrections')).map(([asset, days]) => [
+      asset,
+      Object.fromEntries(Object.entries(asObject(days, `Price corrections for ${asset}`)).map(([day, bid]) => [day, asPositive(bid, `Price correction for ${asset} on ${day}`)])),
+    ]),
+  );
+
+export const priceEditsOf = (ledger: Ledger) => ledger.pref('prices', parseEdits, {});
 
 export const fundSeries = (store: MarketDb, ledger: Ledger, asset: AssetId) => PRICES[asset.split(':')[0]].build(store, fxOf(store), asset, priceEditsOf(ledger)[asset]);
 
