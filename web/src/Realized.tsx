@@ -215,7 +215,7 @@ export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]
   const rows = [...trades].reverse();
   return (
     <>
-      <Table className="tabular-nums">
+      <Table className="tabular-nums md:text-xs lg:text-sm">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="pl-6">{s.realized.type}</TableHead>
@@ -239,10 +239,7 @@ export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]
                   {t.balance ? <div className="font-medium">{s.realized.balance}</div> : <div className={cn('font-medium', t.kind === 'buy' ? 'text-gain' : 'text-loss')}>{s.tx.kinds[t.kind]}</div>}
                   <div className="text-xs text-muted-foreground md:hidden">{f.dayShort(t.day)}</div>
                   <div className="text-xs text-muted-foreground md:hidden">
-                    <span className="whitespace-nowrap">
-                      {f.qty(t.qty)} × {price}
-                    </span>{' '}
-                    <span className="whitespace-nowrap">= {f.money(t.amount[ccy], ccy)}</span>
+                    {f.qty(t.qty)} × <span className="whitespace-nowrap">{price}</span> <span className="whitespace-nowrap">= {f.money(t.amount[ccy], ccy)}</span>
                   </div>
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground md:table-cell">{f.dayShort(t.day)}</TableCell>
