@@ -4,6 +4,7 @@ import type { Convert } from './money.ts';
 import type { Point } from './series.ts';
 import type { Money, SaleView, TradeView } from '../shared/view.ts';
 
+// Fractional shares add up to a little float noise.
 export const DUST = 1e-6;
 
 // Below this, what a sale leaves is float dust from fractional shares.
@@ -53,7 +54,6 @@ type Trade = Extract<Txn, { kind: 'buy' | 'sell' }>;
 const nothingOpen = (): Open => ({ trades: [], lots: [], sales: [] });
 const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy') - Number(a.kind === 'buy') : 0);
 
-// Lots leave oldest first. `grown` says how many of the units being taken one of a lot's own units has become.
 function takeOldest(lots: Lot[], qty: number, grown: (lot: Lot) => number = () => 1, taken: (lot: Lot, units: number) => void = () => {}) {
   let left = qty;
   while (left > LOT_DUST && lots.length > 0) {

@@ -11,7 +11,6 @@ export interface Benchmark {
   series: Series;
 }
 
-// The whole portfolio over a report's window: all a yardstick is measured against.
 export interface Portfolio {
   period: Period;
   t0: Day;

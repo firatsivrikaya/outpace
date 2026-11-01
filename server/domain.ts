@@ -33,13 +33,13 @@ export const US_MARKETS = ['NASDAQ', 'NYSE', 'NYSEARCA', 'AMEX', 'BATS'];
 
 export const cashOf = (ccy: Ccy) => `CASH:${ccy}` as AssetId;
 
-// Cash is held like any other asset, at a price of 1 in its own currency.
 // Who recorded a Set balance. Its fund movements are money coming and going, not trades someone chose to make.
 export const BALANCE = 'balance';
 
 // Funds and BIST stocks have no list here, so a code becomes an asset the first time it's used.
 export const CREATED_ON_USE = ['TEFAS', 'BIST'];
 
+// Cash is held like any other asset, at a price of 1 in its own currency.
 export const CASH_ASSETS: Asset[] = (
   [
     ['TRY', 'Turkish lira', 'Türk lirası'],

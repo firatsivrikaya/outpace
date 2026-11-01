@@ -57,7 +57,6 @@ function holdingPostings(postings: Posted[]) {
   return byHolding;
 }
 
-// The money each day moved across a scope's boundary, entry by entry, so one entry's legs net before they count.
 function dayMoves(postings: Posted[], amountOf: (p: Posted) => number) {
   const entries = new Map<string, { day: Day; net: number; fees: number }>();
   for (const p of postings) {
@@ -128,9 +127,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
     }, 0),
   );
 
-  // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
-  // against one series.
-  const crossing = (scope: Scope) => inWindow.filter((p) => inside(scope, p.account));
+  const crossing =(scope: Scope) => inWindow.filter((p) => inside(scope, p.account));
   const flowsOf = remembered((scope: Scope, ccy: Ccy): Flow[] => crossing(scope).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) })));
   const movesOf = remembered((scope: Scope, ccy: Ccy) => dayMoves(crossing(scope), (p) => convert(p.amount, p.ccy, ccy, p.day)));
 
@@ -155,6 +152,8 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
   return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays, held, yearLong };
 }
 
+// The value at both ends and the money that crossed the scope's boundary between them, in one currency,
+// against one series.
 function against({ t0, t1, valueOf, flowsOf }: Book, scope: Scope, ccy: Ccy, s: Series) {
   const worth = shadow(flowsOf(scope, ccy), valueOf(scope, t0, ccy), t0, t1, s);
   return { worth, gain: valueOf(scope, t1, ccy) - worth };

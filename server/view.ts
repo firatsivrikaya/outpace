@@ -189,5 +189,3 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     }),
   };
 }
-
-// Lowercases by Turkish rules and drops accents, so "yollari" finds "Yolları" and "is" finds "İş".
