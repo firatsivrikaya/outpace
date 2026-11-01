@@ -383,6 +383,9 @@ describe('the overview', () => {
     await card.getByRole('cell', { name: /^Buy/ }).waitFor();
     await card.getByRole('cell', { name: /^Balance change/ }).waitFor();
     await card.getByText('Still held').waitFor();
+    const colour = (name: RegExp) => card.getByRole('cell', { name }).first().locator('div').first().evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { color: string } }).getComputedStyle(el).color);
+    const [buy, sell, balance] = [await colour(/^Buy/), await colour(/^Sell/), await colour(/^Balance change/)];
+    expect(new Set([buy, sell, balance]).size).toBe(3);
     await expect.poll(() => card.locator('tbody tr').first().locator('td').last().innerText()).toBe('45');
     await card.getByRole('button', { name: 'All assets' }).click();
     await expect.poll(() => card.getByRole('cell', { name: /^Buy/ }).count()).toBe(0);

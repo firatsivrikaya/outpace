@@ -93,7 +93,7 @@ const tr = {
     bought: 'Alınan',
     sold: 'Satılan',
     held: 'Kalan',
-    heldAfter: 'Sonraki adet',
+    heldAfter: 'Kalan',
     balance: 'Bakiye değişimi',
     notSold: 'Satış işlemi değil, bu yüzden Kâr/Zarar’a girmez.',
     history: (ticker: string) => `${ticker} geçmişini göster`,

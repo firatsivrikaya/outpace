@@ -260,7 +260,7 @@ function History({ asset, ccy, lang, s, f, heading, back }: { asset: Asset; ccy:
             return (
               <TableRow key={t.id}>
                 <TableCell className="pl-6 whitespace-normal">
-                  <div className="font-medium">{t.balance ? s.realized.balance : t.kind === 'buy' ? s.tx.kinds.buy : s.tx.kinds.sell}</div>
+                  {t.balance ? <div className="font-medium">{s.realized.balance}</div> : <div className={cn('font-medium', t.kind === 'buy' ? 'text-gain' : 'text-loss')}>{s.tx.kinds[t.kind]}</div>}
                   <div className="text-xs text-muted-foreground md:hidden">{f.dayShort(t.day)}</div>
                   <div className="text-xs text-muted-foreground md:hidden">
                     <span className="whitespace-nowrap">
