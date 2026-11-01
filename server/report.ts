@@ -116,8 +116,12 @@ export function buildReport(
 
   // The value at both ends and the money that crossed the scope's boundary between them, in one currency,
   // against one series.
-  const flowsOf = (scope: Scope, ccy: Ccy): Flow[] =>
-    postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account)).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
+  const flowsOnKey = remembered((key) => {
+    const [id, ccy] = key.split('|');
+    const scope: Scope = id === '' ? { kind: 'all' } : { kind: 'asset', id: id as AssetId };
+    return postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account)).map((p) => ({ day: p.day, amount: convert(p.amount, p.ccy, ccy, p.day) }));
+  });
+  const flowsOf = (scope: Scope, ccy: Ccy): Flow[] => flowsOnKey(`${scope.kind === 'asset' ? scope.id : ''}|${ccy}`);
 
   const against = (scope: Scope, ccy: Ccy, s: Series) => {
     const flows = flowsOf(scope, ccy);
@@ -129,8 +133,11 @@ export function buildReport(
   // in fails for a position traded in and out: taking profits leaves almost nothing to divide by. Money in counts
   // at the end of its day, like money out, so selling everything doesn't divide by nothing either.
   const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
-    const moved = postings.filter((p) => p.day > t0 && p.day <= t1 && inside(scope, p.account));
-    const days = new Set(moved.map((p) => p.day));
+    const netOn = new Map<Day, number>();
+    for (const f of flowsOf(scope, ccy)) {
+      netOn.set(f.day, (netOn.get(f.day) ?? 0) + f.amount);
+    }
+    const days = netOn.keys();
     const marks = [...new Set([t0, ...[...days].flatMap((day) => [addDays(day, -1), day]), t1])].filter((day) => day >= t0).sort();
     let grown: number | null = null;
     for (const [i, day] of marks.entries()) {
@@ -138,7 +145,7 @@ export function buildReport(
         continue;
       }
       const before = marks[i - 1];
-      const net = moved.filter((p) => p.day === day).reduce((sum, p) => sum + convert(p.amount, p.ccy, ccy, day), 0);
+      const net = netOn.get(day) ?? 0;
       const cameIn = Math.max(net, 0);
       const wentOut = Math.max(-net, 0);
       const start = valueOf(scope, before, ccy);
