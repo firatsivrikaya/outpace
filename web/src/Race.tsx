@@ -1,0 +1,52 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import type { BenchmarkView, Ccy } from '../../shared/view.ts';
+import { Signed } from './bits.tsx';
+import type { Format } from './lib/format.ts';
+import type { Lang, Strings } from './lib/i18n.ts';
+
+interface Props {
+  benchmarks: BenchmarkView[];
+  value: number;
+  ccy: Ccy;
+  lang: Lang;
+  s: Strings;
+  f: Format;
+}
+
+// One question, in money: what would you have today had it all gone there? Best first, with the portfolio in its place.
+export function Race({ benchmarks, value, ccy, lang, s, f }: Props) {
+  const others = benchmarks.flatMap((b) => {
+    const worth = b.worth[ccy];
+    return worth === null ? [] : [{ id: b.id, name: b.names[lang], worth }];
+  });
+  if (others.length === 0) {
+    return null;
+  }
+  const rows = [...others, { id: 'you', name: s.chart.value, worth: value }].sort((a, b) => b.worth - a.worth);
+  return (
+    <section className="max-w-xl space-y-1">
+      <h2 className="text-sm font-medium">{s.race.title}</h2>
+      <Table className="tabular-nums">
+        <TableHeader>
+          <TableRow className="text-xs hover:bg-transparent">
+            <TableHead className="pl-2" />
+            <TableHead className="text-right font-normal text-muted-foreground">{s.race.have}</TableHead>
+            <TableHead className="pr-2 text-right font-normal text-muted-foreground">{s.race.gap}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => {
+            const you = r.id === 'you';
+            return (
+              <TableRow key={r.id} className={you ? 'bg-muted font-semibold hover:bg-muted' : 'hover:bg-transparent'}>
+                <TableCell className="pl-2 whitespace-normal">{r.name}</TableCell>
+                <TableCell className="text-right">{f.money(r.worth, ccy)}</TableCell>
+                <TableCell className="pr-2 text-right">{you ? '' : <Signed value={value - r.worth} text={f.gain(value - r.worth, ccy)} />}</TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}

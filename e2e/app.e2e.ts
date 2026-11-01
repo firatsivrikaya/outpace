@@ -404,6 +404,17 @@ describe('the overview', () => {
     await card.getByRole('heading', { name: 'AAA' }).waitFor();
   });
 
+  it('ranks the portfolio against where else the money could have gone', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    const race = page.locator('section', { hasText: 'If all your money had gone into' });
+    await race.getByRole('row', { name: /^Your portfolio/ }).waitFor();
+    const worth = await race.locator('tbody tr td:nth-child(2)').allInnerTexts();
+    const amounts = worth.map((w) => Number(w.replace(/[^0-9.]/g, '')));
+    expect(amounts.length).toBeGreaterThan(3);
+    expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
+    expect(await page.getByText(/^Same money/).count()).toBe(0);
+  });
+
   it('carries choices to another device', async () => {
     await page.goto(app.url);
     await page.getByRole('radio', { name: '$ USD' }).click();

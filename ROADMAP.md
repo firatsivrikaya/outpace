@@ -45,6 +45,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Risk warnings with limits the owner sets.
 - [x] Bad-price check, what moved, and yearly returns on holdings.
 - [x] Gold, dollars, BIST 100 and a money market fund as benchmarks, with clickable chart lines.
+- [x] One ranked list of where else the money could have gone, in place of the benchmark tiles.
 - [x] Chart of value over time, and yearly returns on the total.
 - [x] Edit an entry, and Sell all.
 - [x] Browser tests that run every form against the real app on made-up data.

@@ -150,8 +150,8 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 - **Near Black / Near White** (primary, primary-dark): the strongest neutral. Used by the selection highlight and any default (filled) button. The overview screen itself has no filled button.
 
 ### Semantic
-- **Gain Green** (gain, gain-dark): positive returns and the "ahead" benchmark badge text. Also the dot for a live price.
-- **Loss Red** (loss, loss-dark): negative returns and the "behind" benchmark badge text. Also the dot for a failed source.
+- **Gain Green** (gain, gain-dark): positive returns and how far the portfolio is ahead of a benchmark. Also the dot for a live price.
+- **Loss Red** (loss, loss-dark): negative returns and how far the portfolio is behind a benchmark. Also the dot for a failed source.
 - **Stale Amber** (warn, warn-bg, warn-border and their dark versions): the old-prices alert (tinted background, border, warning icon) and the dot for an old price. Nothing else.
 
 ### Neutral
@@ -190,7 +190,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 
 A centered column, max 1280px (max-w-7xl), with 16px side padding on phones and 24px from 640px up. Sections stack with 32px between them.
 
-Order on the page: top bar, the total with the currency and period toggles, one hairline row of the return, the return after inflation and two benchmark verdicts, a warning only when a source is behind, the value chart, holdings at full width, then a footer with the sources that aren't live, all of them behind a disclosure, and a footnote.
+Order on the page: top bar, the total with the currency and period toggles, one hairline row of the return and the return after inflation, then the ranked list of where else the money could have gone, a warning only when a source is behind, the value chart, holdings at full width, then a footer with the sources that aren't live, all of them behind a disclosure, and a footnote.
 
 **Breakpoints** (Tailwind defaults):
 - **sm (640px):** period toggle shows full labels (Today, 1W, ... Since purchase) and sits to the right of the title; below it, the toggle is a six-column grid under the title with short labels. Card insets grow from 12px to 24px; card gap from 12px to 16px.
@@ -199,7 +199,7 @@ Order on the page: top bar, the total with the currency and period toggles, one 
 - **xl (1280px):** the opened row's detail grid goes to six columns (two on phones, three from sm).
 
 ### Named Rules
-**The Verdict First Rule.** The returns and benchmark verdicts sit directly under the total, above everything else, at every width.
+**The Verdict First Rule.** The returns and the ranked list sit directly under the total, above everything else, at every width.
 
 **The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding; the page gets 80px bottom padding so it never covers content.
 

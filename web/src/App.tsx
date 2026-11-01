@@ -15,6 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
 import { api } from './lib/api.ts';
+import { Race } from './Race.tsx';
 import { Realized } from './Realized.tsx';
 import { LimitsForm, Risks } from './Risks.tsx';
 import { Targets, TargetsForm } from './Targets.tsx';
@@ -344,7 +345,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
         </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-x-4 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-x-4">
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
           <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.perYear : s.cols.ret}</p>
           <Signed value={shown ?? 0} text={f.pct(shown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
@@ -355,22 +356,9 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
           <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
           <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(dollars, yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
         </div>
-        {tot.benchmarks.filter((b) => !['cpi', 'uscpi', dollars ? 'deposit' : 'usmoney'].includes(b.id)).map((b) => {
-          const ahead = (yearly ? b.aheadPerYear?.[ccy] : b.ahead[ccy]) ?? null;
-          const gap = f.pct(ahead === null ? null : Math.abs(ahead), false);
-          const amount = yearly ? s.chart.aYear(gap) : gap;
-          const own = yearly ? (b.retPerYear?.[ccy] ?? null) : b.ret[ccy];
-          return (
-            <div key={b.id} className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-              <p className="truncate text-xs text-muted-foreground">{b.names[lang]}</p>
-              <p className={`text-base font-medium tracking-tight sm:text-xl ${(ahead ?? 0) >= 0 ? 'text-gain' : 'text-loss'}`}>{ahead === null ? '—' : ahead >= 0 ? s.ahead(amount) : s.behind(amount)}</p>
-              <p className="truncate text-xs text-muted-foreground" title={yearly ? s.chart.theirsNote(b.names[lang]) : undefined}>
-                {yearly ? s.chart.theirs(f.pct(own)) : f.pct(own)}
-              </p>
-            </div>
-          );
-        })}
       </section>
+
+      <Race benchmarks={tot.benchmarks.filter((b) => b.id !== (dollars ? 'cpi' : 'uscpi') && b.id !== (dollars ? 'deposit' : 'usmoney'))} value={view.value[ccy]} ccy={ccy} lang={lang} s={s} f={f} />
 
       {period !== 'all' && moves.length > 0 && (
         <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">

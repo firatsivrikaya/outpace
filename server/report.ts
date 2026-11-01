@@ -323,7 +323,7 @@ export function buildReport(
     benchmarks: benchmarks.map((b) => {
       const nothing = Object.fromEntries(display.map((c) => [c, null]));
       if (!reaches(b.series)) {
-        return { id: b.id, names: b.names, ret: nothing, ahead: nothing, estimated: true };
+        return { id: b.id, names: b.names, ret: nothing, ahead: nothing, worth: nothing, estimated: true };
       }
       const { worth } = against(all, b.ccy, b.series);
       const inCcy = (ccy: Ccy) => yardstickIn(b, ccy);
@@ -344,6 +344,7 @@ export function buildReport(
         names: b.names,
         ret: Object.fromEntries(display.map((c) => [c, retIn(c)])),
         ahead: Object.fromEntries(display.map((c) => [c, timeWeighted(all, c, inCcy(c))])),
+        worth: Object.fromEntries(display.map((c) => [c, convert(worth, b.ccy, c, t1)])),
         estimated: at(b.series, t1).estimated,
         ...yearly,
       };

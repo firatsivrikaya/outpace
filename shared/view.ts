@@ -39,6 +39,8 @@ export interface BenchmarkView {
   ret: Record<Ccy, number | null>;
   // How far the portfolio is ahead of it, with both sides in each display currency.
   ahead: Record<Ccy, number | null>;
+  // What the same money would be worth today had it all gone here.
+  worth: Record<Ccy, number | null>;
   // The same two as yearly rates, under the same condition as Measured.perYear.
   retPerYear?: Record<Ccy, number | null>;
   aheadPerYear?: Record<Ccy, number | null>;
