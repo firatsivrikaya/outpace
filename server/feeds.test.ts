@@ -325,7 +325,7 @@ describe('refresh', () => {
     expect(store.points('TEFAS:TTE')).toHaveLength(3);
     const row = store.source('tefas');
     expect(row).toMatchObject({ fetchedAt: 1000, asOf: '2026-10-28', error: expect.stringContaining('503') });
-    expect(stateOf(tefas, row, 1000 + 2 * tefas.ttl, need.today)).toMatchObject({ state: 'failed', age: 120, asOf: '2026-10-28' });
+    expect(stateOf(tefas, row, 1000 + 2 * tefas.ttl, need.today)).toMatchObject({ state: 'failed', asOf: '2026-10-28' });
   });
 
   it('does not refetch within the ttl', async () => {

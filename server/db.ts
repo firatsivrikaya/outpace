@@ -87,8 +87,6 @@ export function openMarket(path: string) {
   return {
     backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
 
-    db,
-
     assets(): Asset[] {
       return (db.prepare('SELECT * FROM assets ORDER BY id').all() as Row[]).map(toAsset);
     },

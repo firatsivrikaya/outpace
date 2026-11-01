@@ -142,8 +142,6 @@ export function stateOf(feed: Feed, row: SourceRow, now: number, today: Day) {
     state,
     asOf: row.asOf,
     fetchedAt: row.fetchedAt === null ? null : new Date(row.fetchedAt).toISOString(),
-    // Minutes since the last good fetch, as the price-sources card shows it.
-    age: row.fetchedAt === null ? null : Math.round((now - row.fetchedAt) / 60_000),
     error: row.error,
   };
 }

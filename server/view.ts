@@ -16,7 +16,7 @@ import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
 import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
 import { at, FLAT, screened, series, totalReturn } from './series.ts';
-import { CCYS, VIEW_VERSION } from '../shared/view.ts';
+import { VIEW_VERSION } from '../shared/view.ts';
 import type { ClassId, Cost, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
@@ -196,13 +196,6 @@ function realizedOf(txns: Txn[], { display, convert, held, byId }: Scene): View[
   };
 }
 
-function sourcesOf(store: MarketDb, now: number, today: Day) {
-  return [...FEEDS, quotes].map((f) => {
-    const { id, names, state, asOf, fetchedAt, error } = stateOf(f, store.source(f.id), now, today);
-    return { id, names, state, asOf, fetchedAt, error };
-  });
-}
-
 // Reads only what is stored; fetching is the scheduler's job, so a slow source never delays a request.
 export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Date.now()): View {
   const { home, display } = profile;
@@ -235,10 +228,6 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     sample: false,
     home,
     display,
-    fx: Object.fromEntries(CCYS.flatMap((c) => {
-      const rate = rateOn(scene, c);
-      return rate ? [[c, rate]] : [];
-    })),
     value: latest.value,
     holdings,
     realized: realizedOf(txns, scene),
@@ -251,6 +240,6 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     ui: uiOf(ledger),
     unpriced: latest.unpriced,
     periods,
-    sources: sourcesOf(store, now, today),
+    sources: [...FEEDS, quotes].map((f) => stateOf(f, store.source(f.id), now, today)),
   };
 }

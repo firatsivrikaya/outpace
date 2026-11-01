@@ -224,8 +224,6 @@ export interface View {
   home: Ccy;
   // The currencies amounts can be shown in, home first.
   display: Ccy[];
-  // Bank rates in the home currency, which convert every amount shown in another.
-  fx: InEach<{ bid: number; ask: number }>;
   value: Money;
   holdings: HoldingView[];
   realized: { total: Money; fees: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };
