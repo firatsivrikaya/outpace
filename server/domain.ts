@@ -1,5 +1,5 @@
 import type { AssetId, Ccy, Day, Money, Period, Txn } from '../shared/view.ts';
-import { PERIODS } from '../shared/view.ts';
+import { asCcy, PERIODS } from '../shared/view.ts';
 
 export type { AssetId, Ccy, Day, Period, Txn };
 export { PERIODS };
@@ -92,10 +92,11 @@ export function parseAssetId(s: string): AssetId {
 }
 
 export function parseCcy(s: string): Ccy {
-  if (!/^[A-Z]{3}$/.test(s)) {
-    throw new Error(`Not a currency: ${s}`);
+  const ccy = asCcy(s);
+  if (!ccy) {
+    throw new Error(`${s} isn't a currency Outpace has rates for`);
   }
-  return s as Ccy;
+  return ccy;
 }
 
 

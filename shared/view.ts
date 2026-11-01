@@ -4,8 +4,10 @@
 export type Day = string & { readonly __day: unique symbol };
 export type AssetId = string & { readonly __assetId: unique symbol };
 export type Period = 'd' | 'w' | 'm' | 'ytd' | 'y' | 'all';
-// An ISO 4217 code. Nothing assumes lira: each user's profile names a home currency.
-export type Ccy = string;
+// The currencies Outpace has rates for. Nothing assumes lira: each user's profile names a home currency.
+export const CCYS = ['TRY', 'USD', 'EUR'] as const;
+export type Ccy = (typeof CCYS)[number];
+export const asCcy = (s: string | null | undefined) => CCYS.find((c) => c === s);
 export type Freshness = 'live' | 'pending' | 'stale' | 'failed';
 export type ClassId = 'gold' | 'fx' | 'deposit' | 'fund' | 'bist' | 'crypto' | 'us';
 export const CLASSES: ClassId[] = ['gold', 'fx', 'fund', 'deposit', 'bist', 'crypto', 'us'];
@@ -14,8 +16,9 @@ export type Unit = 'g' | 'piece' | 'share' | 'coin' | 'cash';
 export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
 
 export type Names = { en: string; tr: string };
-// An amount in each of the view's display currencies.
-export type Money = Record<Ccy, number>;
+// One value for each of the view's display currencies, which are only some of `CCYS`.
+export type InEach<T> = Record<string, T>;
+export type Money = InEach<number>;
 
 // A return against one yardstick, and the gain in that yardstick's own currency. `ret` is null when no money was
 // in the scope over the window.
@@ -38,9 +41,9 @@ export interface BenchmarkView {
   id: string;
   names: Names;
   // The yardstick's own move over the window, seen from each display currency.
-  ret: Record<Ccy, number | null>;
-  worth: Record<Ccy, number | null>;
-  retPerYear?: Record<Ccy, number | null>;
+  ret: InEach<number | null>;
+  worth: InEach<number | null>;
+  retPerYear?: InEach<number | null>;
   estimated: boolean;
 }
 
@@ -149,7 +152,7 @@ export interface ChartLines {
 
 export interface ChartView {
   days: string[];
-  lines: Record<Ccy, ChartLines>;
+  lines: InEach<ChartLines>;
 }
 
 export type Targets = Partial<Record<ClassId, number>>;
@@ -221,7 +224,7 @@ export interface View {
   // The currencies amounts can be shown in, home first.
   display: Ccy[];
   // Bank rates in the home currency, which convert every amount shown in another.
-  fx: Record<Ccy, { bid: number; ask: number }>;
+  fx: InEach<{ bid: number; ask: number }>;
   value: Money;
   holdings: HoldingView[];
   realized: { total: Money; fees: Money; byYear: { year: string; gain: Money }[]; assets: RealizedView[] };

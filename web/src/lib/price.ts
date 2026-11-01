@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Ccy } from '../../../shared/view.ts';
 import { api } from './api.ts';
 import type { Format } from './format.ts';
 import type { Strings } from './i18n.ts';
@@ -27,6 +28,6 @@ export function usePriceOn(asset: string | null, day: string) {
 }
 
 // What a balance will come to, in words, before it's saved.
-export function holdPreview(s: Strings, f: Format, ccy: string, by: Enter, typed: number, price: number) {
+export function holdPreview(s: Strings, f: Format, ccy: Ccy, by: Enter, typed: number, price: number) {
   return by === 'units' ? s.update.previewUnits(f.qty(typed), f.price(price, ccy), f.money(typed * price, ccy, 2)) : s.update.previewAmount(f.money(typed, ccy, 2), f.price(price, ccy), f.num(typed / price, 2));
 }

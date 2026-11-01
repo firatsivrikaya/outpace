@@ -7,7 +7,6 @@ import { asObject, asPositive } from './feeds/feed.ts';
 import { binance, goldSeries, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES } from './feeds/tcmb.ts';
 import { tefas } from './feeds/tefas.ts';
-import type { FxSeries } from './money.ts';
 import { at, FLAT, screened, series, type Point, type Series } from './series.ts';
 
 // The biggest move between two prices that needs no second look. Real markets reach these rarely: BIST has daily
@@ -15,6 +14,10 @@ import { at, FLAT, screened, series, type Point, type Series } from './series.ts
 export const LIMITS = { TEFAS: 0.3, BIST: 0.35, GOLD: 0.25, US: 0.6, CRYPTO: 0.6 };
 
 type Edits = Record<string, number>;
+
+export const fxOf = (store: MarketDb) => ({ USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) });
+
+type LiraRates = ReturnType<typeof fxOf>;
 
 // A source's prices with the user's corrections on the days they made them, so the next published price takes over.
 function corrected(points: Point[], edits: Edits, limit: number, splits: Point[] = []): Series {
@@ -24,7 +27,7 @@ function corrected(points: Point[], edits: Edits, limit: number, splits: Point[]
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
-const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: FxSeries, id: string, edits?: Edits): Series }> = {
+const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx: LiraRates, id: string, edits?: Edits): Series }> = {
   CASH: { source: null, build: () => FLAT },
   DEPOSIT: { source: null, build: () => FLAT },
   BIST: { source: bist.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.BIST, store.points(bistSplitsOf(id.split(':')[1]))) },
@@ -35,7 +38,7 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
       {
         source: quotes.id,
         // The closes, then the latest trade once it's newer than the last of them. Quotes can stop while closes go on.
-        build: (store: MarketDb, _fx: FxSeries, id: string) => {
+        build: (store: MarketDb, _fx: LiraRates, id: string) => {
           const live = store.points(id.replace(/:close$/, ':live')).at(-1);
           const closes = store.points(id);
           const joined = series('step', live && live.day >= (closes.at(-1)?.day ?? live.day) ? [...closes.filter((p) => p.day < live.day), live] : closes);
@@ -50,8 +53,6 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
     build: (store, fx, id) => screened(goldSeries(id, store.points(XAU_SERIES), fx.USD), LIMITS.GOLD),
   },
 };
-
-export const fxOf = (store: MarketDb): FxSeries => ({ USD: series('step', store.points(FX_SERIES.USD)), EUR: series('step', store.points(FX_SERIES.EUR)) });
 
 export const pricing = (a: Asset) => PRICES[a.priceSeries] ?? PRICES[a.market];
 

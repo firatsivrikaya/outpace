@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
-import type { AssetView, EntryView, HoldingView } from '../../../shared/view.ts';
-import { CCYS, Labelled } from '../bits.tsx';
+import { asCcy, CCYS, type AssetView, type Ccy, type EntryView, type HoldingView } from '../../../shared/view.ts';
+import { Labelled } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
@@ -66,7 +66,7 @@ function valuesOf(e: EntryView, f: Format): Partial<Record<Field, string>> {
 export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded }: EntryFormProps) {
   const [kind, setKind] = useState<Kind>('buy');
   const [day, setDay] = useState(today);
-  const [ccy, setCcy] = useState('TRY');
+  const [ccy, setCcy] = useState<Ccy>('TRY');
   const [values, setValues] = useState<Partial<Record<Field, string>>>({ funding: 'cash', from: 'USD', fee: '0', tax: '0' });
   const [asset, setAsset] = useState<AssetView | null>(null);
   const { saving, error, done, run, reset } = useSave();
@@ -203,7 +203,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               <Labelled key={k} label={s.tx.fields[k]}>
                 <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
                 {k === 'qty' && kind === 'sell' && holding && (
-                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(holding.qty + (editing?.kind === 'sell' && editing.asset === holding.id ? (editing.qty ?? 0) : 0)))}>
+                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(holding.qty + (editing?.kind === 'sell' && editing.asset === holding.id ? editing.qty : 0)))}>
                     {s.tx.sellAll}
                   </button>
                 )}
@@ -211,7 +211,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
             ),
           )}
           <Labelled label={s.tx.fields.ccy}>
-            <NativeSelect value={ccy} onChange={(e) => setCcy(e.target.value)}>
+            <NativeSelect value={ccy} onChange={(e) => setCcy(asCcy(e.target.value) ?? ccy)}>
               {CCYS.map((c) => (
                 <option key={c}>{c}</option>
               ))}

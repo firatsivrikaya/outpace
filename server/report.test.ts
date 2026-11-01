@@ -543,7 +543,7 @@ describe('money that joins on a day it can\'t be priced at the close', () => {
   });
 
   it('keeps the first purchase through a partial sale, and starts over after a full one', () => {
-    const ids = (txns: Txn[]) => positions([fund], txns, converter(fx, 'TRY'), ['TRY']).get(fund.id)!.firstBought;
+    const ids = (txns: Txn[]) => positions([fund], txns, converter(fx, 'TRY'), ['TRY']).get(fund.id)?.firstBought;
     const buy = txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100);
     expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'sell', 12, 100)])).toBe('2026-01-02');
     expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'sell', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'buy', 5, 100)])).toBe('2026-02-10');

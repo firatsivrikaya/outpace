@@ -9,12 +9,12 @@ import { FX_SERIES } from '../../../server/feeds/tcmb.ts';
 import { pricing } from '../../../server/pricing.ts';
 import { at, series, type Point } from '../../../server/series.ts';
 import { view } from '../../../server/view.ts';
-import type { View } from '../../../shared/view.ts';
+import type { Ccy, View } from '../../../shared/view.ts';
 
 const DAY = 86_400_000;
 const HISTORY = 1500;
 
-const stock = (id: string, quote: string, en: string, tr: string, priceSeries = id): Asset => {
+const stock = (id: string, quote: Ccy, en: string, tr: string, priceSeries = id): Asset => {
   const [market, symbol] = id.split(':');
   return { id: id as AssetId, market, symbol, quote, unit: 'share', names: { en, tr }, priceSeries };
 };

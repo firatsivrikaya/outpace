@@ -41,6 +41,7 @@ export interface Position {
 }
 
 interface Open {
+  quote: Ccy;
   trades: TradeView[];
   lots: Lot[];
   sales: SaleView[];
@@ -57,7 +58,7 @@ interface Terms {
 
 type Trade = Extract<Txn, { kind: 'buy' | 'sell' }>;
 
-const nothingOpen = (): Open => ({ trades: [], lots: [], sales: [] });
+const nothingOpen = (quote: Ccy): Open => ({ quote, trades: [], lots: [], sales: [] });
 const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy') - Number(a.kind === 'buy') : 0);
 
 function takeOldest(lots: Lot[], qty: number, grown: (lot: Lot) => number = () => 1, taken: (lot: Lot, units: number) => void = () => {}) {
@@ -76,11 +77,11 @@ function takeOldest(lots: Lot[], qty: number, grown: (lot: Lot) => number = () =
   return left;
 }
 
-function applyTrade(t: Trade, p: Open, quote: Ccy, { convert, display, splits, shown }: Terms) {
+function applyTrade(t: Trade, p: Open, { convert, display, splits, shown }: Terms) {
   const worth = t.qty * t.price;
   if (t.kind === 'buy') {
     p.openedOn ??= t.day;
-    p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, quote, t.day), shown: shown(t.price, t.ccy, t.day) });
+    p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, p.quote, t.day), shown: shown(t.price, t.ccy, t.day) });
   } else {
     const cost = inEach(display, () => 0);
     takeOldest(p.lots, t.qty, (lot) => grownBy(splits.get(t.asset), lot.day, t.day), (lot, units) => {
@@ -120,7 +121,7 @@ function applyCash(open: Map<AssetId, Open>, txns: Txn[], until: Day, { shown }:
   const overdrawn = new Map<AssetId, number>();
   for (const p of cash) {
     const id = (p.account as { of: AssetId }).of;
-    const held = open.get(id) ?? nothingOpen();
+    const held = open.get(id) ?? nothingOpen(p.ccy);
     if (p.qty > 0) {
       const filled = Math.min(p.qty, overdrawn.get(id) ?? 0);
       overdrawn.set(id, (overdrawn.get(id) ?? 0) - filled);
@@ -139,7 +140,7 @@ function applyCash(open: Map<AssetId, Open>, txns: Txn[], until: Day, { shown }:
   }
 }
 
-function positionOf(id: AssetId, p: Open, quote: Ccy | undefined, { display, splits, basis }: Terms): Position {
+function positionOf(id: AssetId, p: Open, { display, splits, basis }: Terms): Position {
   const firstBought = p.openedOn ?? p.lots[0]?.day ?? (p.trades[0]?.day as Day);
   const lots = p.lots.map((lot) => {
     const k = grownBetween(splits.get(id), lot.day, basis(id));
@@ -151,7 +152,7 @@ function positionOf(id: AssetId, p: Open, quote: Ccy | undefined, { display, spl
     sales: p.sales,
     lots,
     costBasis: inEach(display, (c) => lots.reduce((sum, lot) => sum + lot.qty * lot.shown[c], 0)),
-    avgCost: { amount: qty > 0 ? lots.reduce((sum, lot) => sum + lot.qty * lot.cost, 0) / qty : 0, ccy: quote ?? p.trades[0]?.ccy ?? '' },
+    avgCost: { amount: qty > 0 ? lots.reduce((sum, lot) => sum + lot.qty * lot.cost, 0) / qty : 0, ccy: p.quote },
     firstBought,
   };
 }
@@ -165,13 +166,13 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   for (const t of txns.filter((x) => x.day <= until).sort(buysFirst)) {
     if (t.kind === 'depositOpen') {
       const lots = t.matures <= until ? [] : [{ qty: 1, day: t.day, cost: t.amount, shown: terms.shown(t.amount, t.ccy, t.day) }];
-      open.set(depositAsset(t).id, { ...nothingOpen(), lots });
+      open.set(depositAsset(t).id, { ...nothingOpen(t.ccy), lots });
     } else if (t.kind === 'buy' || t.kind === 'sell') {
-      const p = open.get(t.asset) ?? nothingOpen();
-      applyTrade(t, p, quoteOf.get(t.asset) ?? t.ccy, terms);
+      const p = open.get(t.asset) ?? nothingOpen(quoteOf.get(t.asset) ?? t.ccy);
+      applyTrade(t, p, terms);
       open.set(t.asset, p);
     }
   }
   applyCash(open, txns, until, terms);
-  return new Map([...open].map(([id, p]): [AssetId, Position] => [id, positionOf(id, p, quoteOf.get(id), terms)]));
+  return new Map([...open].map(([id, p]): [AssetId, Position] => [id, positionOf(id, p, terms)]));
 }

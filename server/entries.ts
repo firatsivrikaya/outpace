@@ -1,5 +1,5 @@
 import type { Ledger, MarketDb } from './db.ts';
-import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
+import { BALANCE, BUILT_IN_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { asList, asObject, asText } from './feeds/feed.ts';
 import { expand } from './ledger.ts';
 import { DUST, grownBy } from './positions.ts';
@@ -48,18 +48,11 @@ function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
 }
 
 const OLDEST = '2005-01-01';
-const CURRENCIES = CASH_ASSETS.map((a) => a.quote);
 
 // No rates or inflation reach further back, and nothing can have happened after today.
 function checkDay(day: Day) {
   if (day < OLDEST || day > todayIn()) {
     throw new Error(`A date has to be between ${OLDEST} and today`);
-  }
-}
-
-function checkCcy(ccy: string) {
-  if (!CURRENCIES.includes(ccy)) {
-    throw new Error(`${ccy} isn't a currency Outpace has rates for`);
   }
 }
 
@@ -84,10 +77,6 @@ const assetOf = (t: Txn) => ('asset' in t ? t.asset : null);
 function checkEntry(market: MarketDb, t: Txn, others: Txn[]) {
   expand(t);
   checkDay(t.day);
-  checkCcy(t.ccy);
-  if (t.kind === 'convert') {
-    checkCcy(t.from);
-  }
   if (t.kind === 'depositOpen' && t.matures > addMonths(t.day, 120)) {
     throw new Error('A deposit can run for ten years at most');
   }
@@ -242,7 +231,6 @@ export function setBalance(market: MarketDb, ledger: Ledger, body: Record<string
     return record({ kind: difference > 0 ? 'buy' : 'sell', ccy: 'TRY', asset, qty: Math.abs(difference), price, fee: 0, funding: 'external' });
   }
   const ccy = parseCcy(String(body.ccy));
-  checkCcy(ccy);
   const difference = target - heldOn(market, txns, cashOf(ccy), day);
   if (Math.abs(difference) < 0.005) {
     return null;

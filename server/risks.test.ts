@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { allocationOf, DEFAULT_LIMITS, risksOf } from './risks.ts';
-import type { ClassId, Unit } from '../shared/view.ts';
+import type { Ccy, ClassId, Unit } from '../shared/view.ts';
 
-const row = (ticker: string, cls: ClassId, TRY: number, quote = 'TRY', unit: Unit = 'share') => ({ id: ticker, ticker, cls, quote, unit, value: { TRY } });
+const row = (ticker: string, cls: ClassId, TRY: number, quote: Ccy = 'TRY', unit: Unit = 'share') => ({ id: ticker, ticker, cls, quote, unit, value: { TRY } });
 
 describe('risk warnings', () => {
   it('names one holding above the limit', () => {

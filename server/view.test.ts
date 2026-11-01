@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openLedger, openMarket } from './db.ts';
-import { DEFAULT_PROFILE, type Asset, type AssetId, type Day } from './domain.ts';
+import { DEFAULT_PROFILE, parseCcy, type Asset, type AssetId, type Day } from './domain.ts';
 import { addEntry } from './entries.ts';
 import { closesOf, splitsOf } from './feeds/alpaca.ts';
 import { CPI_SERIES } from './feeds/cpi.ts';
@@ -19,6 +19,14 @@ const setup = () => {
   market.putPoints(CPI_SERIES, [{ day: d('2025-01-01'), bid: 100 }, { day: d('2026-01-01'), bid: 130 }]);
   return { market, ledger };
 };
+
+describe('a currency', () => {
+  it('is one Outpace has rates for', () => {
+    expect(parseCcy('USD')).toBe('USD');
+    expect(() => parseCcy('GBP')).toThrow('rates for');
+    expect(() => parseCcy('')).toThrow('rates for');
+  });
+});
 
 describe('stored choices that no longer parse', () => {
   it('fall back, and the view still answers', () => {

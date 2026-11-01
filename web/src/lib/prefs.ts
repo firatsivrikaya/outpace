@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PERIODS, type Ccy, type View } from '../../../shared/view.ts';
+import { asCcy, PERIODS, type Ccy, type View } from '../../../shared/view.ts';
 import { api } from './api.ts';
 
 export const SHOWS = ['ret', 'real'] as const;
@@ -54,7 +54,7 @@ export function usePrefs(view: View | null) {
   const [address] = useState(() => new URLSearchParams(location.search));
   const [prefs, setPrefs] = useState(() => pick((key) => address.get(key), storage.get));
   // The view decides which currencies exist; a choice it doesn't offer falls back to home.
-  const [chosen, setCcy] = useState<Ccy | null>(address.get('ccy') ?? storage.get('ccy'));
+  const [chosen, setCcy] = useState<Ccy | null>(asCcy(address.get('ccy') ?? storage.get('ccy')) ?? null);
   const set = <K extends Key>(key: K, value: Prefs[K]) => setPrefs((p) => ({ ...p, [key]: value }));
   useDarkClass(prefs.theme);
 
@@ -79,8 +79,9 @@ export function usePrefs(view: View | null) {
     }
     const free = (key: string) => (address.has(key) ? undefined : view.ui[key]);
     setPrefs((p) => pick(free, (key) => p[key]));
-    if (free('ccy')) {
-      setCcy(free('ccy')!);
+    const ccy = asCcy(free('ccy'));
+    if (ccy) {
+      setCcy(ccy);
     }
     synced.current = true;
   }, [view]);

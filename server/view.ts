@@ -11,12 +11,12 @@ import { accrual, depositAsset } from './ledger.ts';
 import { converter, type Convert } from './money.ts';
 import { positions, splitBasis, type Position } from './positions.ts';
 import { fundSeries, fxOf, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
-import { buildReport } from './report.ts';
+import { buildReport, type Market } from './report.ts';
 import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
 import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
 import { at, FLAT, screened, series, totalReturn } from './series.ts';
-import { VIEW_VERSION } from '../shared/view.ts';
+import { CCYS, VIEW_VERSION } from '../shared/view.ts';
 import type { ClassId, Cost, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
@@ -84,7 +84,7 @@ function indexBenchmark(store: MarketDb, id: string, en: string, tr: string, sym
 function benchmarksOf(store: MarketDb, ledger: Ledger, market: Prices, home: Ccy): Benchmark[] {
   return [
     { id: 'cpi', names: { en: 'Turkish inflation', tr: 'TÜFE' }, ccy: home, series: market.cpi },
-    ...(market.usCpi.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD', series: market.usCpi }] : []),
+    ...(market.usCpi.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD' as const, series: market.usCpi }] : []),
     ...indexBenchmark(store, 'spx', 'S&P 500', 'S&P 500', 'SPY'),
     ...indexBenchmark(store, 'ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),
     { id: 'gold', names: { en: 'Gold', tr: 'Altın' }, ccy: home, series: market.prices.get('GOLD:GAUTRY' as AssetId)! },
@@ -101,7 +101,7 @@ interface Scene {
   display: Ccy[];
   today: Day;
   convert: Convert;
-  market: Prices;
+  market: Market;
   byId: Map<AssetId, Asset>;
   held: Map<AssetId, Position>;
   edits: ReturnType<typeof priceEditsOf>;
@@ -125,7 +125,11 @@ function periodOf(r: ReturnType<typeof buildReport>, { home, byId }: Scene) {
 }
 
 function rateOn({ market, today }: Scene, ccy: Ccy) {
-  const { bid, ask } = at(market.fx[ccy], today);
+  const rates = market.fx[ccy];
+  if (!rates) {
+    return null;
+  }
+  const { bid, ask } = at(rates, today);
   return { bid, ask };
 }
 
@@ -149,6 +153,7 @@ function holdingOf(h: ReturnType<typeof buildReport>['holdings'][number], scene:
   const p = held.get(a.id);
   const money = (v: number) => inEach(display, (c) => convert(v, a.quote, c, today));
   const foreignCash = isForeignCash(a, home);
+  const pair = foreignCash ? rateOn(scene, a.quote) : null;
   return {
     id: a.id,
     ...tickerOf(a, home),
@@ -159,7 +164,7 @@ function holdingOf(h: ReturnType<typeof buildReport>['holdings'][number], scene:
     qty: h.qty,
     bid: money(h.bid),
     ask: money(h.ask),
-    ...(foreignCash ? { pair: rateOn(scene, a.quote) } : {}),
+    ...(pair ? { pair } : {}),
     value: h.value,
     cost: costOf(a, p),
     // Foreign cash moves with the TCMB rate that prices it.
@@ -226,7 +231,10 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
     sample: false,
     home,
     display,
-    fx: Object.fromEntries(Object.keys(market.fx).map((c) => [c, rateOn(scene, c)])),
+    fx: Object.fromEntries(CCYS.flatMap((c) => {
+      const rate = rateOn(scene, c);
+      return rate ? [[c, rate]] : [];
+    })),
     value: latest.value,
     holdings,
     realized: realizedOf(txns, scene),

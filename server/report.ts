@@ -145,7 +145,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
 
   const generalFees = inWindow.filter((p) => p.account.kind === 'expense' && p.account.of === null);
 
-  const held = period === 'all' ? positions(assets, counted, convert, [...new Set([home, 'USD', ...display])], market.splits, t1, (id) => splitBasis(market.prices.get(id), t1)) : new Map<AssetId, Position>();
+  const held = period === 'all' ? positions(assets, counted, convert, [...new Set<Ccy>([home, 'USD', ...display])], market.splits, t1, (id) => splitBasis(market.prices.get(id), t1)) : new Map<AssetId, Position>();
 
   const yearLong = inForAYear(flowsOf(all, home), t1);
   return { period, t0, t1, firstDay, home, display, assets, market, convert, priced, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, movesOf, holdingsFromValuedAt, depositsNotEnteredOn, cashDays, generalFees, held, yearLong };

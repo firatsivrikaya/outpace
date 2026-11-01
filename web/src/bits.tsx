@@ -7,8 +7,6 @@ import type { Freshness as State } from '../../shared/view.ts';
 import type { Strings } from './lib/i18n.ts';
 import type { Enter } from './lib/price.ts';
 
-export const CCYS = ['TRY', 'USD', 'EUR'];
-
 const DOT: Record<State, string> = {
   live: 'bg-gain',
   pending: 'bg-muted-foreground/50',

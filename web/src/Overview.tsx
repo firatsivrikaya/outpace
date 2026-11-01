@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
+import { asCcy, PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
 import { Holdings, minutesSince, sourceAge } from './Holdings.tsx';
 import { Race } from './Race.tsx';
@@ -25,7 +25,12 @@ interface CcyToggleProps {
 
 function CcyToggle({ options, value, onChange, f, label, className }: CcyToggleProps) {
   return (
-    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label} className={className}>
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => {
+      const ccy = asCcy(v);
+      if (ccy) {
+        onChange(ccy);
+      }
+    }} aria-label={label} className={className}>
       {options.map((c) => (
         <ToggleGroupItem key={c} value={c} className="px-3">
           {f.symbol(c) === c ? c : `${f.symbol(c)} ${c}`}
