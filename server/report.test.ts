@@ -505,3 +505,51 @@ describe('a holding\'s yearly return', () => {
     expect(report('2024-06-01')).toBeNull();
   });
 });
+
+describe('money that joins on a day it can\'t be priced at the close', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const fx = { USD: series('step', pts([['2026-01-01', 40, 40]])), EUR: flatEur };
+  const report = (prices: [string, number][], txns: Txn[], period: 'm' | 'all' = 'm', market: Partial<Market> = {}) =>
+    buildReport([fund], txns, { prices: new Map([[fund.id, series('step', pts(prices))]]), fx, cpi: series('cpi', pts([['2026-01-01', 100], ['2026-02-01', 100]])), ...market }, [], period, d('2026-03-10'), TR);
+  const flat: [string, number][] = [['2026-01-01', 100]];
+
+  it('-4.7%, not -500%: 100 bought at 105 beside one held at 100, and the market never moved', () => {
+    const r = report(flat, [txn('TEFAS:AAA', '2026-01-02', 'buy', 1, 100), txn('TEFAS:AAA', '2026-03-05', 'buy', 100, 105)]);
+    expect(r.returns.home.ret).toBeCloseTo(10_100 / 10_600 - 1, 9);
+  });
+
+  it('+3%, not +303%: bought at yesterday\'s price on a day that closed 3% up', () => {
+    const r = report([['2026-01-01', 100], ['2026-03-05', 103]], [txn('TEFAS:AAA', '2026-01-02', 'buy', 1, 100), txn('TEFAS:AAA', '2026-03-05', 'buy', 100, 100)]);
+    expect(r.returns.home.ret).toBeCloseTo(0.03, 9);
+  });
+
+  it('keeps a day\'s whole fall when a large buy lands at the close', () => {
+    const r = report([['2026-01-01', 100], ['2026-03-05', 90]], [txn('TEFAS:AAA', '2026-01-02', 'buy', 1, 100), txn('TEFAS:AAA', '2026-03-05', 'buy', 1000, 90)]);
+    expect(r.returns.home.ret).toBeCloseTo(-0.1, 9);
+  });
+
+  it('never loses more than everything, whatever the fill', () => {
+    const r = report(flat, [txn('TEFAS:AAA', '2026-01-02', 'buy', 1, 100), txn('TEFAS:AAA', '2026-03-03', 'buy', 100, 300), txn('TEFAS:AAA', '2026-03-05', 'buy', 1000, 300)]);
+    expect(r.returns.home.ret).toBeGreaterThan(-1);
+  });
+
+  it('counts a split from the first price after it, so the value doesn\'t double overnight', () => {
+    const splits = new Map([[fund.id, pts([['2026-03-10', 2]])]]);
+    const held = [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100)];
+    expect(report(flat, held, 'm', { splits }).value.TRY).toBe(1000);
+    expect(report([...flat, ['2026-03-10', 50]], held, 'm', { splits }).value.TRY).toBe(1000);
+  });
+
+  it('lists a holding sold out of during the period among what moved', () => {
+    const r = report([['2026-01-01', 100], ['2026-03-05', 120]], [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-03-05', 'sell', 10, 120)]);
+    expect(r.holdings).toEqual([]);
+    expect(r.moved.map((m) => [m.assetId, m.gain.TRY])).toEqual([['TEFAS:AAA', 200]]);
+  });
+
+  it('keeps the first purchase through a partial sale, and starts over after a full one', () => {
+    const ids = (txns: Txn[]) => positions([fund], txns, converter(fx, 'TRY'), ['TRY']).get(fund.id)!.firstBought;
+    const buy = txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100);
+    expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'buy', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'sell', 12, 100)])).toBe('2026-01-02');
+    expect(ids([buy, txn('TEFAS:AAA', '2026-02-02', 'sell', 10, 100), txn('TEFAS:AAA', '2026-02-10', 'buy', 5, 100)])).toBe('2026-02-10');
+  });
+});

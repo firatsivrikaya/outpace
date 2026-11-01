@@ -6,7 +6,7 @@ import { cpi, usCpi } from './feeds/cpi.ts';
 import { crypto } from './feeds/crypto.ts';
 import { refresh, type Feed, type Need } from './feeds/feed.ts';
 import { binance } from './feeds/gold.ts';
-import { tcmb } from './feeds/tcmb.ts';
+import { fetchRates, tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, tefas } from './feeds/tefas.ts';
 import { windowOf } from './report.ts';
 
@@ -32,6 +32,11 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
 // just leaves the form without a suggested price.
 export async function fetchPrices(market: MarketDb, asset: AssetId, day: Day, fetchFn: typeof fetch = fetch) {
   const [m, symbol] = asset.split(':');
+  if (m === 'GOLD') {
+    const need: Need = { today: todayIn(), days: [day], funds: [], bist: [], crypto: [], stocks: [] };
+    await Promise.all([fetchRates(market, fetchFn, [day]), binance.pull({ store: market, fetch: fetchFn, need })]).catch(() => {});
+    return;
+  }
   const feed = m === 'TEFAS' ? tefas : m === 'BIST' ? bist : m === 'CRYPTO' ? crypto : US_MARKETS.includes(m) && market.asset(asset) ? alpaca : null;
   if (!feed) {
     return;

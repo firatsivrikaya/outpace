@@ -193,7 +193,7 @@ Switching period, currency or column needs no request.
 | `bist.ts` | `bist` | Raw closes from İş Yatırım. A jump of 1.1× or more between raw and adjusted prices is stored as a bonus issue. |
 | `crypto.ts` | `crypto` | Binance daily USDT pairs. |
 | `gold.ts` | `binance` | PAXG ounce. `goldSeries()` and `PURE_GRAMS` derive each product. |
-| `tcmb.ts` | `tcmb` | `today.xml` plus the daily archive for past days, which skips days with no rate. |
+| `tcmb.ts` | `tcmb` | `today.xml` plus the daily archive: the ledger's days, then every weekday since the oldest known day, 50 requests a pull. Days with no rate are skipped. |
 | `cpi.ts` | `cpi`, `uscpi` | TCMB's monthly table chained into an index, and BLS's CPI-U index. Each month's level lands on the 1st of the next month. |
 | `alpaca.ts` | `alpaca`, `catalog`, `quotes` | Closes, dividends and splits; the whole asset list; and the latest trade. `feedsAt()` and `latestPrice()` are tickr's rule. |
 

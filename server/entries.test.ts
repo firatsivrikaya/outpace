@@ -211,3 +211,21 @@ describe('looking up a price', () => {
     expect(priceOn(market, openLedger(':memory:'), 'BIST:NEW' as AssetId, '2026-02-02' as never)).toBe(7);
   });
 });
+
+describe('a refused entry', () => {
+  it('leaves no asset behind', () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    expect(() => addEntry(market, ledger, { kind: 'buy', day: '2026-01-05', ccy: 'TRY', asset: 'TEFAS:ZZZ', qty: 0, price: 1, fee: 0, funding: 'external' }, 'x')).toThrow('quantity must be positive');
+    expect(market.asset('TEFAS:ZZZ' as AssetId)).toBeNull();
+  });
+});
+
+describe('the price a day uses', () => {
+  it('takes a BIST bonus issue into account at once', () => {
+    const market = openMarket(':memory:');
+    market.putPoints('BIST:AAA', [{ day: '2026-10-29', bid: 100 } as never, { day: '2026-10-30', bid: 50 } as never]);
+    market.putPoints('BIST:AAA:split', [{ day: '2026-10-30', bid: 2 } as never]);
+    expect(priceOn(market, openLedger(':memory:'), 'BIST:AAA' as AssetId, '2026-10-30' as never)).toBe(50);
+  });
+});

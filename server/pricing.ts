@@ -11,7 +11,7 @@ import { at, FLAT, screened, series, type Series } from './series.ts';
 
 // The biggest move between two prices that needs no second look. Real markets reach these rarely: BIST has daily
 // limits, funds are spread out, and small US stocks and coins can move a lot in a day.
-const LIMITS = { TEFAS: 0.3, BIST: 0.35, GOLD: 0.25, US: 0.6, CRYPTO: 0.6 };
+export const LIMITS = { TEFAS: 0.3, BIST: 0.35, GOLD: 0.25, US: 0.6, CRYPTO: 0.6 };
 
 // How each asset's price series is assembled and which source the user should see its age from. Keyed by the
 // asset's price series, then by its market.
@@ -52,7 +52,8 @@ export const priceEditsOf = (ledger: Ledger) => ledger.pref<Record<string, Recor
 // TEFAS's prices with the user's corrections on the days they made them, so the next published price takes over.
 export function fundSeries(store: MarketDb, ledger: Ledger, asset: AssetId) {
   const edits = priceEditsOf(ledger)[asset] ?? {};
-  const source = screened(series('step', store.points(asset).filter((p) => edits[p.day] === undefined)), asset.startsWith('TEFAS:') ? LIMITS.TEFAS : LIMITS.BIST);
+  const [market, symbol] = asset.split(':');
+  const source = screened(series('step', store.points(asset).filter((p) => edits[p.day] === undefined)), market === 'TEFAS' ? LIMITS.TEFAS : LIMITS.BIST, splitsFor(store, market, symbol));
   return { ...series('step', [...source.points, ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]), ...(source.held ? { held: source.held } : {}) };
 }
 

@@ -77,6 +77,17 @@ describe('BIST', () => {
     expect(parseBist({ value: [row('03-06-2024', 100, 97), row('04-06-2024', 100, 100)] }).splits).toEqual([]);
   });
 
+  it('sorts rows first, because İş Yatırım can send them out of date order and that would invent splits', () => {
+    const { closes, splits } = parseBist({ value: [row('05-06-2024', 110, 55), row('03-06-2024', 100, 50), row('04-06-2024', 105, 52.5)] });
+    expect(closes.map((p) => p.day)).toEqual(['2024-06-03', '2024-06-04', '2024-06-05']);
+    expect(splits).toEqual([]);
+  });
+
+  it('reads a consolidation: ten shares become one, so the factor falls tenfold', () => {
+    const { splits } = parseBist({ value: [row('03-06-2024', 10, 100), row('04-06-2024', 100, 100)] });
+    expect(splits).toEqual([{ day: '2024-06-04', bid: 0.1 }]);
+  });
+
   it('refuses a missing list', () => {
     expect(() => parseBist({ value: null })).toThrow();
   });
@@ -197,11 +208,49 @@ describe('refresh', () => {
       }
       return new Response('', { status: 404 });
     }) as unknown as typeof fetch;
-    const weekend: Need = { today: d('2026-10-29'), days: [d('2025-10-26'), d('2026-10-29')], funds: [], stocks: [], bist: [], crypto: [] };
+    const weekend: Need = { today: d('2025-10-27'), days: [d('2025-10-26'), d('2025-10-27')], funds: [], stocks: [], bist: [], crypto: [] };
     await refresh(tcmb, { store, fetch: fetchFn, need: weekend }, 0);
     expect(asked.map((u) => u.split('/').at(-1))).toEqual(['today.xml', '26102025.xml', '25102025.xml', '24102025.xml']);
     expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2025-10-24', '2026-10-27']);
     expect(tcmb.wants!({ store, fetch: fetchFn, need: weekend })).toBe(false);
+  });
+
+  it('TCMB fills in the weekdays between stored rates a batch at a time', async () => {
+    const store = openMarket(':memory:');
+    const xml = fixture('tcmb-today.xml');
+    const asked: string[] = [];
+    const answer = (dd: string, mm: string, yyyy: string) => xml.replace('Tarih="27.10.2026"', `Tarih="${dd}.${mm}.${yyyy}"`);
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      const m = /(\d\d)(\d\d)(\d{4})\.xml$/.exec(url);
+      return new Response(m ? answer(m[1], m[2], m[3]) : xml);
+    }) as unknown as typeof fetch;
+    const long: Need = { today: d('2026-10-30'), days: [d('2026-01-05')], funds: [], stocks: [], bist: [], crypto: [] };
+    await refresh(tcmb, { store, fetch: fetchFn, need: long }, 0);
+    expect(asked.length).toBe(51);
+    expect(tcmb.wants!({ store, fetch: fetchFn, need: long })).toBe(true);
+    for (let i = 1; i < 8; i++) {
+      await refresh(tcmb, { store, fetch: fetchFn, need: long }, i);
+    }
+    expect(tcmb.wants!({ store, fetch: fetchFn, need: long })).toBe(false);
+    expect(store.points(FX_SERIES.USD).map((p) => p.day)).toContain('2026-06-15');
+  });
+
+  it('TEFAS keeps the other funds when one fails, and still reports the failure', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (_url: string, init: RequestInit) =>
+      String(init.body).includes('BAD') ? new Response('down', { status: 500 }) : new Response(JSON.stringify({ resultList: [{ tarih: '2026-10-29', fiyat: 2 }] }))) as unknown as typeof fetch;
+    await refresh(tefas, { store, fetch: fetchFn, need: { today: d('2026-10-30'), days: [], funds: ['BAD', 'AAA'], stocks: [], bist: [], crypto: [] } }, 0);
+    expect(store.points('TEFAS:AAA')).toHaveLength(1);
+    expect(store.source('tefas').error).toContain('500');
+  });
+
+  it('TEFAS dates itself by the market, so a closed fund can\'t make it look behind', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async (_url: string, init: RequestInit) =>
+      new Response(JSON.stringify({ resultList: [{ tarih: String(init.body).includes('OLD') ? '2026-09-02' : '2026-10-29', fiyat: 2 }] }))) as unknown as typeof fetch;
+    await refresh(tefas, { store, fetch: fetchFn, need: { today: d('2026-10-30'), days: [], funds: ['OLD', 'AAA'], stocks: [], bist: [], crypto: [] } }, 0);
+    expect(store.source('tefas').asOf).toBe('2026-10-29');
   });
 
   it('CPI source reports the level date of its newest month', async () => {

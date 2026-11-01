@@ -155,6 +155,7 @@ export interface PeriodView {
   returns: Returns;
   benchmarks: BenchmarkView[];
   holdings: Record<string, Returns>;
+  moved: { id: string; ticker: string; label?: Names; gain: Money }[];
 }
 
 export interface AssetView {

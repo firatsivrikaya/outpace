@@ -86,7 +86,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   };
 
   const preview =
-    typed === null || !(typed > 0) || !isFund
+    typed === null || typed < 0 || (typed === 0 && mode === 'price') || !isFund
       ? ''
       : price === null
         ? s.update.noPrice

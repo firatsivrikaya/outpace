@@ -9,12 +9,12 @@ import { FX_SERIES, tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
-import { fundSeries, priceEditsOf, pricing, splitsFor } from './pricing.ts';
+import { fundSeries, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
 import { buildReport, inEach, positions, type Benchmark } from './report.ts';
 import { limitsOf, orderOf, uiOf } from './entries.ts';
 import { risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
-import { at, FLAT, series, totalReturn } from './series.ts';
+import { at, FLAT, screened, series, totalReturn } from './series.ts';
 import type { ClassId, HoldingView, SaleView, View } from '../shared/view.ts';
 
 // A ledger restored without its price file still knows what it holds. It shows as unpriced until prices return.
@@ -76,32 +76,43 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   // Each benchmark is measured in its own currency. An index whose prices have not arrived yet is left out.
   const index = (id: string, en: string, tr: string, symbol: string): Benchmark[] => {
     const closes = store.points(closesOf(symbol));
-    return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(closes, store.points(dividendsOf(symbol)), store.points(splitsOf(symbol))) }];
+    return closes.length === 0 ? [] : [{ id, names: { en, tr }, ccy: 'USD', series: totalReturn(screened(series('step', closes), LIMITS.US, store.points(splitsOf(symbol))).points, store.points(dividendsOf(symbol)), store.points(splitsOf(symbol))) }];
   };
   const benchmarks: Benchmark[] = [
     { id: 'cpi', names: { en: 'Turkish inflation', tr: 'TÜFE' }, ccy: home, series: cpiSeries },
     ...(usCpiSeries.points.length > 1 ? [{ id: 'uscpi', names: { en: 'US CPI', tr: 'ABD TÜFE' }, ccy: 'USD', series: usCpiSeries }] : []),
     ...index('spx', 'S&P 500', 'S&P 500', 'SPY'),
     ...index('ndx', 'Nasdaq 100', 'Nasdaq 100', 'QQQ'),
-    { id: 'gold', names: { en: 'Gold', tr: 'Altın' }, ccy: home, series: goldSeries('GOLD:GAUTRY', store.points(XAU_SERIES), fx.USD) },
+    { id: 'gold', names: { en: 'Gold', tr: 'Altın' }, ccy: home, series: market.prices.get('GOLD:GAUTRY' as AssetId)! },
     { id: 'usd', names: { en: 'Dollars', tr: 'Dolar' }, ccy: 'USD', series: FLAT },
-    { id: 'bist', names: { en: 'BIST 100', tr: 'BIST 100' }, ccy: home, series: series('step', store.points(BIST_100)) },
+    { id: 'bist', names: { en: 'BIST 100', tr: 'BIST 100' }, ccy: home, series: screened(series('step', store.points(BIST_100)), LIMITS.BIST) },
     { id: 'deposit', names: { en: 'Money market fund', tr: 'Para piyasası fonu' }, ccy: home, series: fundSeries(store, ledger, seriesOf(MONEY_MARKET) as AssetId) },
     ...index('usmoney', 'Dollar money market', 'Dolar para piyasası', DOLLAR_MONEY_MARKET),
   ];
   const reports = PERIODS.map((p) => buildReport(assets, txns, market, benchmarks, p, today, profile));
   const convert = converter(fx, home);
   const held = positions(assets, txns, convert, display, splits, today);
-  const byId = new Map(assets.map((a) => [a.id, a]));
-  const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
   const rate = (ccy: string) => {
     const { bid, ask } = at(fx[ccy], today);
     return { bid, ask };
   };
+  const byId = new Map(assets.map((a) => [a.id, a]));
+  const foreignCash = (a: Asset) => a.market === 'CASH' && a.quote !== home;
+  // Cash keeps the pair ticker people know it by.
+  const tickerOf = (a: Asset) => ({
+    ticker: foreignCash(a) ? `${a.quote}${home}` : a.symbol,
+    ...(a.market === 'DEPOSIT' ? { label: { en: a.names.en.split(' · ')[0], tr: a.names.tr.split(' · ')[0] } } : {}),
+  });
   const latest = reports[0];
   const periods = {} as View['periods'];
   for (const r of reports) {
-    periods[r.period] = { chart: r.chart, returns: r.returns, benchmarks: r.benchmarks, holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])) };
+    periods[r.period] = {
+      chart: r.chart,
+      returns: r.returns,
+      benchmarks: r.benchmarks,
+      holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])),
+      moved: r.moved.map((m) => ({ id: m.assetId, ...tickerOf(byId.get(m.assetId)!), gain: m.gain })),
+    };
   }
 
   const editedDay = (id: AssetId) => {
@@ -115,9 +126,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
       const money = (v: number) => inEach(display, (c) => convert(v, a.quote, c, today));
       return {
         id: a.id,
-        // Cash keeps the pair ticker people know it by.
-        ticker: foreignCash(a) ? `${a.quote}${home}` : a.symbol,
-        ...(a.market === 'DEPOSIT' ? { label: { en: a.names.en.split(' · ')[0], tr: a.names.tr.split(' · ')[0] } } : {}),
+        ...tickerOf(a),
         names: a.market === 'DEPOSIT' ? { en: a.names.en.split(' · ').slice(1).join(' · '), tr: a.names.tr.split(' · ').slice(1).join(' · ') } : a.names,
         cls: CLASS_OF[a.market] ?? 'fx',
         unit: a.unit,

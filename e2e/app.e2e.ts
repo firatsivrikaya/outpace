@@ -373,6 +373,26 @@ describe('the overview', () => {
     await context.close();
   });
 
+  it('clears a suggested price when the new date has none', async () => {
+    await seed();
+    await open('/transactions');
+    await openEntry();
+    await entry().getByLabel('Type').selectOption('buy');
+    await entry().getByPlaceholder('Ticker or name').fill('AAA');
+    await page.getByRole('button', { name: /AAA/ }).first().click();
+    const price = entry().getByLabel('Unit price');
+    await expect.poll(() => price.inputValue()).not.toBe('');
+    await entry().getByLabel('Date').fill('2020-01-06');
+    await expect.poll(() => price.inputValue()).toBe('');
+  });
+
+  it('keeps Realized P&L on the page after selling everything', async () => {
+    await seed();
+    await app.post('/entries', { kind: 'sell', day: '2026-02-02', ccy: 'TRY', asset: FUND, qty: 100, price: 3, fee: 0, funding: 'external' });
+    await open('/');
+    await page.getByText('Realized P&L').first().waitFor();
+  });
+
   it('fits a phone on every page', async () => {
     await page.setViewportSize({ width: 360, height: 780 });
     for (const path of ['/', '/transactions']) {

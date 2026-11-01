@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_LIMITS, risksOf } from './risks.ts';
 import type { ClassId, Unit } from '../shared/view.ts';
 
-const row = (ticker: string, cls: ClassId, TRY: number, quote = 'TRY', unit: Unit = 'share') => ({ ticker, cls, quote, unit, value: { TRY } });
+const row = (ticker: string, cls: ClassId, TRY: number, quote = 'TRY', unit: Unit = 'share') => ({ id: ticker, ticker, cls, quote, unit, value: { TRY } });
 
 describe('risk warnings', () => {
   it('names one holding above the limit', () => {
@@ -34,5 +34,12 @@ describe('risk warnings', () => {
 
   it('warns about an all-cash portfolio only as a currency', () => {
     expect(risksOf([row('TRY', 'fx', 100, 'TRY', 'cash')], 'TRY', DEFAULT_LIMITS).map((r) => r.kind)).toEqual(['currency']);
+  });
+});
+
+describe('deposits of the same length', () => {
+  it('counts each one on its own', () => {
+    const deposits = [row('TRY', 'fx', 60), { ...row('32D', 'deposit', 20), id: 'DEPOSIT:a' }, { ...row('32D', 'deposit', 20), id: 'DEPOSIT:b' }];
+    expect(risksOf(deposits, 'TRY', DEFAULT_LIMITS).filter((r) => r.kind === 'holding')).toEqual([]);
   });
 });

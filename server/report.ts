@@ -3,7 +3,7 @@ import { depositAsset, expand, inside, type Posting, type Scope } from './ledger
 import type { ChartLines, ChartView, Measured, Money, Names, SaleView, TradeView } from '../shared/view.ts';
 import { converter, type Convert, type FxSeries } from './money.ts';
 import { shadow, yearlyReturn, type Flow } from './outpace.ts';
-import { at, FLAT, series, type Point, type Series } from './series.ts';
+import { at, FLAT, pricedDay, series, type Point, type Series } from './series.ts';
 
 export interface Benchmark {
   id: string;
@@ -39,8 +39,9 @@ export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1
   return { t0, t1: today };
 }
 
-// Quantities below this are float dust left after selling or spending everything.
-const DUST = 1e-9;
+// Quantities and money below this are float dust left after selling or spending everything. A sale may round up to
+// this much above what was held, so what that leaves counts as nothing too.
+export const DUST = 1e-6;
 
 const FOREVER = '9999-12-31' as Day;
 
@@ -98,7 +99,11 @@ export function buildReport(
   };
   const qtyOnDay = remembered((key) => {
     const [id, day] = key.split('|') as [AssetId, Day];
-    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + p.qty * grownBy(market.splits?.get(id), p.day, day) : q), 0);
+    // A split counts from the first price after it. New York opens hours after Istanbul's day starts, and doubling the
+    // shares against the old price would double the value until then.
+    const prices = market.prices.get(id);
+    const basis = prices ? pricedDay(prices, day) : day;
+    return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + p.qty * grownBy(market.splits?.get(id), p.day, basis) : q), 0);
   });
   const qtyOn = (id: AssetId, day: Day) => qtyOnDay(`${id}|${day}`);
 
@@ -129,9 +134,22 @@ export function buildReport(
     return { worth, gain: valueOf(scope, t1, ccy) - worth };
   };
 
+  // What yesterday's holdings are worth at today's prices, so a day's move can be told from the money that joined it.
+  const carriedOnDay = remembered((key) => {
+    const [scopeId, from, to, ccy] = key.split('|') as [string, Day, Day, Ccy];
+    return assets.reduce((sum, a) => {
+      const q = scopeId === '' || scopeId === a.id ? qtyOn(a.id, from) : 0;
+      if (Math.abs(q) < DUST || !hasPrice(a)) {
+        return sum;
+      }
+      const k = grownBy(market.splits?.get(a.id), pricedDay(market.prices.get(a.id)!, from), pricedDay(market.prices.get(a.id)!, to));
+      return sum + convert(q * k * quote(a, to).bid, a.quote, ccy, to);
+    }, 0);
+  });
+
   // What was invested did this, chained from one day money moved to the next. Dividing by the money still
-  // in fails for a position traded in and out: taking profits leaves almost nothing to divide by. Money in counts
-  // at the end of its day, like money out, so selling everything doesn't divide by nothing either.
+  // in fails for a position traded in and out: taking profits leaves almost nothing to divide by. Money out counts at
+  // the end of its day, so selling everything doesn't divide by nothing either.
   const timeWeighted = (scope: Scope, ccy: Ccy, s: Series) => {
     const netOn = new Map<Day, number>();
     for (const f of flowsOf(scope, ccy)) {
@@ -150,13 +168,26 @@ export function buildReport(
       const wentOut = Math.max(-net, 0);
       const start = valueOf(scope, before, ccy);
       const end = valueOf(scope, day, ccy) + wentOut;
-      if (start > 0) {
-        // New money joins at the end of the day, so a large deposit doesn't water down what was already invested.
-        grown = (grown ?? 1) * ((end - cameIn) / start / (at(s, day).bid / at(s, before).bid));
-      } else if (cameIn > 0) {
-        // The first money has no earlier day to compare with, so it starts from what it bought.
-        grown = (grown ?? 1) * (end / cameIn);
+      // A total below nothing means a deposit hasn't been entered yet. That's missing money, not a loss.
+      if (end < 0) {
+        continue;
       }
+      if (start <= 0) {
+        // The first money has no earlier day, and the yardstick may not reach that far back.
+        if (cameIn > DUST) {
+          grown = (grown ?? 1) * (end / cameIn);
+        }
+        continue;
+      }
+      const kept = cameIn > 0 ? carriedOnDay(`${scope.kind === 'asset' ? scope.id : ''}|${before}|${day}|${ccy}`) : start;
+      const move = kept / start;
+      // New money anywhere between the old price and the close paid a fair price, so the day is the old money's move:
+      // a large deposit doesn't water it down. What it lost beyond that, a fee or a dealer's premium, is charged
+      // against all the money at work rather than against a small balance, so a day can never lose more than everything.
+      const paid = cameIn > 0 ? (end - kept) / cameIn : 1;
+      const fair = Math.min(Math.max(paid, Math.min(1, move)), Math.max(1, move));
+      const dayReturn = kept > 0 ? (move * end) / (kept + cameIn * fair) : end / (start + cameIn);
+      grown = (grown ?? 1) * (dayReturn / (at(s, day).bid / at(s, before).bid));
     }
     return grown === null ? null : grown - 1;
   };
@@ -239,6 +270,11 @@ export function buildReport(
       };
     });
 
+  // Everything that gained or lost in the window, a holding sold out of along the way included.
+  const moved = assets
+    .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf({ kind: 'asset', id: a.id }, home).length > 0))
+    .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against({ kind: 'asset', id: a.id }, c, FLAT).gain) }));
+
   // Each benchmark's shadow as units of it: buying at each flow's price, so the running worth is one pass, not a sum per day.
   const chartOf = (): ChartView | undefined => {
     if (period === 'd') {
@@ -313,6 +349,7 @@ export function buildReport(
       };
     }),
     holdings,
+    moved,
     unpriced: [...new Set(txns.flatMap((t) => ('asset' in t && t.asset && !priced(t.asset) ? [t.asset] : [])))]
       .filter((id) => Math.abs(txns.filter((t) => 'asset' in t && t.asset === id).flatMap(expand).reduce((q, p) => (p.account.kind === 'holding' && p.account.of === id ? q + p.qty : q), 0)) >= DUST)
       .map((id) => id.split(':')[1]),
@@ -344,7 +381,8 @@ const buysFirst = (a: Txn, b: Txn) => (a.day === b.day ? Number(b.kind === 'buy'
 // have a day, and lots leave oldest first, so a day's buys going before its sells gives the same lots.
 export function positions(assets: Asset[], txns: Txn[], convert: Convert, display: Ccy[], splits: Splits = new Map(), until: Day = FOREVER) {
   const quoteOf = new Map(assets.map((a) => [a.id, a.quote]));
-  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[]; sales: SaleView[] }>();
+  // `since` is the buy that opened the position, which a partial sale doesn't change and a full one ends.
+  const open = new Map<AssetId, { trades: TradeView[]; lots: Lot[]; sales: SaleView[]; since?: Day }>();
   const grow = (id: AssetId, lots: Lot[], to: Day) => {
     for (const lot of lots) {
       const k = grownBy(splits.get(id), lot.day, to);
@@ -365,6 +403,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
     const p = open.get(t.asset) ?? { trades: [], lots: [], sales: [] };
     const worth = t.qty * t.price;
     if (t.kind === 'buy') {
+      p.since ??= t.day;
       p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, quote, t.day), shown: inEach(display, (c) => convert(t.price, t.ccy, c, t.day)) });
     } else {
       let left = t.qty;
@@ -381,6 +420,9 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
         if (lot.qty <= LOT_DUST) {
           p.lots.shift();
         }
+      }
+      if (p.lots.length === 0) {
+        p.since = undefined;
       }
       if (t.broker !== BALANCE) {
         p.sales.push({ day: t.day, qty: t.qty, cost, gain: inEach(display, (c) => convert(worth, t.ccy, c, t.day) - cost[c]) });
@@ -435,7 +477,7 @@ export function positions(assets: Asset[], txns: Txn[], convert: Convert, displa
   }
   return new Map(
     [...open].map(([id, p]): [AssetId, Position] => {
-      const firstBought = p.lots[0]?.day ?? (p.trades[0]?.day as Day);
+      const firstBought = p.since ?? p.lots[0]?.day ?? (p.trades[0]?.day as Day);
       const bought = p.lots.map((lot) => ({ ...lot }));
       grow(id, bought, FOREVER);
       const qty = bought.reduce((sum, lot) => sum + lot.qty, 0);

@@ -30,17 +30,21 @@ export function screened(s: Series, limit: number, splits: Point[] = []): Series
     const split = splits.filter((x) => last && x.day > last.day && x.day <= p.day).reduce((k, x) => k * x.bid, 1);
     if (!last || apart(p.bid * split, last.bid) <= limit) {
       kept.push(p);
+      held = undefined;
       return;
     }
     const after = s.points.slice(i + 1, i + 1 + CONFIRM);
     if (after.length === CONFIRM && after.every((q) => apart(q.bid, p.bid) <= limit)) {
       kept.push(p);
-    } else if (after.length < CONFIRM) {
+    } else if (after.length < CONFIRM && apart(p.bid, last.bid) > limit) {
       held = p;
     }
   });
   return { ...s, points: kept, ...(held ? { held } : {}) };
 }
+
+// The day of the price a day uses, so a quantity can be put on the same basis as it.
+export const pricedDay = (s: Series, day: Day) => s.points[floor(s.points, day)]?.day ?? day;
 
 interface Quote {
   bid: number;

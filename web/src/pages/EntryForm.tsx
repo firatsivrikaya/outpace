@@ -102,12 +102,13 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   const suggested = usePriceOn(!editing && (kind === 'buy' || kind === 'sell') && asset ? asset.id : null, day);
   const lastSuggested = useRef('');
   useEffect(() => {
-    if (typeof suggested === 'number') {
-      const text = f.editable(Number(suggested.toFixed(6)));
-      const before = lastSuggested.current;
-      setValues((x) => (!x.price || x.price === before ? { ...x, price: text } : x));
-      lastSuggested.current = text;
+    if (suggested === undefined) {
+      return;
     }
+    const text = suggested === null ? '' : f.editable(Number(suggested.toFixed(6)));
+    const before = lastSuggested.current;
+    setValues((x) => (!x.price || x.price === before ? { ...x, price: text } : x));
+    lastSuggested.current = text;
   }, [suggested, f]);
   const worth = fields.includes('price') ? (f.parse(values.qty ?? '') ?? 0) * (f.parse(values.price ?? '') ?? 0) : 0;
 

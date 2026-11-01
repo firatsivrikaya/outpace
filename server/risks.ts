@@ -14,7 +14,7 @@ function add(shares: Map<string, number>, key: string, value: number) {
 }
 
 // Cash isn't a position that can go bad on its own, so it only counts towards its currency.
-export function risksOf(holdings: Pick<HoldingView, 'ticker' | 'cls' | 'unit' | 'quote' | 'value'>[], home: string, limits: Limits): RiskView[] {
+export function risksOf(holdings: Pick<HoldingView, 'id' | 'ticker' | 'cls' | 'unit' | 'quote' | 'value'>[], home: string, limits: Limits): RiskView[] {
   const worth = holdings.filter((h) => h.value[home] > 0);
   const total = worth.reduce((sum, h) => sum + h.value[home], 0);
   if (total <= 0) {
@@ -28,11 +28,11 @@ export function risksOf(holdings: Pick<HoldingView, 'ticker' | 'cls' | 'unit' | 
     add(currencies, MOVES_WITH[h.cls] ?? h.quote, value);
     if (h.cls !== 'fx') {
       add(classes, h.cls, value);
-      add(single, h.ticker, value);
+      add(single, h.id, value);
     }
   }
   const risks: RiskView[] = [
-    ...over(single, total, limits.holding).map((x) => ({ ...x, kind: 'holding' as const, limit: limits.holding })),
+    ...over(single, total, limits.holding).map((x) => ({ ...x, what: worth.find((h) => h.id === x.what)!.ticker, kind: 'holding' as const, limit: limits.holding })),
     ...over(classes, total, limits.cls).map((x) => ({ ...x, kind: 'class' as const, limit: limits.cls })),
     ...over(currencies, total, limits.currency).map((x) => ({ ...x, kind: 'currency' as const, limit: limits.currency })),
   ];

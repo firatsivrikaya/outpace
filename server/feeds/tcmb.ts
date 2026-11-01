@@ -1,7 +1,7 @@
 import type { MarketDb } from '../db.ts';
 import { addDays, msOfDay, parseDay, type Day } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { fetchOk, UA, type Feed } from './feed.ts';
+import { fetchOk, UA, type Feed, type Need } from './feed.ts';
 
 export const FX_SERIES = { USD: 'FX:USDTRY', EUR: 'FX:EURTRY' } as const;
 // A bulletin is never more than a long holiday away, so a walk back stops after this many days.
@@ -63,6 +63,47 @@ const isWeekend = (d: Day) => [0, 6].includes(new Date(msOfDay(d)).getUTCDay());
 
 const pastDays = (days: Day[], today: Day) => [...new Set(days)].filter((d) => d < today).sort();
 
+// Fetched a few at a time, so filling in years of history doesn't hold up the first pass or lean on TCMB's archive.
+const BATCH = 50;
+
+// The ledger's days first, then every weekday from the oldest known day, because a chart or a gold price can fall on
+// any of them and carrying the last stored rate across a gap can be months out of date.
+function wantedDays(s: MarketDb, need: Need) {
+  const days = pastDays(need.days, need.today);
+  const stored = s.points(FX_SERIES.USD)[0]?.day;
+  const from = stored && (!days[0] || stored < days[0]) ? stored : days[0];
+  const between: Day[] = [];
+  for (let d = from; d !== undefined && d < need.today; d = addDays(d, 1)) {
+    if (!isWeekend(d)) {
+      between.push(d);
+    }
+  }
+  return [...days, ...between];
+}
+
+// Stores the bulletin behind each day that lacks one, up to `budget` requests.
+export async function fetchRates(s: MarketDb, fetch: typeof globalThis.fetch, days: Day[], budget = Infinity) {
+  const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
+  let asked = 0;
+  for (const day of days) {
+    for (let d = unknownFor(s, known, day); d !== null && asked < budget; d = unknownFor(s, known, day)) {
+      asked++;
+      const res = await fetch(archiveUrl(d), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
+      if (res.status === 404) {
+        s.putMiss(FX_SERIES.USD, d);
+        continue;
+      }
+      if (!res.ok) {
+        throw new Error(`${archiveUrl(d)} answered ${res.status}`);
+      }
+      const b = parseTcmb(await res.text());
+      store(s, b);
+      known.add(b.day);
+      known.add(d);
+    }
+  }
+}
+
 export const tcmb: Feed = {
   id: 'tcmb',
   names: { en: 'TCMB rates', tr: 'TCMB kurları' },
@@ -70,7 +111,7 @@ export const tcmb: Feed = {
   lag: 1,
   wants({ store: s, need }) {
     const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
-    return pastDays(need.days, need.today).some((d) => unknownFor(s, known, d) !== null);
+    return wantedDays(s, need).some((d) => unknownFor(s, known, d) !== null);
   },
   async pull({ store: s, fetch, need }) {
     const latest = parseTcmb(await (await fetchOk(fetch, 'https://www.tcmb.gov.tr/kurlar/today.xml')).text());
@@ -82,23 +123,7 @@ export const tcmb: Feed = {
         s.forgetMiss(FX_SERIES.USD, d);
       }
     }
-    const known = new Set(s.points(FX_SERIES.USD).map((p) => p.day));
-    for (const day of pastDays(need.days, need.today)) {
-      for (let d = unknownFor(s, known, day); d !== null; d = unknownFor(s, known, day)) {
-        const res = await fetch(archiveUrl(d), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
-        if (res.status === 404) {
-          s.putMiss(FX_SERIES.USD, d);
-          continue;
-        }
-        if (!res.ok) {
-          throw new Error(`${archiveUrl(d)} answered ${res.status}`);
-        }
-        const b = parseTcmb(await res.text());
-        store(s, b);
-        known.add(b.day);
-        known.add(d);
-      }
-    }
+    await fetchRates(s, fetch, wantedDays(s, need), BATCH);
     return latest.day;
   },
 };

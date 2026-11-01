@@ -2,7 +2,7 @@ import type { Ledger, MarketDb } from './db.ts';
 import { BALANCE, BUILT_IN_ASSETS, CASH_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { expand } from './ledger.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
-import { grownBy } from './report.ts';
+import { DUST, grownBy } from './report.ts';
 import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
 import type { EntryView, Limits, Order } from '../shared/view.ts';
@@ -51,7 +51,6 @@ function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
 
 const OLDEST = '2005-01-01';
 // Fractional shares add up to a little float noise.
-const UNITS_SLACK = 1e-6;
 const CURRENCIES = CASH_ASSETS.map((a) => a.quote);
 
 // No rates or inflation reach further back, and nothing can have happened after today.
@@ -75,7 +74,7 @@ function checkHoldings(market: MarketDb, txns: Txn[], assets: (string | null | u
       continue;
     }
     for (const sale of txns.filter((x) => x.kind === 'sell' && x.asset === asset)) {
-      if (heldOn(market, txns, asset as AssetId, sale.day) < -UNITS_SLACK) {
+      if (heldOn(market, txns, asset as AssetId, sale.day) < -DUST) {
         throw new Error(`That would leave your ${sale.day} sale of ${asset.split(':')[1]} with too little to sell`);
       }
     }
@@ -86,6 +85,7 @@ const assetOf = (t: Txn) => ('asset' in t ? t.asset : null);
 
 // What every new entry must satisfy, against the history without it. Nothing is written here.
 function checkEntry(market: MarketDb, t: Txn, others: Txn[]) {
+  expand(t);
   checkDay(t.day);
   checkCcy(t.ccy);
   if (t.kind === 'convert') {
@@ -100,7 +100,7 @@ function checkEntry(market: MarketDb, t: Txn, others: Txn[]) {
   }
   if (t.kind === 'sell') {
     const held = heldOn(market, others, t.asset, t.day);
-    if (t.qty > held + UNITS_SLACK) {
+    if (t.qty > held + DUST) {
       throw new Error(`You held ${Number(held.toFixed(6))} ${t.asset.split(':')[1]} on that day, so you can't sell ${t.qty}`);
     }
   }

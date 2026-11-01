@@ -290,7 +290,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const other = view.display.find((c) => c !== ccy);
   // Waiting for an evening publication is normal. Only a source that is really behind, and prices something held, warns.
   const troubled = view.sources.filter((x) => (x.state === 'stale' || x.state === 'failed') && view.holdings.some((h) => h.source === x.id));
-  if (view.holdings.length === 0 && view.unpriced.length === 0) {
+  if (view.holdings.length === 0 && view.unpriced.length === 0 && view.realized.assets.length === 0) {
     return <Empty s={s} go={go} />;
   }
   const reporting = view.sources.filter((src) => src.asOf !== null || src.error);
@@ -299,8 +299,8 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
   const ret = dollars ? tot.returns.usd : tot.returns.home;
   const real = dollars ? tot.returns.realUsd : tot.returns.real;
   // The biggest moves, largest first. Under one unit of money it's rounding, not news.
-  const moves = view.holdings
-    .map((h) => ({ ticker: h.label?.[lang] ?? h.ticker, gain: tot.holdings[h.id]?.[dollars ? 'usd' : 'home'].gain ?? 0 }))
+  const moves = tot.moved
+    .map((m) => ({ id: m.id, ticker: m.label?.[lang] ?? m.ticker, gain: m.gain[ccy] }))
     .filter((m) => Math.abs(m.gain) >= 1)
     .sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))
     .slice(0, MOVES);
@@ -369,7 +369,7 @@ function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, se
           <h2 className="font-medium">{s.chart.moved}</h2>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
             {moves.map((m) => (
-              <li key={m.ticker}>
+              <li key={m.id}>
                 {m.ticker} <Signed value={m.gain} text={f.gain(m.gain, ccy)} />
               </li>
             ))}

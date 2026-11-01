@@ -33,13 +33,20 @@ export const tefas: Feed = {
   wants: ({ store, need }) => need.funds.some((f) => store.points(seriesOf(f)).length === 0 && !store.missed(seriesOf(f), need.today)),
   async pull({ store, fetch, need }) {
     const newest: Day[] = [];
+    let failure: unknown;
     for (const fund of need.funds) {
-      const res = await fetchOk(fetch, URL, {
+      // One fund's failure mustn't cost the others their prices. The source still shows the problem afterwards.
+      const body: unknown = await fetchOk(fetch, URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fonKodu: fund, dil: 'TR', periyod: PERIOD }),
+      }).then((res) => res.json()).catch((e: unknown) => {
+        failure = e;
+        return null;
       });
-      const body: unknown = await res.json();
+      if (body === null) {
+        continue;
+      }
       // A mistyped or closed fund answers with nothing. It shows as unpriced, and the others still update.
       if (((body as { resultList?: unknown[] | null }).resultList ?? []).length === 0) {
         store.putMiss(seriesOf(fund), need.today);
@@ -58,7 +65,10 @@ export const tefas: Feed = {
       const last = points.reduce((max, p) => (p.day > max ? p.day : max), points[0].day);
       newest.push(last);
     }
-    // The source is only as current as its most behind fund.
-    return newest.sort()[0] ?? null;
+    if (failure) {
+      throw failure;
+    }
+    // The market's own date: a fund that closed is no sign that TEFAS has stopped.
+    return newest.sort().at(-1) ?? null;
   },
 };

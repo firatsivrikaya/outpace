@@ -100,3 +100,19 @@ describe('a price that jumps too far', () => {
     expect(screened(steps(100, 120, 100, 125), 0.3).held).toBeUndefined();
   });
 });
+
+describe('screening a price', () => {
+  const list = (bids: number[]) => series('step', bids.map((bid, i) => ({ day: `2026-10-0${i + 1}` as Day, bid })));
+
+  it('forgets a jump once a later price is back in line', () => {
+    const s = screened(list([100, 1000, 100]), 0.3);
+    expect(s.held).toBeUndefined();
+    expect(s.points.map((p) => p.bid)).toEqual([100, 100]);
+  });
+
+  it('raises no alarm over a print still on the old basis after a split', () => {
+    const s = screened(list([100, 100]), 0.6, [{ day: '2026-10-02' as Day, bid: 2 }]);
+    expect(s.held).toBeUndefined();
+    expect(s.points).toHaveLength(1);
+  });
+});

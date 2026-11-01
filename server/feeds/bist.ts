@@ -20,10 +20,12 @@ const localOf = (d: Day) => d.split('-').reverse().join('-');
 // HG_KAPANIS is the close as traded; HGDG_KAPANIS is rewritten after every corporate action, so it is only read for
 // what its gap to the raw close reveals. The exchange publishes no bonus issues in a form this feed can use.
 export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; index: Point[] } {
-  const rows = (body as { value?: Row[] | null }).value;
-  if (!Array.isArray(rows)) {
+  const answered = (body as { value?: Row[] | null }).value;
+  if (!Array.isArray(answered)) {
     throw new Error('İş Yatırım returned no prices');
   }
+  // Rows can arrive out of date order, and a bonus issue only shows between neighbouring days.
+  const rows = [...answered].sort((a, b) => (isoOf(String(a.HGDG_TARIH)) < isoOf(String(b.HGDG_TARIH)) ? -1 : 1));
   const closes: Point[] = [];
   const splits: Point[] = [];
   const index: Point[] = [];
@@ -41,7 +43,8 @@ export function parseBist(body: unknown): { closes: Point[]; splits: Point[]; in
     const day = isoOf(String(r.HGDG_TARIH));
     closes.push({ day, bid });
     const factor = adjusted / bid;
-    if (lastFactor !== null && factor / lastFactor >= SPLIT_JUMP) {
+    // A consolidation is the same jump the other way, with fewer shares than before.
+    if (lastFactor !== null && (factor / lastFactor >= SPLIT_JUMP || lastFactor / factor >= SPLIT_JUMP)) {
       splits.push({ day, bid: factor / lastFactor });
     }
     lastFactor = factor;
@@ -87,6 +90,10 @@ export const bist: Feed = {
         }
         store.putPoints(bistSeriesOf(symbol), closes);
         store.putPoints(bistSplitsOf(symbol), splits);
+        // Listed after the ledger's first day, so that history will never come.
+        if (closes[0].day > earliest(need)) {
+          store.putMiss(bistSeriesOf(symbol), need.today);
+        }
         newest.push(closes.at(-1)!.day);
       }
     }
