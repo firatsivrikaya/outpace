@@ -206,7 +206,6 @@ export function openLedger(path: string) {
       db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
     },
 
-    // A stored value that no longer parses reads as the fallback, so one bad row can't take the whole view down.
     pref<T>(key: string, parse: (raw: unknown) => T, fallback: T): T {
       const r = db.prepare('SELECT value FROM prefs WHERE key = ?').get(key) as Row | undefined;
       if (!r) {

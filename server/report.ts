@@ -141,8 +141,6 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
 
   const cash = assets.filter((a) => a.market === 'CASH');
   const depositsNotEnteredOn = (day: Day, ccy: Ccy) => cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0), a.quote, ccy, day), 0);
-  // Counted in each cash's own currency and turned into `ccy` once, at the day's rate. The difference of two totals
-  // would also count the rate's move as money arriving.
   const depositsMissedBetween = (before: Day, day: Day, ccy: Ccy) =>
     cash.reduce((sum, a) => sum + convert(Math.max(-qtyOn(a.id, day), 0) - Math.max(-qtyOn(a.id, before), 0), a.quote, ccy, day), 0);
   const cashDays = [...new Set(inWindow.filter((p) => p.account.kind === 'holding' && p.account.of.startsWith('CASH:')).map((p) => p.day))];

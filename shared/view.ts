@@ -17,7 +17,7 @@ export type Unit = (typeof UNITS)[number];
 export const PERIODS: readonly Period[] = ['d', 'w', 'm', 'ytd', 'y', 'all'];
 
 export type Names = { en: string; tr: string };
-// One value for each of the view's display currencies, which are only some of `CCYS`.
+// An amount in each of the view's display currencies.
 export type InEach<T> = Record<string, T>;
 export type Money = InEach<number>;
 
@@ -62,8 +62,7 @@ export interface TradeView {
   fromBalance?: boolean;
 }
 
-// What a holding cost: what today's quantity cost at the rates of the days it was bought. Cash has no cost to show,
-// and a deposit has no price per unit.
+// What today's quantity cost at the rates of the days it was bought.
 export type Cost =
   | { kind: 'cash' }
   | { kind: 'deposit'; basis: Money; firstBought: string }

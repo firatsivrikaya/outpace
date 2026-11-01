@@ -95,7 +95,6 @@ function benchmarksOf(store: MarketDb, ledger: Ledger, market: Prices, home: Ccy
   ];
 }
 
-// What every row needs to be shown in the owner's currencies, on the day the view is for.
 interface Scene {
   home: Ccy;
   display: Ccy[];
