@@ -5,12 +5,12 @@
 //
 // Exit 0: every mutant was caught. Exit 1: one survived, or its source line has moved and the edit below needs updating.
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
-const FILES = ['server/domain.ts', 'server/ledger.ts', 'server/money.ts', 'server/outpace.ts', 'server/report.ts', 'server/series.ts', 'shared/view.ts', 'scripts/verify-invariants.ts'];
+const COPIED = ['server', 'shared', 'scripts/verify-invariants.ts'];
 
 interface Mutant {
   check: string;
@@ -29,17 +29,17 @@ const MUTANTS: Mutant[] = [
     ],
   },
   { check: 'E2', what: 'a buy no longer needs a positive quantity', edits: [['server/ledger.ts', 'need(t.qty > 0 && t.price >= 0 && t.fee >= 0, t,', 'need(t.price >= 0 && t.fee >= 0, t,']] },
-  { check: 'R1', what: 'a total below nothing is chained as a loss', edits: [['server/report.ts', 'if (end < 0) {', 'if (false) {']] },
-  { check: 'R3', what: 'a day\'s return forgets the price move once money joins', edits: [['server/report.ts', '(move * end) / (kept + cameIn * fair)', 'end / (kept + cameIn * fair)']] },
-  { check: 'L1', what: 'a sale takes shares off a lot without undoing its splits', edits: [['server/report.ts', 'lot.qty -= take / k;', 'lot.qty -= take;']] },
-  { check: 'L1', what: 'a day\'s sells go before its buys', edits: [['server/report.ts', 'Number(b.kind === \'buy\') - Number(a.kind === \'buy\')', 'Number(a.kind === \'buy\') - Number(b.kind === \'buy\')']] },
-  { check: 'L1', what: 'an arrival no longer fills a cash overdraft', edits: [['server/report.ts', 'const filled = Math.min(p.qty, overdrawn.get(id) ?? 0);', 'const filled = 0;']] },
-  { check: 'L2', what: 'the cost of a sale ignores splits', edits: [['server/report.ts', 'cost[c] += (take / k) * lot.shown[c];', 'cost[c] += take * lot.shown[c];']] },
+  { check: 'R1', what: 'a loss on the most at work has no floor', edits: [['server/report.ts', 'Math.max(gain / mostGrownByYardstick, -1)', 'gain / mostGrownByYardstick']] },
+  { check: 'R3', what: 'a day\'s return forgets the price move once money joins', edits: [['server/returns.ts', 'return marketMove * lossBeyondFair;', 'return lossBeyondFair;']] },
+  { check: 'L1', what: 'a sale takes shares off a lot without undoing its splits', edits: [['server/positions.ts', 'lot.qty -= take / k;', 'lot.qty -= take;']] },
+  { check: 'L1', what: 'a day\'s sells go before its buys', edits: [['server/positions.ts', 'Number(b.kind === \'buy\') - Number(a.kind === \'buy\')', 'Number(a.kind === \'buy\') - Number(b.kind === \'buy\')']] },
+  { check: 'L1', what: 'an arrival no longer fills a cash overdraft', edits: [['server/positions.ts', 'const filled = Math.min(p.qty, overdrawn.get(id) ?? 0);', 'const filled = 0;']] },
+  { check: 'L2', what: 'the cost of a sale ignores splits', edits: [['server/positions.ts', 'taken(lot, take / k);', 'taken(lot, take);']] },
   { check: 'H1', what: 'negative cash drops off the holdings list', edits: [['server/report.ts', '.filter((a) => Math.abs(qtyOn(a.id, t1)) >= DUST && hasPrice(a))', '.filter((a) => qtyOn(a.id, t1) >= DUST && hasPrice(a))']] },
   { check: 'H2', what: 'the total values holdings at the ask', edits: [['server/report.ts', 'sum + convert(q * quote(a, day).bid, a.quote, ccy, day);', 'sum + convert(q * quote(a, day).ask, a.quote, ccy, day);']] },
   { check: 'G1', what: 'money from outside counts as inside the portfolio', edits: [['server/ledger.ts', 'if (account.kind === \'external\') {', 'if (account.kind === \'income\') {']] },
-  { check: 'G2', what: 'an asset\'s income stays out of its own scope', edits: [['server/ledger.ts', 'return scope.kind === \'all\' || account.of === scope.id;', 'return scope.kind === \'all\' || (account.kind === \'holding\' && account.of === scope.id);']] },
-  { check: 'R2', what: 'the yearly rate search starts below -100%', edits: [['server/outpace.ts', 'let low = -0.99;', 'let low = -1.5;']] },
+  { check: 'G2', what: 'an asset\'s income stays out of its own scope', edits: [['server/ledger.ts', 'return scope === null || account.of === scope;', 'return scope === null || (account.kind === \'holding\' && account.of === scope);']] },
+  { check: 'R2', what: 'losing everything comes to less than -100%', edits: [['server/outpace.ts', 'const LOWEST = -1;', 'const LOWEST = -1.5;']] },
   { check: 'R4', what: 'compounding runs at twice the time', edits: [['server/outpace.ts', '(1 + rate) ** p.years', '(1 + rate) ** (p.years * 2)']] },
   { check: 'R5', what: 'the shadow portfolio stops growing a flow by its series', edits: [['server/outpace.ts', 'worth += (f.amount * end) / at(s, f.day).bid;', 'worth += f.amount;']] },
 ];
@@ -58,9 +58,8 @@ function run(script: string, check: string) {
 async function verdict(m: Mutant) {
   const dir = mkdtempSync(join(tmpdir(), 'outpace-mutant-'));
   try {
-    for (const f of FILES) {
-      mkdirSync(dirname(join(dir, f)), { recursive: true });
-      copyFileSync(join(ROOT, f), join(dir, f));
+    for (const path of COPIED) {
+      cpSync(join(ROOT, path), join(dir, path), { recursive: true });
     }
     for (const [file, from, to] of m.edits) {
       const source = readFileSync(join(dir, file), 'utf8');
@@ -69,8 +68,11 @@ async function verdict(m: Mutant) {
       }
       writeFileSync(join(dir, file), source.replace(from, to));
     }
-    const { out } = await run(join(dir, 'scripts/verify-invariants.ts'), m.check);
-    const [r] = JSON.parse(out);
+    const { code, out } = await run(join(dir, 'scripts/verify-invariants.ts'), m.check);
+    const r = out ? JSON.parse(out)[0] : undefined;
+    if (!r) {
+      return { m, status: 'CRASHED', detail: `no result, exit ${code}` };
+    }
     return { m, status: r.status === 'FAIL' ? 'CAUGHT' : 'SURVIVED', detail: r.first?.reason ?? `${r.cases} cases` };
   } finally {
     rmSync(dir, { recursive: true, force: true });

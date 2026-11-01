@@ -924,9 +924,7 @@ const checks: Check<any>[] = [
 
 // Reported to the owner, reproduced on the current code. Remove an entry when the code is fixed; a fixed check that
 // still has one here prints PASS, so nothing hides it.
-const FINDINGS: Record<string, string> = {
-  'R1-lag': 'F1: a sale on an ex-date before its first price goes negative',
-};
+const FINDINGS: Record<string, string> = {};
 
 const results = [];
 const began = Date.now();
