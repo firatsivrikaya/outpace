@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun, TriangleAlert } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,38 +14,17 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
-import { api } from './lib/api.ts';
 import { Race } from './Race.tsx';
 import { Realized } from './Realized.tsx';
 import { LimitsForm, Risks } from './Risks.tsx';
 import { Targets, TargetsForm } from './Targets.tsx';
-import { Holdings, minutesSince, sourceAge, type Show } from './Holdings.tsx';
+import { Holdings, minutesSince, sourceAge } from './Holdings.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { formatter, type Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
+import { usePrefs, type Show, type Theme } from './lib/prefs.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { Transactions } from './pages/Transactions.tsx';
-
-type Theme = 'system' | 'light' | 'dark';
-
-function useTheme(initial: Theme) {
-  const [theme, setTheme] = useState<Theme>(initial);
-  useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
-    apply();
-    try {
-      if (theme === 'system') {
-        localStorage.removeItem('theme');
-      } else {
-        localStorage.setItem('theme', theme);
-      }
-    } catch {}
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
-  }, [theme]);
-  return [theme, setTheme] as const;
-}
 
 const PAGES = ['/', '/transactions'];
 
@@ -64,86 +43,16 @@ function usePage() {
   return [path, go] as const;
 }
 
-const params = new URLSearchParams(location.search);
 // Dates are Istanbul's, whatever the device's clock says, as on the server.
 const istanbulToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-const stored = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const remember = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {}
-};
-const pick = <T extends string>(key: string, options: readonly T[], fallback: T) =>
-  options.find((o) => o === params.get(key)) ?? options.find((o) => o === stored(key)) ?? fallback;
-
-function savedTheme(): Theme {
-  try {
-    return pick('theme', ['light', 'dark', 'system'] as const, (localStorage.getItem('theme') as Theme | null) ?? 'system');
-  } catch {
-    return 'system';
-  }
-}
 
 export function App() {
-  const [lang, setLang] = useState<Lang>(pick('lang', ['en', 'tr'] as const, 'en'));
-  const [period, setPeriod] = useState<Period>(pick('period', PERIODS, 'all'));
-  const [show, setShow] = useState<Show>(pick('show', ['ret', 'real'] as const, 'ret'));
-  // The view decides which currencies exist; a choice it doesn't offer falls back to home.
-  const [chosen, setCcy] = useState<Ccy | null>(params.get('ccy') ?? stored('ccy'));
-  const [open, setOpen] = useState(params.get('open') ?? '');
-  const [theme, setTheme] = useTheme(savedTheme());
+  const { view, down, savedAt, now, reload } = useView();
+  const { lang, period, show, theme, chosen, set, setCcy } = usePrefs(view);
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('open') ?? '');
   const s = STRINGS[lang];
   const f = useMemo(() => formatter(lang), [lang]);
-  const { view, down, savedAt, now, reload } = useView();
   const [page, go] = usePage();
-
-  // Choices follow the owner between devices. This browser's copy shows them at once, then the server's wins once it
-  // answers, unless the address asks for something.
-  const synced = useRef(false);
-  const sent = useRef<Record<string, string>>({});
-  useEffect(() => {
-    remember('lang', lang);
-    remember('period', period);
-    remember('show', show);
-    if (chosen) {
-      remember('ccy', chosen);
-    }
-    // Only what changed, or one device's language change would also overwrite another's period.
-    const now: Record<string, string> = { lang, period, show, theme, ...(chosen ? { ccy: chosen } : {}) };
-    const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => sent.current[k] !== v));
-    sent.current = now;
-    if (synced.current && Object.keys(changed).length > 0) {
-      void api.setUi(changed).catch(() => {});
-    }
-  }, [lang, period, show, chosen, theme]);
-
-  useEffect(() => {
-    if (!view || view.sample || synced.current) {
-      return;
-    }
-    const { ui } = view;
-    const free = (key: string) => (params.has(key) ? undefined : ui[key]);
-    const fromServer = <T extends string>(key: string, options: readonly T[], apply: (v: T) => void) => {
-      const found = options.find((o) => o === free(key));
-      if (found) {
-        apply(found);
-      }
-    };
-    fromServer('lang', ['en', 'tr'] as const, setLang);
-    fromServer('period', PERIODS, setPeriod);
-    fromServer('show', ['ret', 'real'] as const, setShow);
-    fromServer('theme', ['light', 'dark', 'system'] as const, setTheme);
-    if (free('ccy')) {
-      setCcy(free('ccy')!);
-    }
-    synced.current = true;
-  }, [view]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -177,7 +86,7 @@ export function App() {
                 {s.sample}
               </Badge>
             )}
-            <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && setLang(v as Lang)} aria-label="Language">
+            <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && set('lang', v as Lang)} aria-label="Language">
               <ToggleGroupItem value="en">EN</ToggleGroupItem>
               <ToggleGroupItem value="tr">TR</ToggleGroupItem>
             </ToggleGroup>
@@ -189,7 +98,7 @@ export function App() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{s.theme.label}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as Theme)}>
+                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => set('theme', v as Theme)}>
                   <DropdownMenuRadioItem value="system">{s.theme.system}</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="light">{s.theme.light}</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="dark">{s.theme.dark}</DropdownMenuRadioItem>
@@ -217,7 +126,7 @@ export function App() {
           <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={setPeriod} show={show} setShow={setShow} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}
