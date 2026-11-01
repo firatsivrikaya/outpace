@@ -19,17 +19,28 @@ const PAXG_SINCE = '2020-08-28' as Day;
 const PAGE = 1000;
 
 // Binance klines: [openTime, open, high, low, close, ...], one per UTC day.
-export function parseKlines(body: unknown): Point[] {
+export function parseKlines(body: unknown): { points: Point[]; next: Day | null } {
   if (!Array.isArray(body)) {
     throw new Error('Binance returned no klines');
   }
-  return body.map((k: unknown[]) => {
+  const points = body.map((k: unknown[]) => {
     const bid = Number(k[4]);
     if (!(bid > 0)) {
       throw new Error(`PAXG close ${String(k[4])}`);
     }
     return { day: dayOfMs(Number(k[0])), bid };
   });
+  return { points, next: points.length === PAGE ? addDays(points.at(-1)!.day, 1) : null };
+}
+
+export async function* klinePages(fetchFn: typeof fetch, pair: string, from: Day) {
+  let start: Day | null = from;
+  while (start !== null) {
+    const url = `https://api.binance.com/api/v3/klines?symbol=${pair}&interval=1d&startTime=${msOfDay(start)}&limit=${PAGE}`;
+    const page: ReturnType<typeof parseKlines> = parseKlines(await (await fetchOk(fetchFn, url)).json());
+    yield page.points;
+    start = page.next;
+  }
 }
 
 // A gold product in lira: the ounce in dollars at each day's USD/TRY bid, per gram of the pure gold it holds. This
@@ -54,19 +65,12 @@ export const binance: Feed = {
   async pull({ store, fetch, need }) {
     const stored = store.points(XAU_SERIES);
     const wanted = wantedFrom(need);
-    let from = stored.length > 0 && stored[0].day <= wanted ? stored.at(-1)!.day : wanted;
+    const from = stored.length > 0 && stored[0].day <= wanted ? stored.at(-1)!.day : wanted;
     let last: Day | null = null;
-    for (;;) {
-      const url = `https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1d&startTime=${msOfDay(from)}&limit=${PAGE}`;
-      const points = parseKlines(await (await fetchOk(fetch, url)).json());
+    for await (const points of klinePages(fetch, 'PAXGUSDT', from)) {
       store.putPoints(XAU_SERIES, points);
-      if (points.length > 0) {
-        last = points.at(-1)!.day;
-      }
-      if (points.length < PAGE) {
-        return last;
-      }
-      from = addDays(last!, 1);
+      last = points.at(-1)?.day ?? last;
     }
+    return last;
   },
 };

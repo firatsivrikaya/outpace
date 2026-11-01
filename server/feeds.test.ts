@@ -5,10 +5,10 @@ import { searchAssets } from './search.ts';
 import { openLedger, openMarket } from './db.ts';
 import type { Asset, AssetId, Day, Txn } from './domain.ts';
 import { bist, parseBist } from './feeds/bist.ts';
-import { feedsAt, latestPrice, quotes, parseBars, parseCatalog, parseDividends, parseSplits } from './feeds/alpaca.ts';
+import { alpaca, closesOf, dividendsOf, feedsAt, latestPrice, quotes, parseActions, parseBars, parseCatalog, splitsOf } from './feeds/alpaca.ts';
 import { cpi, CPI_SERIES, parseCpi, parseUsCpi } from './feeds/cpi.ts';
 import { earliest, pullStart, refresh, startsAfter, stateOf, type Need } from './feeds/feed.ts';
-import { goldSeries, parseKlines } from './feeds/gold.ts';
+import { binance, goldSeries, parseKlines, XAU_SERIES } from './feeds/gold.ts';
 import { FX_SERIES, parseTcmb, tcmb } from './feeds/tcmb.ts';
 import { parseTefas, tefas } from './feeds/tefas.ts';
 import { at, series, totalReturn } from './series.ts';
@@ -37,7 +37,7 @@ describe('feed parsers on saved responses', () => {
   });
 
   it('Binance: each PAXG kline is a UTC day and its close', () => {
-    expect(parseKlines(JSON.parse(fixture('binance-paxg.json')))).toEqual([
+    expect(parseKlines(JSON.parse(fixture('binance-paxg.json'))).points).toEqual([
       { day: '2025-10-28', bid: 3968.36 },
       { day: '2025-10-29', bid: 3956.23 },
       { day: '2025-10-30', bid: 4034.25 },
@@ -120,15 +120,15 @@ describe('gold products', () => {
 describe('benchmarks', () => {
   it('Alpaca: raw closes per symbol and dividends by ex-date', () => {
     const bars = { bars: { SPY: [{ t: '2026-10-28T04:00:00Z', c: 765.1 }, { t: '2026-10-29T04:00:00Z', c: 768.27 }] } };
-    expect(parseBars(bars)).toEqual({ SPY: [{ day: '2026-10-28', bid: 765.1 }, { day: '2026-10-29', bid: 768.27 }] });
+    expect(parseBars(bars).bars).toEqual({ SPY: [{ day: '2026-10-28', bid: 765.1 }, { day: '2026-10-29', bid: 768.27 }] });
     const actions = { corporate_actions: { cash_dividends: [{ symbol: 'QQQ', ex_date: '2026-09-22', rate: 0.68 }] } };
-    expect(parseDividends(actions)).toEqual({ QQQ: [{ day: '2026-09-22', bid: 0.68 }] });
+    expect(parseActions(actions).dividends).toEqual({ QQQ: [{ day: '2026-09-22', bid: 0.68 }] });
     expect(() => parseBars({ message: 'forbidden' })).toThrow();
   });
 
   it('Alpaca: a 10-for-1 split is a ratio of 10 on its ex-date, and total return looks through it', () => {
     const actions = { corporate_actions: { forward_splits: [{ symbol: 'ABC', ex_date: '2026-01-02', new_rate: 10, old_rate: 1 }] } };
-    expect(parseSplits(actions)).toEqual({ ABC: [{ day: '2026-01-02', bid: 10 }] });
+    expect(parseActions(actions).splits).toEqual({ ABC: [{ day: '2026-01-02', bid: 10 }] });
     const tr = totalReturn([{ day: d('2026-01-01'), bid: 1000 }, { day: d('2026-01-02'), bid: 101 }], [], [{ day: d('2026-01-02'), bid: 10 }]);
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
   });
@@ -158,6 +158,50 @@ describe('benchmarks', () => {
     );
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
     expect(at(tr, d('2026-01-03')).bid).toBeCloseTo((1.01 * 99) / 98, 12);
+  });
+});
+
+describe('sources that answer in pages', () => {
+  const need: Need = { today: d('2026-10-30'), days: [d('2026-10-20')], funds: [], stocks: [], bist: [], crypto: [] };
+  const kline = (day: string, close: number) => [Date.parse(`${day}T00:00:00Z`), '0', '0', '0', String(close)];
+
+  it('Binance: a full page asks again from the day after its last, and a short page ends it', async () => {
+    const store = openMarket(':memory:');
+    const full = Array.from({ length: 1000 }, (_, i) => kline(new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10), 3000));
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return Response.json(asked.length === 1 ? full : [kline('2025-09-27', 3100)]);
+    }) as unknown as typeof fetch;
+    await refresh(binance, { store, fetch: fetchFn, need: { ...need, days: [d('2023-01-01')] } }, 0);
+    expect(asked).toHaveLength(2);
+    expect(new URL(asked[1]).searchParams.get('startTime')).toBe(String(Date.parse('2025-09-27T00:00:00Z')));
+    expect(store.points(XAU_SERIES)).toHaveLength(1001);
+    expect(store.source('binance').asOf).toBe('2025-09-27');
+  });
+
+  it('Alpaca: follows the page token through closes and corporate actions', async () => {
+    process.env.ALPACA_KEY_ID = 'k';
+    process.env.ALPACA_SECRET_KEY = 's';
+    const store = openMarket(':memory:');
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      if (url.includes('/bars')) {
+        return url.includes('page_token=b2')
+          ? Response.json({ bars: { SPY: [{ t: '2026-10-29T04:00:00Z', c: 101 }] }, next_page_token: null })
+          : Response.json({ bars: { SPY: [{ t: '2026-10-10T04:00:00Z', c: 100 }] }, next_page_token: 'b2' });
+      }
+      return url.includes('page_token=a2')
+        ? Response.json({ corporate_actions: { forward_splits: [{ symbol: 'SPY', ex_date: '2026-10-21', new_rate: 2, old_rate: 1 }] }, next_page_token: null })
+        : Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'SPY', ex_date: '2026-10-20', rate: 1.5 }] }, next_page_token: 'a2' });
+    }) as unknown as typeof fetch;
+    await refresh(alpaca, { store, fetch: fetchFn, need }, 0);
+    expect(asked).toHaveLength(4);
+    expect(store.points(closesOf('SPY'))).toHaveLength(2);
+    expect(store.points(dividendsOf('SPY'))).toEqual([{ day: '2026-10-20', bid: 1.5 }]);
+    expect(store.points(splitsOf('SPY'))).toEqual([{ day: '2026-10-21', bid: 2 }]);
+    expect(store.source('alpaca')).toMatchObject({ error: null, asOf: '2026-10-29' });
   });
 });
 
