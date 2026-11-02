@@ -434,6 +434,22 @@ describe('the overview', () => {
     expect(await page.locator('svg[role=img] path[d*=NaN]').count()).toBe(0);
   });
 
+  it('hides every amount with one click, on every page, and remembers it on this device', async () => {
+    const amounts = async () => (await page.locator('body').innerText()).match(/[₺$€]\s?[0-9]|[0-9]{1,3}([.,][0-9]{3})+/g) ?? [];
+    await open('/');
+    await page.getByText('AAA').first().waitFor();
+    expect((await amounts()).length).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    await page.getByRole('row', { name: /AAA/ }).first().click();
+    expect(await amounts()).toEqual([]);
+    await page.getByRole('button', { name: 'Transactions' }).first().click();
+    await page.getByRole('heading', { name: 'Transactions' }).waitFor();
+    expect(await amounts()).toEqual([]);
+    await page.reload();
+    await page.getByRole('button', { name: 'Show amounts' }).waitFor();
+    expect(await amounts()).toEqual([]);
+  });
+
   it('carries choices to another device', async () => {
     await page.goto(app.url);
     await page.getByRole('radio', { name: '$ USD' }).click();

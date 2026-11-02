@@ -181,6 +181,7 @@ const tr = {
     undo: 'Geri al',
     cancel: 'Vazgeç',
   },
+  mask: { hide: 'Tutarları gizle', show: 'Tutarları göster' },
   theme: { label: 'Tema', system: 'Cihaza göre', light: 'Açık', dark: 'Koyu' },
   footnote: 'Bu ayın enflasyonu TÜİK açıklayana kadar tahminidir.',
 };
@@ -354,6 +355,7 @@ const en: typeof tr = {
     undo: 'Undo',
     cancel: 'Cancel',
   },
+  mask: { hide: 'Hide amounts', show: 'Show amounts' },
   theme: { label: 'Theme', system: 'System', light: 'Light', dark: 'Dark' },
   footnote: 'This month’s inflation is an estimate until TÜİK publishes it.',
 };

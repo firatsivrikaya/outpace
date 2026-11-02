@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Eye, EyeOff, Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatter } from './lib/format.ts';
 import { STRINGS } from './lib/i18n.ts';
-import { pick, usePrefs } from './lib/prefs.ts';
+import { pick, usePrefs, storage } from './lib/prefs.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { Overview } from './Overview.tsx';
 import { Transactions } from './pages/Transactions.tsx';
@@ -43,7 +43,12 @@ export function App() {
   const { lang, period, show, theme, chosen, set, setCcy } = usePrefs(view);
   const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('open') ?? '');
   const s = STRINGS[lang];
-  const f = useMemo(() => formatter(lang), [lang]);
+  const [masked, setMasked] = useState(() => storage.get('masked') === 'yes');
+  const f = useMemo(() => formatter(lang, masked), [lang, masked]);
+  const mask = (on: boolean) => {
+    setMasked(on);
+    storage.set('masked', on ? 'yes' : 'no');
+  };
   const [page, go] = usePage();
 
   useEffect(() => {
@@ -82,6 +87,9 @@ export function App() {
               <ToggleGroupItem value="en">EN</ToggleGroupItem>
               <ToggleGroupItem value="tr">TR</ToggleGroupItem>
             </ToggleGroup>
+            <Button variant="outline" size="icon" className="size-8" aria-pressed={masked} aria-label={masked ? s.mask.show : s.mask.hide} title={masked ? s.mask.show : s.mask.hide} onClick={() => mask(!masked)}>
+              {masked ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="size-8" aria-label={s.theme.label}>
@@ -118,7 +126,7 @@ export function App() {
           <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}

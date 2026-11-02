@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { asCcy, PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
@@ -9,7 +9,7 @@ import { Realized } from './Realized.tsx';
 import { LimitsForm, Risks } from './Risks.tsx';
 import { Targets, TargetsForm } from './Targets.tsx';
 import { Freshness, Signed, Warning } from './bits.tsx';
-import { formatter, type Format } from './lib/format.ts';
+import type { Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
 import { pick, type Show } from './lib/prefs.ts';
 import { benchmarksFor, returnsIn } from './lib/returns.ts';
@@ -77,15 +77,15 @@ interface OverviewProps {
   setPeriod: (p: Period) => void;
   show: Show;
   setShow: (s: Show) => void;
+  f: Format;
   open: string;
   setOpen: (id: string) => void;
   go: (to: string) => void;
   onChanged: () => void;
 }
 
-export function Overview({ view, now, lang, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onChanged }: OverviewProps) {
+export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onChanged }: OverviewProps) {
   const s = STRINGS[lang];
-  const f = useMemo(() => formatter(lang), [lang]);
   const tot = view.periods[period];
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
   const other = view.display.find((c) => c !== ccy);

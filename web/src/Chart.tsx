@@ -108,7 +108,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
   const x = (i: number) => LEFT + ((right - LEFT) * i) / last;
   const y = (v: number) => TOP + ((HEIGHT - TOP - BOTTOM) * (high - v)) / (high - low || 1);
   const pathOf = (points: number[]) => points.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-  const short = (v: number) => new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+  const short = f.compact;
   const dates = [...new Set([0, Math.round(last / 3), Math.round((2 * last) / 3), last])];
   const at = pointer === null ? null : Math.min(pointer, last);
   const day = at ?? last;
