@@ -39,6 +39,7 @@ interface Line {
   name: string;
   color: string;
   points: number[];
+  strong?: boolean;
 }
 
 interface Props {
@@ -85,9 +86,12 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
 
   const lines = useMemo(() => {
     const data = chart.lines[ccy];
-    const youAgainst = (points: number[]) => data.value.map((v, i) => v - points[i]).slice(start);
-    return [inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap((id): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: youAgainst(data.benchmarks[id]) }] : []));
-  }, [chart, ccy, start, inflationId, moneyId, names, lang]);
+    const gain = (points: number[]) => points.map((v, i) => v - data.invested[i]).slice(start);
+    return [
+      { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: gain(data.value), strong: true },
+      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap((id): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: gain(data.benchmarks[id]) }] : [])),
+    ];
+  }, [chart, ccy, start, inflationId, moneyId, names, lang, s]);
 
   const off = new Set(picked ?? OFF_AT_FIRST);
   const toggle = (id: string) => {
@@ -167,9 +171,9 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
               </clipPath>
               {ticks.map((t) => (
                 <g key={t}>
-                  <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--foreground)' : 'var(--border)'} strokeWidth={t === 0 ? 2.5 : 1} />
+                  <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--muted-foreground)' : 'var(--border)'} />
                   <text x={LEFT - 8} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
-                    {t === 0 ? s.chart.you : short(t)}
+                    {short(t)}
                   </text>
                 </g>
               ))}
@@ -187,7 +191,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                     fill="none"
                     stroke={stroke(l)}
                     opacity={fade(l)}
-                    strokeWidth={l.id === focus ? 3 : off.has(l.id) ? 1 : 2}
+                    strokeWidth={l.id === focus ? 3 : l.strong ? 2.5 : off.has(l.id) ? 1 : 2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     className="transition-opacity"
@@ -208,14 +212,6 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                   />
                 ))}
               </g>
-              <text x={LEFT + 6} y={TOP + 12} className="fill-muted-foreground text-[11px]">
-                {s.chart.youAhead}
-              </text>
-              {low < 0 && (
-                <text x={LEFT + 6} y={HEIGHT - BOTTOM - 6} className="fill-muted-foreground text-[11px]">
-                  {s.chart.youBehind}
-                </text>
-              )}
               {at !== null && (
                 <g>
                   <line x1={x(at)} x2={x(at)} y1={TOP} y2={HEIGHT - BOTTOM} stroke="var(--muted-foreground)" />
@@ -243,9 +239,9 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                   onClick={() => toggle(l.id)}
                 >
                   <svg width="16" height="10" className="shrink-0" aria-hidden>
-                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={2} strokeLinecap="round" />
+                    <line x1="1" x2="15" y1="5" y2="5" stroke={on ? l.color : 'currentColor'} opacity={on ? 1 : 0.4} strokeWidth={l.strong ? 3 : 2} strokeLinecap="round" />
                   </svg>
-                  <span className="min-w-0 truncate text-left">{l.name}</span>
+                  <span className={`min-w-0 truncate text-left ${l.strong ? 'font-medium' : ''}`}>{l.name}</span>
                   {on && (
                     <span className="ml-auto shrink-0 tabular-nums">
                       <span className="lg:hidden">

@@ -252,7 +252,7 @@ describe('the overview', () => {
 
   it('draws the chart, reads a day with the keyboard, and hides it on Today', async () => {
     await page.goto(app.url);
-    const chart = page.getByRole('img', { name: /Ahead or behind/ });
+    const chart = page.getByRole('img', { name: /What your money made/ });
     await chart.waitFor();
     await chart.focus();
     await page.keyboard.press('ArrowLeft');
@@ -277,7 +277,7 @@ describe('the overview', () => {
 
   it('reads any day in the list beside the chart, with the keyboard', async () => {
     await page.goto(`${app.url}/?sample`);
-    const chart = page.getByRole('img', { name: /Ahead or behind/ });
+    const chart = page.getByRole('img', { name: /What your money made/ });
     await chart.waitFor();
     const portfolio = page.getByRole('button', { name: 'Turkish inflation' });
     const today = await portfolio.textContent();
@@ -430,7 +430,7 @@ describe('the overview', () => {
     await app.post('/entries', { kind: 'deposit', day: new Date().toISOString().slice(0, 10), ccy: 'TRY', amount: 1e9 });
     await open('/');
     await page.getByRole('radio', { name: '1Y' }).click().catch(() => {});
-    await page.getByRole('img', { name: /Ahead or behind/ }).waitFor();
+    await page.getByRole('img', { name: /What your money made/ }).waitFor();
     expect(await page.locator('svg[role=img] path[d*=NaN]').count()).toBe(0);
   });
 
@@ -497,7 +497,7 @@ describe('the overview', () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const touch = await context.newPage();
     await touch.goto(`${app.url}/?sample&lang=en`);
-    const chart = touch.getByRole('img', { name: /Ahead or behind/ });
+    const chart = touch.getByRole('img', { name: /What your money made/ });
     await chart.scrollIntoViewIfNeeded();
     const portfolio = touch.getByRole('button', { name: 'Turkish inflation' });
     const today = await portfolio.textContent();

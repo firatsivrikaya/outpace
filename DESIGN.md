@@ -142,7 +142,7 @@ components:
 
 **The category standard, done cleanly.**
 
-Outpace uses stock shadcn/ui components on the shadcn neutral palette, held to the craft level of the Linear and Vercel dashboards. Cards, tables, toggle groups, badges, alerts and dropdown menus do almost all the work. The one hand-drawn piece is the Ahead or behind chart, an SVG with no chart library. The product's own ideas carry the page. They are the return, the return after inflation, the ranked list of where else the money could have gone, and that chart.
+Outpace uses stock shadcn/ui components on the shadcn neutral palette, held to the craft level of the Linear and Vercel dashboards. Cards, tables, toggle groups, badges, alerts and dropdown menus do almost all the work. The one hand-drawn piece is the gain chart, an SVG with no chart library. The product's own ideas carry the page. They are the return, the return after inflation, the ranked list of where else the money could have gone, and that chart.
 
 The page is dense but calm. Grays do the structure, and color is kept for meaning. Green and red go on figures, amber goes on anything to treat with care, and seven chart colours tell the chart's lines apart. Every number uses tabular figures so columns line up. Light and dark are equal themes. The theme follows the device by default, and a menu in the top bar can fix it to light or dark.
 
@@ -166,7 +166,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 - **Warning Amber** (warn, warn-bg, warn-border and their dark versions). The dot for an old price. The warning alerts, which use the tinted background, the border and a warning icon, for a suspect price, a holding with no price, and a source that's behind. The tinted background of the server-down line and the offline line.
 
 ### Chart
-- **Series 1 to 7** (series-1 to series-7 and their dark versions). One colour per line on the Ahead or behind chart. Series 1 is inflation, 2 the S&P 500, 3 the Nasdaq 100, 4 gold, 5 BIST 100, 6 the money market fund, and 7 dollars. The US and Turkish versions of inflation and money market share a colour, because only one of each shows. The values are plain hex, and they live only on the chart's lines and their keys.
+- **Series 1 to 7** (series-1 to series-7 and their dark versions). One colour per line on the gain chart. Series 1 is inflation, 2 the S&P 500, 3 the Nasdaq 100, 4 gold, 5 BIST 100, 6 the money market fund, and 7 dollars. The US and Turkish versions of inflation and money market share a colour, because only one of each shows. The values are plain hex, and they live only on the chart's lines and their keys.
 
 ### Neutral
 - **Background** (background, background-dark). Page and top bar. The dark page is gray 0.145.
@@ -212,7 +212,7 @@ The order on the page, top to bottom:
 4. The ranked list of where else the money could have gone.
 5. What moved, on every period but Since purchase.
 6. Warnings, each only when it applies, for a suspect price, a holding with no price, and a source that's behind.
-7. The Ahead or behind chart, on every period but Today.
+7. The gain chart, on every period but Today.
 8. Worth knowing, only when a limit is passed.
 9. Holdings at full width.
 10. Target allocation, only once targets exist.
@@ -291,9 +291,9 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 - A card under Holdings, hidden until something is sold. It has the total, each year and all trading fees, then one flat table with a row per sell, newest first, showing asset, date, quantity, price, sold for, cost basis, P&L and return. Ten rows show until Show all. Headers sort, each with a faint arrow that strengthens on the active one, and the total and each year are toggles that filter the rows. Tickers carry a resting hairline underline, because they're the way in and need no colour. Below md, date, quantity, price and total stack under the asset, and a Sort menu with five orders names the current one.
 - A ticker, or the asset menu, opens its History in the same card. It shows the name, Realized P&L, Bought, Sold and Still held, then a fixed newest-first ledger with Held after on every row. It doesn't sort, because each row follows from the one below it. Buy is green and Sell is red, on the owner's request, the one place these colours mark a side and not a result. A balance change stays neutral. Balance changes appear here and not in the statement, so the statement's rows still add up to Total. Focus moves to the heading and back to the asset menu, so it never falls off the page.
 
-### Ahead or behind chart
+### Gain chart
 - Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls. The list sits to the right from lg, and in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
-- The portfolio is the heavy zero line, labelled You. Every other line is the portfolio minus that alternative, so above is ahead and below is behind, and its right edge is the You vs it column of the ranked list. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Four lines start off, and each device keeps its own choices.
+- The portfolio is the heavy line in the foreground colour, and every line is a gain: value less the money put in, so zero is break-even and a deposit doesn't move a line. Higher is better. A chart of the portfolio minus each alternative was tried and read as the alternative falling, so each line stays the thing it names. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Four lines start off.
 
 ### Update panel
 - A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**, and cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.

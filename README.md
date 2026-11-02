@@ -54,7 +54,7 @@ Each benchmark answers the same question. If the same money had gone in on the s
 
 **What moved** sits under the ranked list. It shows up to five rows, the biggest changes in money over the chosen period, including anything you sold out of. It's hidden on Since purchase.
 
-**Ahead or behind** shows how you stand against each alternative over time. The heavy line is you. A line above it means you're ahead of having put all your money there, in money, and below it means you're behind, so its right edge matches the **You vs it** column in the ranked list. The chart starts once a tenth of the money has gone in, because the months before say little. It covers the same seven alternatives over the chosen period. 1W and 1M have a point a day, and longer periods have one a week. Today has no chart.
+**What your money made** shows your real gain as a heavy line, and beside it what the same money would have made in each alternative on the same days. Higher is better, and zero is the money you put in. Each point is the total so far, not that day's change. On Since purchase it starts when a tenth of your money had gone in. 1W and 1M plot each day, and longer periods each week. It covers the same seven alternatives over the chosen period. Today has no chart.
 
 Inflation, the S&P 500 and the Nasdaq 100 start on. Gold, dollars, BIST 100 and the money market fund start off. Hover a line or its name to fade the others, and click to turn it on or off. On a phone, tap a name to switch its line and tap the chart to read a day. A line that's on shows its colour and value, and one that's off goes grey and draws as a faint hairline. Your choices stay on that device. Point at the chart, or use the arrow keys, and the list shows that day.
 
