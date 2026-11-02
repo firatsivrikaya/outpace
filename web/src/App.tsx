@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -87,9 +87,6 @@ export function App() {
               <ToggleGroupItem value="en">EN</ToggleGroupItem>
               <ToggleGroupItem value="tr">TR</ToggleGroupItem>
             </ToggleGroup>
-            <Button variant="outline" size="icon" className="size-8" aria-pressed={masked} aria-label={masked ? s.mask.show : s.mask.hide} title={masked ? s.mask.show : s.mask.hide} onClick={() => mask(!masked)}>
-              {masked ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="size-8" aria-label={s.theme.label}>
@@ -126,7 +123,7 @@ export function App() {
           <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} f={f} masked={masked} onMask={mask} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}

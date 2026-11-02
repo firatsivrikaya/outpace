@@ -311,7 +311,7 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 - A short centered message that the data is safe, with a filled Reload button, in place of a blank page.
 
 ### Top bar
-- An eye icon button, outline like the theme button, hides every amount. It masks in the formatter, so a money figure, a quantity and a chart axis label all read as dots with their currency sign, and percentages stay. The state is per device, because hiding is about who can see this screen.
+- A small ghost eye button beside the total's label hides every amount, as banking apps do. It masks in the formatter, so a money figure, a quantity and a chart axis label all read as dots with their currency sign, and percentages stay. The state is per device, because hiding is about who can see this screen.
 - Sticky, 56px, page background, bottom border. Wordmark "Outpace" in 600 with tight tracking, then nav, then on the right the Sample data badge, EN/TR toggle and theme menu.
 
 ## Do's and Don'ts

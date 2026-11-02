@@ -446,8 +446,11 @@ describe('the overview', () => {
     await page.getByRole('heading', { name: 'Transactions' }).waitFor();
     expect(await amounts()).toEqual([]);
     await page.reload();
-    await page.getByRole('button', { name: 'Show amounts' }).waitFor();
+    await page.getByRole('heading', { name: 'Transactions' }).waitFor();
     expect(await amounts()).toEqual([]);
+    await page.getByRole('button', { name: 'Overview' }).first().click();
+    await page.getByRole('button', { name: 'Show amounts' }).click();
+    await expect.poll(async () => (await amounts()).length).toBeGreaterThan(0);
   });
 
   it('carries choices to another device', async () => {
