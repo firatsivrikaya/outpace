@@ -117,3 +117,20 @@ describe('a holding on an ex-date, before that day\'s first price', () => {
     expect([qty, avgCost]).toEqual([20, { amount: 50, ccy: 'USD' }]);
   });
 });
+
+describe('each buy of a holding', () => {
+  it('shows what its own units still held have made, first in, first out', () => {
+    const { market, ledger } = setup();
+    market.putPoints('TEFAS:GGG', [{ day: d('2026-01-05'), bid: 100 }, { day: d('2026-02-02'), bid: 80 }, { day: d('2026-03-02'), bid: 90 }]);
+    const buy = (day: string, qty: number, price: number, id: string) =>
+      addEntry(market, ledger, { kind: 'buy', day, ccy: 'TRY', asset: 'TEFAS:GGG', qty, price, fee: 0, funding: 'external' }, id);
+    buy('2026-01-05', 10, 100, 'early');
+    buy('2026-02-02', 10, 80, 'late');
+    addEntry(market, ledger, { kind: 'sell', day: '2026-02-20', ccy: 'TRY', asset: 'TEFAS:GGG', qty: 4, price: 85, fee: 0, funding: 'external' }, 'sold');
+    const fund = view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === 'TEFAS:GGG')!;
+    const open = (id: string) => fund.trades.find((t) => t.id === id)?.open;
+    expect(open('early')).toEqual({ qty: 6, cost: expect.objectContaining({ TRY: 600 }), value: expect.objectContaining({ TRY: 540 }) });
+    expect(open('late')).toEqual({ qty: 10, cost: expect.objectContaining({ TRY: 800 }), value: expect.objectContaining({ TRY: 900 }) });
+    expect(open('sold')).toBeUndefined();
+  });
+});

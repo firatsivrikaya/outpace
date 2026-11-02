@@ -229,6 +229,8 @@ export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]
         <TableBody>
           {(all ? rows : rows.slice(0, FIRST)).map((t) => {
             const sale = sales.get(t.id);
+            const open = t.kind === 'buy' ? t.open : undefined;
+            const openGain = open ? open.value[ccy] - open.cost[ccy] : 0;
             const pct = sale && sale.cost[ccy] > 0 ? sale.gain[ccy] / sale.cost[ccy] : null;
             const price = f.price(t.amount[ccy] / t.qty, ccy);
             return (
@@ -245,9 +247,19 @@ export function Ledger({ trades, sales: sold, ccy, s, f }: { trades: TradeView[]
                 <TableCell className="hidden text-right md:table-cell">{price}</TableCell>
                 <TableCell className="hidden text-right md:table-cell">{f.money(t.amount[ccy], ccy)}</TableCell>
                 <TableCell className="text-right">
-                  {sale ? money(f, sale.gain[ccy], ccy) : t.fromBalance && t.kind === 'sell' ? <span title={s.realized.notSold}>—</span> : ''}
+                  {sale ? (
+                    money(f, sale.gain[ccy], ccy)
+                  ) : open ? (
+                    <span title={s.realized.stillHeld(f.qty(open.qty))}>{money(f, openGain, ccy)}</span>
+                  ) : t.fromBalance && t.kind === 'sell' ? (
+                    <span title={s.realized.notSold}>—</span>
+                  ) : (
+                    ''
+                  )}
                 </TableCell>
-                <TableCell className="hidden text-right md:table-cell">{sale ? <Signed value={sale.gain[ccy]} text={f.pct(pct)} /> : ''}</TableCell>
+                <TableCell className="hidden text-right md:table-cell">
+                  {sale ? <Signed value={sale.gain[ccy]} text={f.pct(pct)} /> : open && open.cost[ccy] > 0 ? <Signed value={openGain} text={f.pct(openGain / open.cost[ccy])} /> : ''}
+                </TableCell>
                 <TableCell className="pr-6 text-right">{f.qty(t.heldAfter)}</TableCell>
               </TableRow>
             );

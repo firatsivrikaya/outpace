@@ -81,8 +81,8 @@ interface OverviewProps {
   f: Format;
   masked: boolean;
   onMask: (on: boolean) => void;
-  open: string;
-  setOpen: (id: string) => void;
+  open: string[];
+  setOpen: (ids: string[]) => void;
   go: (to: string) => void;
   onChanged: () => void;
 }
@@ -203,7 +203,7 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
 
       <Risks risks={view.risks} s={s} f={f} />
 
-      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open === id ? '' : id)} onChanged={onChanged} />
+      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id])} onChanged={onChanged} />
       <Targets allocation={view.allocation} targets={view.targets} ccy={ccy} s={s} f={f} />
       <Realized realized={view.realized} ccy={ccy} lang={lang} s={s} f={f} />
 

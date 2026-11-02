@@ -60,6 +60,8 @@ export interface TradeView {
   amount: Money;
   heldAfter: number;
   fromBalance?: boolean;
+  // What is still held from this buy, first in, first out, against what it cost.
+  open?: { qty: number; cost: Money; value: Money };
 }
 
 // What today's quantity cost at the rates of the days it was bought.

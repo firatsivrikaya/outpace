@@ -453,6 +453,17 @@ describe('the overview', () => {
     await expect.poll(async () => (await amounts()).length).toBeGreaterThan(0);
   });
 
+  it('keeps each holding open until it is closed', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    const rows = page.locator('tr[aria-expanded]');
+    await rows.first().waitFor();
+    await rows.nth(0).click();
+    await rows.nth(1).click();
+    await expect.poll(() => page.locator('tr[aria-expanded="true"]').count()).toBe(2);
+    await rows.nth(0).click();
+    await expect.poll(() => page.locator('tr[aria-expanded="true"]').count()).toBe(1);
+  });
+
   it('carries choices to another device', async () => {
     await page.goto(app.url);
     await page.getByRole('radio', { name: '$ USD' }).click();

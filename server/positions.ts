@@ -25,6 +25,7 @@ export const splitBasis = (prices: Series | undefined, day: Day) => (prices ? pr
 
 // Shares still held from one buy. Costs are per share, without fees, as brokers show them.
 export interface Lot {
+  tradeId?: string;
   qty: number;
   day: Day;
   cost: number;
@@ -83,7 +84,7 @@ function applyTrade(t: Trade, p: Open, { convert, display, splits, shown }: Term
   p.firstTraded ??= t.day;
   if (t.kind === 'buy') {
     p.openedOn ??= t.day;
-    p.lots.push({ qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, p.quote, t.day), shown: shown(t.price, t.ccy, t.day) });
+    p.lots.push({ tradeId: t.id, qty: t.qty, day: t.day, cost: convert(t.price, t.ccy, p.quote, t.day), shown: shown(t.price, t.ccy, t.day) });
   } else {
     const cost = inEach(display, () => 0);
     takeOldest(p.lots, t.qty, (lot) => grownBy(splits.get(t.asset), lot.day, t.day), (lot, units) => {

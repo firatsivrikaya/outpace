@@ -9,7 +9,7 @@ import { tcmb } from './feeds/tcmb.ts';
 import { MONEY_MARKET, seriesOf } from './feeds/tefas.ts';
 import { accrual, depositAsset } from './ledger.ts';
 import { converter, type Convert } from './money.ts';
-import { positions, splitBasis, type Position } from './positions.ts';
+import { positions, splitBasis, type Position, DUST } from './positions.ts';
 import { fundSeries, fxOf, LIMITS, priceEditsOf, pricing, splitsFor } from './pricing.ts';
 import { buildReport, type Market } from './report.ts';
 import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
@@ -169,7 +169,10 @@ function holdingOf(h: ReturnType<typeof buildReport>['holdings'][number], scene:
     // Foreign cash moves with the TCMB rate that prices it.
     source: a.market === 'CASH' ? (foreignCash ? tcmb.id : null) : pricing(a).source,
     ...editedDay(scene, a.id),
-    trades: p?.trades ?? [],
+    trades: (p?.trades ?? []).map((t) => {
+      const lot = p?.lots.find((l) => l.tradeId === t.id);
+      return lot && lot.qty > DUST ? { ...t, open: { qty: lot.qty, cost: inEach(display, (c) => lot.qty * lot.shown[c]), value: money(lot.qty * h.bid) } } : t;
+    }),
   };
 }
 

@@ -26,7 +26,7 @@ interface Props {
   period: Period;
   show: Show;
   onShow: (s: Show) => void;
-  open: string;
+  open: string[];
   onOpen: (id: string) => void;
   onChanged: () => void;
 }
@@ -170,7 +170,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                       sales={view.realized.assets.find((a) => a.id === h.id)?.sales ?? []}
                       period={period}
                       home={view.home}
-                      isOpen={open === h.id}
+                      isOpen={open.includes(h.id)}
                       now={now}
                       lang={lang}
                       ccy={ccy}
@@ -302,7 +302,7 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
                 bid !== '—' && <Item label={s.cols.price} value={h.priceEdit ? `${bid} · ${s.update.yours}` : bid} />
               )}
               {cost.kind !== 'cash' && <Item label={s.detail.paid} value={f.money(cost.basis[ccy], ccy)} />}
-              {cost.kind === 'position' && <Item label={s.detail.cost} value={f.price(cost.avg.amount, cost.avg.ccy)} />}
+              {cost.kind === 'position' && h.qty > 0 && <Item label={s.detail.cost} value={f.price(cost.basis[ccy] / h.qty, ccy)} />}
               {cost.kind !== 'cash' && <Item label={s.detail.bought} value={f.date(cost.firstBought)} />}
               {src && (
                 <Item label={s.detail.source} value={`${src.names[lang]} · ${ageLabel}`} className="col-span-2 sm:col-span-1" />

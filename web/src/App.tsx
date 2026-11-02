@@ -41,7 +41,7 @@ const istanbulToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe
 export function App() {
   const { view, down, savedAt, now, reload } = useView();
   const { lang, period, show, theme, chosen, set, setCcy } = usePrefs(view);
-  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('open') ?? '');
+  const [open, setOpen] = useState<string[]>(() => new URLSearchParams(location.search).getAll('open'));
   const s = STRINGS[lang];
   const [masked, setMasked] = useState(() => storage.get('masked') === 'yes');
   const f = useMemo(() => formatter(lang, masked), [lang, masked]);
