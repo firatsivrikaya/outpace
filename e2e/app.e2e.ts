@@ -426,13 +426,19 @@ describe('the overview', () => {
     await page.getByRole('cell', { name: /^Buy/ }).waitFor();
   });
 
-  it('names the period on each holding row, and says the details run since the buy', async () => {
+  it('names the period on each holding row, and heads the opened details Since purchase', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByText('Unrealized P&L · Since purchase').waitFor();
     await page.getByRole('radio', { name: 'Today' }).click();
     await page.getByRole('columnheader', { name: 'P&L · Today', exact: true }).waitFor();
     await page.getByRole('columnheader', { name: 'Return · Today', exact: true }).waitFor();
+    expect(await page.getByRole('columnheader', { name: /^After inflation/ }).count()).toBe(0);
     await page.locator('tr[aria-expanded]').first().click();
-    await page.getByRole('region', { name: 'Since you bought' }).getByText('Unrealized P&L').waitFor();
+    const details = page.getByRole('region', { name: 'Since purchase' });
+    await details.getByText('Unrealized P&L').waitFor();
+    await details.getByRole('columnheader', { name: 'Held after' }).waitFor();
+    await page.getByRole('radio', { name: '1M' }).click();
+    await page.getByRole('columnheader', { name: 'After inflation · 1M', exact: true }).waitFor();
     await page.getByRole('radio', { name: 'Since purchase' }).click();
     await page.getByRole('columnheader', { name: 'P&L', exact: true }).first().waitFor();
     await page.getByRole('columnheader', { name: 'Total return', exact: true }).waitFor();
