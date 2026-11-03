@@ -25,6 +25,7 @@ export const api = {
   editEntry: (id: string, entry: Record<string, unknown>) => call(`/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(entry) }),
   setBalance: (balance: { ccy?: string; asset?: string; amount?: number; units?: number; day: string }) => call<{ entry: unknown }>('/balance', { method: 'POST', body: JSON.stringify(balance) }),
   priceOn: (asset: string, day: string) => call<{ price: number | null }>(`/price?asset=${encodeURIComponent(asset)}&day=${day}`),
+  heldOn: (asset: string, day: string) => call<{ qty: number }>(`/held?asset=${encodeURIComponent(asset)}&day=${day}`),
   setPrice: (price: { asset: string; day: string; price: number }) => call('/price', { method: 'PUT', body: JSON.stringify(price) }),
   clearPrice: (asset: string, day: string) => call(`/price?asset=${encodeURIComponent(asset)}&day=${day}`, { method: 'DELETE' }),
   setUi: (ui: Record<string, string>) => call('/ui', { method: 'PUT', body: JSON.stringify(ui) }),

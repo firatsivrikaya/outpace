@@ -7,7 +7,7 @@ import { EnterBy, Labelled } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
-import { holdPreview, usePriceOn, type Enter } from './lib/price.ts';
+import { heldText, holdPreview, useHeldOn, usePriceOn, type Enter } from './lib/price.ts';
 import { useSave } from './lib/useSave.ts';
 
 type Mode = 'hold' | 'price';
@@ -30,6 +30,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   const [value, setValue] = useState('');
   const { saving, error, run, reset } = useSave<void>();
   const price = usePriceOn(isFund ? h.id : null, day);
+  const held = useHeldOn(h.id, day);
   const typed = f.parse(value);
   const ccy = h.quote;
 
@@ -60,6 +61,9 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
           : mode === 'price'
             ? s.update.previewPrice(f.date(day), f.price(price, ccy), f.price(typed, ccy))
             : holdPreview(s, f, ccy, by, typed, price);
+
+  // What saving replaces, so the new number can be checked against it.
+  const recorded = mode === 'price' ? (typeof price === 'number' ? f.price(price, ccy) : '') : heldText(f, s, ccy, held, price, isFund);
 
   return (
     <div className="mt-4 space-y-3 border-t pt-4">
@@ -96,6 +100,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
             <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
           </Labelled>
         </div>
+        <p className="min-h-5 text-sm tabular-nums">{recorded && s.update.recorded(f.date(day), recorded)}</p>
         <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground tabular-nums">
           {preview}
         </p>

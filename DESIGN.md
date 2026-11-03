@@ -296,10 +296,10 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 - The portfolio is the heavy line in the foreground colour, and every line is a gain: value less the money put in, so zero is break-even and a deposit doesn't move a line. Higher is better. A chart of the portfolio minus each alternative was tried and read as the alternative falling, so each line stays the thing it names. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Four lines start off.
 
 ### Update panel
-- A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**, and cash goes straight to its balance. A date, the value, a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
+- A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**, and cash goes straight to its balance. A date, the value, what the ledger records for that date (the number Save replaces), a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
 
 ### Transaction forms
-- Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline, with a muted status line on success and loss-colored text on an error.
+- Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date, and shows what the ledger records for that date before you save. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline, with a muted status line on success and loss-colored text on an error.
 
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.

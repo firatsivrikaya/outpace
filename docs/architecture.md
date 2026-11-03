@@ -257,6 +257,7 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/targets` | Saves the target allocation, which must add up to 100 or be empty |
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
 | `GET`, `PUT`, `DELETE /api/v1/price` | Reads a fund's price on a day, fetching it if it isn't stored, and sets or clears a correction to it |
+| `GET /api/v1/held` | Reads how much of an asset the ledger holds at the end of a day, the amount a Set balance on that day replaces |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
 

@@ -7,7 +7,7 @@ import { EnterBy, Labelled } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Strings } from '../lib/i18n.ts';
-import { holdPreview, usePriceOn, type Enter } from '../lib/price.ts';
+import { heldText, holdPreview, useHeldOn, usePriceOn, type Enter } from '../lib/price.ts';
 import { useSave } from '../lib/useSave.ts';
 
 const NEW_FUND = 'new';
@@ -19,11 +19,15 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
   const { saving, error, done, run } = useSave();
+  const [saves, setSaves] = useState(0);
 
   const isNew = what === NEW_FUND;
   const asset = isNew ? (/^[A-Z0-9]{3}$/.test(code) ? `TEFAS:${code}` : null) : funds.some((x) => x.id === what) ? what : null;
   const isFund = isNew || asset !== null;
   const price = usePriceOn(asset, day);
+  const cash = CCYS.find((c) => c === what);
+  const held = useHeldOn(isNew ? null : (asset ?? (cash && `CASH:${cash}`) ?? null), day, saves);
+  const recorded = heldText(f, s, cash ?? 'TRY', held, price, isFund);
   const typed = f.parse(amount);
 
   const submit = (e: FormEvent) => {
@@ -35,6 +39,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
       const held = asset ? { asset } : isFund ? {} : { ccy: what };
       const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: typed });
       setAmount('');
+      setSaves((n) => n + 1);
       onSet();
       return entry ? s.tx.balance.done : s.tx.balance.same;
     });
@@ -81,6 +86,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
               {s.tx.balance.save}
             </Button>
           </div>
+          {recorded && <p className="col-span-full text-sm tabular-nums">{s.update.recorded(f.date(day), recorded)}</p>}
           {isFund && typed !== null && typed > 0 && price !== undefined && (
             <p className="col-span-full text-sm text-muted-foreground tabular-nums">{price === null ? s.update.noPrice : holdPreview(s, f, 'TRY', by, typed, price)}</p>
           )}

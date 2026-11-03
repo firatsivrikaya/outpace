@@ -6,25 +6,41 @@ import type { Strings } from './i18n.ts';
 
 export type Enter = 'amount' | 'units';
 
-// A fund's price on a day, null when there's none yet, and undefined while it loads.
-export function usePriceOn(asset: string | null, day: string) {
-  const [price, setPrice] = useState<number | null | undefined>(undefined);
+// An asset's answer for a day: null when there's none, and undefined while it loads.
+function useOn(asset: string | null, day: string, ask: (asset: string, day: string) => Promise<number | null>, again = 0) {
+  const [answer, setAnswer] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     if (!asset || !day) {
-      setPrice(undefined);
+      setAnswer(undefined);
       return;
     }
     let current = true;
-    setPrice(undefined);
-    api
-      .priceOn(asset, day)
-      .then((r) => current && setPrice(r.price))
-      .catch(() => current && setPrice(null));
+    setAnswer(undefined);
+    ask(asset, day)
+      .then((v) => current && setAnswer(v))
+      .catch(() => current && setAnswer(null));
     return () => {
       current = false;
     };
-  }, [asset, day]);
-  return price;
+  }, [asset, day, ask, again]);
+  return answer;
+}
+
+const priceOn = (asset: string, day: string) => api.priceOn(asset, day).then((r) => r.price);
+const heldOn = (asset: string, day: string) => api.heldOn(asset, day).then((r) => r.qty);
+
+export const usePriceOn = (asset: string | null, day: string) => useOn(asset, day, priceOn);
+export const useHeldOn = (asset: string | null, day: string, again = 0) => useOn(asset, day, heldOn, again);
+
+// What saving a balance replaces: cash as money, a fund as units and their worth that day.
+export function heldText(f: Format, s: Strings, ccy: Ccy, held: number | null | undefined, price: number | null | undefined, isFund: boolean) {
+  if (typeof held !== 'number') {
+    return '';
+  }
+  if (!isFund) {
+    return f.money(held, ccy, 2);
+  }
+  return typeof price === 'number' ? s.update.unitsWorth(f.qty(held), f.money(held * price, ccy, 2)) : '';
 }
 
 // What a balance will come to, in words, before it's saved.

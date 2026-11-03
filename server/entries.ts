@@ -39,7 +39,7 @@ export function clearPrice(ledger: Ledger, body: Record<string, unknown>) {
 }
 
 // Units held at the end of a day, grown through any splits.
-function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
+export function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
   const [m, symbol] = asset.split(':');
   const splits = splitsFor(market, m, symbol);
   return txns

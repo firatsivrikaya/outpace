@@ -100,6 +100,28 @@ describe('a fund not held yet', () => {
   });
 });
 
+describe('what a save replaces', () => {
+  it('shows the recorded cash balance, and the new one once saved', async () => {
+    await open('/transactions');
+    await openBalance();
+    await balance().locator('select').first().selectOption('TRY');
+    const held = (await app.holding('CASH:TRY'))?.qty ?? 0;
+    const shown = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(held);
+    await balance().getByText(new RegExp(`^Recorded for .*: ₺${shown.replace(/[.,]/g, '\\$&')}$`)).waitFor();
+    await balance().locator('input').first().fill('500');
+    await balance().getByRole('button').click();
+    await balance().getByRole('status').waitFor();
+    await balance().getByText(/^Recorded for .*: ₺500\.00$/).waitFor();
+  });
+
+  it('shows a fund holding in units and money, and its price when correcting it', async () => {
+    await openFund();
+    await page.locator('td form').getByText(/^Recorded for .*: [\d,.]+ units, ₺[\d,.]+$/).waitFor();
+    await page.getByRole('radio', { name: 'Price' }).click();
+    await page.locator('td form').getByText(/^Recorded for .*: ₺[\d,.]+$/).waitFor();
+  });
+});
+
 describe('the Update panel', () => {
   it('previews and sets what is held by quantity', async () => {
     await openFund();
