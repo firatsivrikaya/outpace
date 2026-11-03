@@ -426,6 +426,19 @@ describe('the overview', () => {
     await page.getByRole('cell', { name: /^Buy/ }).waitFor();
   });
 
+  it('names the period on each holding row, and says the details run since the buy', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('radio', { name: 'Today' }).click();
+    await page.getByRole('columnheader', { name: 'P&L · Today', exact: true }).waitFor();
+    await page.getByRole('columnheader', { name: 'Return · Today', exact: true }).waitFor();
+    await page.locator('tr[aria-expanded]').first().click();
+    await page.getByRole('region', { name: 'Since you bought' }).getByText('Unrealized P&L').waitFor();
+    await page.getByRole('radio', { name: 'Since purchase' }).click();
+    await page.getByRole('columnheader', { name: 'P&L', exact: true }).first().waitFor();
+    await page.getByRole('columnheader', { name: 'Total return', exact: true }).waitFor();
+    await page.getByRole('columnheader', { name: 'After inflation', exact: true }).waitFor();
+  });
+
   it('keeps the chart when one deposit dwarfs everything before it', async () => {
     await app.post('/entries', { kind: 'deposit', day: new Date().toISOString().slice(0, 10), ccy: 'TRY', amount: 1e9 });
     await open('/');

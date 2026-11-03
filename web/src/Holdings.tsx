@@ -63,6 +63,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
 
   const costed = view.holdings.flatMap((h) => (h.cost.kind === 'cash' ? [] : [h.value[ccy] - h.cost.basis[ccy]]));
   const unrealized = costed.reduce((sum, gain) => sum + gain, 0);
+  const during = (label: string) => (period === 'all' ? label : `${label} · ${s.periodsShort[period]}`);
 
   const classes = ordered(
     CLASSES.filter((c) => view.holdings.some((h) => h.cls === c)),
@@ -113,10 +114,10 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-6">{s.cols.asset}</TableHead>
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
-              <TableHead className="hidden text-right md:table-cell">{s.realized.gain}</TableHead>
+              <TableHead className="hidden text-right md:table-cell">{during(s.realized.gain)}</TableHead>
               {SHOWS.map((k) => (
                 <TableHead key={k} className={retClass(k, show, reordering)}>
-                  {k === 'ret' && period === 'all' ? s.cols.retTotal : s.cols[k]}
+                  {k === 'ret' && period === 'all' ? s.cols.retTotal : during(s.cols[k])}
                 </TableHead>
               ))}
             </TableRow>
@@ -279,16 +280,19 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={9} className="max-w-0 px-6 pb-4 whitespace-normal">
             {results.length > 0 && (
-              <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
-                {results.map(([label, v], i) => (
-                  <div key={label}>
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className={cn('mt-0.5 font-medium', i === 0 && 'text-base')}>
-                      <Signed value={v} text={i === 0 && open !== null ? f.gain(v, ccy) : f.pct(v)} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <section className="mb-4" aria-label={s.detail.since}>
+                <h3 className="mb-2 text-xs font-medium text-muted-foreground">{s.detail.since}</h3>
+                <dl className="flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
+                  {results.map(([label, v], i) => (
+                    <div key={label}>
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className={cn('mt-0.5 font-medium', i === 0 && 'text-base')}>
+                        <Signed value={v} text={i === 0 && open !== null ? f.gain(v, ccy) : f.pct(v)} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
               {qty && <Item label={s.cols.qty} value={qty} />}
