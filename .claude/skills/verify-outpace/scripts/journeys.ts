@@ -215,7 +215,8 @@ async function chartJourney(c: Ctx) {
     }
     await until(() => chartDate(c).innerText(), (d) => d !== before[0], 'the date beside the chart');
     await until(() => portfolio().innerText(), (d) => d !== before[1], 'the value in the list');
-    assert.equal(await page.locator('svg[role=img] line[stroke="var(--muted-foreground)"]').count(), 1, 'one crosshair');
+    const upright = await page.locator('svg[role=img] line[stroke="var(--muted-foreground)"]').evaluateAll((ls) => ls.filter((l) => l.getAttribute('x1') === l.getAttribute('x2')).length);
+    assert.equal(upright, 1, 'one crosshair');
   });
   if (screen === 'desktop') {
     await c.step('reads-a-day-by-keyboard', async () => {

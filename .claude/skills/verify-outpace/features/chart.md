@@ -1,6 +1,6 @@
 # Chart
 
-Value over time draws the portfolio against other places the money could have gone. The list beside it shows the values for the day being read.
+What your money made draws the portfolio's gain beside what the same money would have made elsewhere. The list beside it shows the values for the day being read.
 
 ## Sub-features
 
@@ -21,7 +21,7 @@ Value over time draws the portfolio against other places the money could have go
 
 Preconditions: `?sample`, which has enough history for every line.
 
-- **Read a day.** Point at the middle of `role=img` named `Value over time`, or tap it. Run `$V run --only chart`. The date beside the title changes, so does the `Your portfolio` row, and one crosshair appears.
+- **Read a day.** Point at the middle of `role=img` named `What your money made`, or tap it. Run `$V run --only chart`. The date beside the title changes, so does the `Your portfolio` row, and one upright crosshair appears. The zero line shares its gray, so count only vertical lines.
 - **Keyboard.** Focus the chart, press ArrowLeft 20 times, then Escape. The date moves and comes back.
 - **Lines.** Press the `Gold` row, then reload. `aria-pressed` stays `true`.
 - **Periods.** Choose `1M`, then `Today`. The axis labels change, then the chart leaves the page.
