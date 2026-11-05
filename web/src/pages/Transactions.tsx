@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { EntryView, HoldingView } from '../../../shared/view.ts';
+import { Problem } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import { BalanceForm } from './BalanceForm.tsx';
 import { EntryForm } from './EntryForm.tsx';
@@ -76,7 +77,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
           <CardDescription>{entries ? s.tx.count(entries.length) : ''}</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
-          {(error || unread) && <p className="px-6 text-sm text-loss">{error || s.down}</p>}
+          {(error || unread) && <Problem className="px-6 text-sm">{error || s.down}</Problem>}
           {entries?.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.empty}</p>}
           {entries && entries.length > 0 && (
             <Table className="tabular-nums">

@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CLASSES, type AllocationView, type Ccy, type ClassId, type Targets as Saved } from '../../shared/view.ts';
+import { Problem } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -111,7 +112,7 @@ export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
         </Button>
         <span className="tabular-nums">{s.targets.total(f.pct(total / 100, false))}</span>
         {done && <span role="status">{s.targets.saved}</span>}
-        {error && <span className="text-loss">{error}</span>}
+        {error && <Problem>{error}</Problem>}
       </div>
     </form>
   );

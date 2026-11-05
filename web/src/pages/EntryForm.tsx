@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { asCcy, CCYS, type AssetView, type Ccy, type EntryView, type HoldingView } from '../../../shared/view.ts';
-import { Labelled } from '../bits.tsx';
+import { Labelled, Problem } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
@@ -234,7 +234,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               </Button>
             )}
             {worth > 0 && <p className="text-sm text-muted-foreground tabular-nums">{s.tx.total(f.money(worth, ccy, 2))}</p>}
-            {error && <p className="text-sm text-loss">{error}</p>}
+            {error && <Problem className="text-sm">{error}</Problem>}
             {done && (
               <p role="status" className="text-sm text-muted-foreground">
                 {done}

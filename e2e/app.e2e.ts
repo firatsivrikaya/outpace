@@ -114,6 +114,15 @@ describe('what a save replaces', () => {
     await balance().getByText(/^Recorded for .*: ₺500\.00$/).waitFor();
   });
 
+  it('announces a failed save as an alert', async () => {
+    await open('/transactions');
+    await openBalance();
+    await balance().locator('select').first().selectOption('TRY');
+    await balance().locator('input').first().fill('abc');
+    await balance().getByRole('button').click();
+    expect(await balance().getByRole('alert').innerText()).toMatch(/isn.t a number/);
+  });
+
   it('shows a fund holding in units and money, and its price when correcting it', async () => {
     await openFund();
     await page.locator('td form').getByText(/^Recorded for .*: [\d,.]+ units, ₺[\d,.]+$/).waitFor();

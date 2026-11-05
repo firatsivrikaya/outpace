@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Limits, RiskView } from '../../shared/view.ts';
+import { Problem } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -64,7 +65,7 @@ export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strin
         {s.tx.save}
       </Button>
       {done && <span role="status">{s.risk.saved}</span>}
-      {error && <span className="text-loss">{error}</span>}
+      {error && <Problem>{error}</Problem>}
     </form>
   );
 }

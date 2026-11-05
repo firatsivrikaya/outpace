@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { HoldingView } from '../../shared/view.ts';
-import { EnterBy, Labelled } from './bits.tsx';
+import { EnterBy, Labelled, Problem } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -105,7 +105,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
           {preview}
         </p>
         <p className="text-xs text-muted-foreground">{mode === 'price' ? s.update.note : s.update.noteHold}</p>
-        {error && <p className="text-sm text-loss">{error}</p>}
+        {error && <Problem className="text-sm">{error}</Problem>}
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={saving || (isFund && mode === 'hold' && price === null)}>
             {s.tx.save}

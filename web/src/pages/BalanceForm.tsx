@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { CCYS } from '../../../shared/view.ts';
-import { EnterBy, Labelled } from '../bits.tsx';
+import { EnterBy, Labelled, Problem } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Strings } from '../lib/i18n.ts';
@@ -90,7 +90,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
           {isFund && typed !== null && typed > 0 && price !== undefined && (
             <p className="col-span-full text-sm text-muted-foreground tabular-nums">{price === null ? s.update.noPrice : holdPreview(s, f, 'TRY', by, typed, price)}</p>
           )}
-          {error && <p className="col-span-full text-sm text-loss">{error}</p>}
+          {error && <Problem className="col-span-full text-sm">{error}</Problem>}
           {done && (
             <p role="status" className="col-span-full text-sm text-muted-foreground">
               {done}

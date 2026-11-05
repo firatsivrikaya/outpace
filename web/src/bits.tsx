@@ -27,6 +27,15 @@ export function Signed({ value, text, className }: { value: number; text: string
   return <span className={cn(value < -0.0005 ? 'text-loss' : value > 0.0005 ? 'text-gain' : undefined, className)}>{text}</span>;
 }
 
+// A failed save says so out loud, as a successful one already does.
+export function Problem({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p role="alert" className={cn('text-loss', className)}>
+      {children}
+    </p>
+  );
+}
+
 export function Warning({ children }: { children: ReactNode }) {
   return (
     <Alert className="border-warn-border bg-warn-bg text-foreground">
