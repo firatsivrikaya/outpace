@@ -114,12 +114,13 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
   const inflationShown = inflation ? (yearly ? (inflation.retPerYear?.[ccy] ?? null) : inflation.ret[ccy]) : null;
   return (
     <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
+      <h1 className="sr-only">{s.title}</h1>
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="flex items-center gap-1">
-            <h1 className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {s.total} · {s.asOf(f.date(view.today))}
-            </h1>
+            </p>
             <Button
               variant="ghost"
               size="icon"

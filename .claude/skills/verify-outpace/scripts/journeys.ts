@@ -37,7 +37,7 @@ async function overview(c: Ctx) {
     const view = await c.view();
     await page.getByText(f.money(view.value.TRY, 'TRY'), { exact: true }).first().waitFor();
     await page.getByText(s.paidTotal(f.money(view.value.TRY - view.periods.all.returns.home.gain, 'TRY')), { exact: false }).waitFor();
-    await page.getByRole('heading', { name: s.total }).waitFor();
+    await page.getByRole('heading', { level: 1, name: s.title }).waitFor();
     assert.equal(await page.title(), `${s.brand} · ${s.title}`);
   });
   await c.step('each-period-shows-its-return', async () => {
@@ -102,7 +102,7 @@ async function emptyLedger(c: Ctx) {
     await c.open('/');
     await page.getByRole('heading', { name: s.empty.title }).waitFor();
     await c.hit(page.getByRole('button', { name: s.empty.add }).first());
-    await page.getByRole('heading', { name: s.tx.title }).waitFor();
+    await page.getByRole('heading', { level: 1, name: s.tx.title }).waitFor();
     await page.locator('form').waitFor();
     await page.getByText(s.tx.empty, { exact: true }).waitFor();
   });
@@ -496,7 +496,7 @@ async function entryForms(c: Ctx) {
   await c.step('opens-from-the-bottom-or-top-nav', async () => {
     await c.open('/');
     await c.hit(nav(c, 1));
-    await page.getByRole('heading', { name: s.tx.title }).waitFor();
+    await page.getByRole('heading', { level: 1, name: s.tx.title }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/transactions');
     await c.hit(page.getByRole('button', { name: s.tx.add }).first());
   });
@@ -694,7 +694,7 @@ async function offline(c: Ctx) {
   });
   await c.step('refused-connection-falls-back-at-once', async () => {
     await c.hit(nav(c, 0));
-    await page.getByRole('heading', { name: s.total }).waitFor();
+    await page.getByRole('heading', { level: 1, name: s.title }).waitFor();
     await c.gate.refuse();
     const started = Date.now();
     await page.reload({ waitUntil: 'commit' });

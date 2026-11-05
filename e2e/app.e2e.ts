@@ -476,6 +476,13 @@ describe('the overview', () => {
     await page.getByRole('columnheader', { name: 'After inflation', exact: true }).waitFor();
   });
 
+  it('heads the page and every card, so a screen reader can jump between them', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+    await page.getByRole('heading', { level: 2, name: 'Holdings' }).waitFor();
+    await page.getByRole('heading', { level: 2, name: 'Realized P&L' }).waitFor();
+  });
+
   it('gives each asset class its own P&L and return on its row', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     await page.getByRole('radio', { name: '1M' }).click();
@@ -506,10 +513,10 @@ describe('the overview', () => {
     await page.getByRole('row', { name: /AAA/ }).first().click();
     expect(await amounts()).toEqual([]);
     await page.getByRole('button', { name: 'Transactions' }).first().click();
-    await page.getByRole('heading', { name: 'Transactions' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Transactions' }).waitFor();
     expect(await amounts()).toEqual([]);
     await page.reload();
-    await page.getByRole('heading', { name: 'Transactions' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Transactions' }).waitFor();
     expect(await amounts()).toEqual([]);
     await page.getByRole('button', { name: 'Overview' }).first().click();
     await page.getByRole('button', { name: 'Show amounts' }).click();
