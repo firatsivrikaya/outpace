@@ -172,13 +172,13 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
               {ticks.map((t) => (
                 <g key={t}>
                   <line x1={LEFT} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--muted-foreground)' : 'var(--border)'} />
-                  <text x={LEFT - 8} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
+                  <text x={LEFT - 8} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
                     {short(t)}
                   </text>
                 </g>
               ))}
               {dates.map((i, n) => (
-                <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={n === 0 ? 'start' : n === dates.length - 1 ? 'end' : 'middle'} className="fill-muted-foreground text-[11px]">
+                <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={n === 0 ? 'start' : n === dates.length - 1 ? 'end' : 'middle'} className="fill-muted-foreground text-xs">
                   {f.shortDate(days[i])}
                   {days.length > 60 ? ` ${days[i].slice(2, 4)}` : ''}
                 </text>
