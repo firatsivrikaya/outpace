@@ -5,7 +5,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Period, type SaleView, type SourceView, type View } from '../../shared/view.ts';
+import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Period, type Returns, type SaleView, type SourceView, type View } from '../../shared/view.ts';
 import { Ledger } from './Realized.tsx';
 import { Freshness, Signed } from './bits.tsx';
 import { api } from './lib/api.ts';
@@ -34,6 +34,16 @@ interface Props {
 // On a phone only the chosen return column shows; the others hide below the md breakpoint.
 const retClass = (k: Show, show: Show, shows: readonly Show[], reordering = false) =>
   cn('text-right', (k !== show || reordering) && 'hidden md:table-cell', k === show && 'pr-6 md:pr-2', k === shows.at(-1) && 'md:pr-6');
+
+const isCash = (h: HoldingView) => h.unit === 'cash' && h.cls !== 'deposit';
+
+// Since purchase, P&L is the open lots against their cost. Over a period it is what the holding made in it.
+function pnlOf(h: HoldingView, r: Returns, period: Period, ccy: Ccy) {
+  if (period !== 'all') {
+    return returnsIn(r, ccy).ret.gain;
+  }
+  return h.cost.kind === 'cash' ? null : h.value[ccy] - h.cost.basis[ccy];
+}
 
 export const minutesSince = (iso: string | null, now: number) => (iso === null ? null : (now - Date.parse(iso)) / 60_000);
 
@@ -131,6 +141,13 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
             {classes.map((c, ci) => {
               const list = inClass(c);
               const share = list.reduce((a, h) => a + h.value[view.home], 0) / view.value[view.home];
+              const gains = list.flatMap((h) => {
+                const g = pnlOf(h, view.periods[period].holdings[h.id], period, ccy);
+                return g === null ? [] : [g];
+              });
+              const gain = gains.length > 0 ? gains.reduce((a, g) => a + g, 0) : null;
+              const grouped = view.periods[period].classes[c];
+              const measured = grouped && returnsIn(grouped, ccy);
               return (
                 <Fragment key={c}>
                   <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -153,9 +170,11 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                         )}
                       </span>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell" />
+                    <TableCell className="hidden py-2 text-right text-xs font-medium md:table-cell">{gain === null ? '—' : <Signed value={gain} text={f.gain(gain, ccy)} />}</TableCell>
                     {shows.map((k) => (
-                      <TableCell key={k} className={retClass(k, shown, shows, reordering)} />
+                      <TableCell key={k} className={cn(retClass(k, shown, shows, reordering), 'py-2 text-xs font-medium')}>
+                        {!measured || (k === 'ret' && list.every((h) => isCash(h) && h.quote === ccy)) ? '—' : <Signed value={measured[k].ret ?? 0} text={f.pct(measured[k].ret)} />}
+                      </TableCell>
                     ))}
                   </TableRow>
                   {list.map((h, hi) => (
@@ -218,7 +237,7 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
 function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, isOpen, now, lang, ccy, s, f, show, shows, onOpen, onChanged, today, sample }: RowProps) {
   const [updating, setUpdating] = useState(false);
   const [notice, setNotice] = useState('');
-  const cash = h.unit === 'cash' && h.cls !== 'deposit';
+  const cash = isCash(h);
   // Foreign cash shows its pair rate; lira cash and deposits have no price to show.
   const [bid, ask] = h.pair
     ? [f.num(h.pair.bid, 2), f.num(h.pair.ask, 2)]
@@ -236,7 +255,7 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
   const bought = sincePurchase && returnsIn(sincePurchase, ccy);
   const { cost } = h;
   const open = cost.kind === 'cash' ? null : value - cost.basis[ccy];
-  const pnl = period === 'all' ? open : measured.ret.gain;
+  const pnl = pnlOf(h, r, period, ccy);
   const results = (
     [
       [s.detail.gain, open],

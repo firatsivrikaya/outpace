@@ -42,6 +42,8 @@ const CLASS_OF: Record<string, ClassId> = {
   BATS: 'us',
 };
 
+const classOf = (a: Asset): ClassId => CLASS_OF[a.market] ?? 'fx';
+
 const FEES_ROW = { id: 'fees', ticker: 'Fees', label: { en: 'Fees', tr: 'Ücretler' } };
 
 // Only what the ledger touches: the catalog holds thousands of stocks nobody here owns.
@@ -119,6 +121,7 @@ function periodOf(r: ReturnType<typeof buildReport>, { home, byId }: Scene) {
     returns: r.returns,
     benchmarks: r.benchmarks,
     holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])),
+    classes: r.groups,
     moved: r.moved.map((m) => (m.assetId === null ? { ...FEES_ROW, gain: m.gain } : { id: m.assetId, ...tickerOf(byId.get(m.assetId)!, home), gain: m.gain })),
   };
 }
@@ -157,7 +160,7 @@ function holdingOf(h: ReturnType<typeof buildReport>['holdings'][number], scene:
     id: a.id,
     ...tickerOf(a, home),
     names: a.market === 'DEPOSIT' ? { en: a.names.en.split(' · ').slice(1).join(' · '), tr: a.names.tr.split(' · ').slice(1).join(' · ') } : a.names,
-    cls: CLASS_OF[a.market] ?? 'fx',
+    cls: classOf(a),
     unit: a.unit,
     quote: a.quote,
     qty: h.qty,
@@ -207,7 +210,7 @@ export function view(store: MarketDb, ledger: Ledger, profile: Profile, now = Da
   const edits = priceEditsOf(ledger);
   const market = marketOf(store, assets, txns, edits);
   const benchmarks = benchmarksOf(store, ledger, market, home);
-  const reportOf = (p: Period) => buildReport(assets, txns, market, benchmarks, p, today, profile);
+  const reportOf = (p: Period) => buildReport(assets, txns, market, benchmarks, p, today, profile, classOf);
   const latest = reportOf('d');
   const convert = converter(market.fx, home);
   const held = positions(assets, txns, convert, display, market.splits, today, (id) => splitBasis(market.prices.get(id), today));

@@ -172,6 +172,8 @@ export interface PeriodView {
   returns: Returns;
   benchmarks: BenchmarkView[];
   holdings: Record<string, Returns>;
+  // Each asset class, over the holdings it has now.
+  classes: Partial<Record<ClassId, Returns>>;
   moved: { id: string; ticker: string; label?: Names; gain: Money }[];
 }
 
@@ -216,7 +218,7 @@ export interface Order {
   holdings: string[];
 }
 
-export const VIEW_VERSION = 3;
+export const VIEW_VERSION = 4;
 
 export interface View {
   version: number;

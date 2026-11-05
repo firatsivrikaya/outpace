@@ -203,7 +203,7 @@ function report(s: Scenario, period: Period) {
   cache.set(s, known);
   if (!known.has(period)) {
     const { assets, market } = dressed(s);
-    known.set(period, buildReport(assets, s.txns, market, s.benchmarks, period, s.today, PROFILE));
+    known.set(period, buildReport(assets, s.txns, market, s.benchmarks, period, s.today, PROFILE, (a) => a.market));
   }
   return known.get(period)!;
 }
@@ -313,6 +313,9 @@ function everyRate(r: ReturnType<typeof buildReport>) {
   measured('returns', r.returns);
   for (const h of r.holdings) {
     measured(h.assetId, h.returns);
+  }
+  for (const [g, returns] of Object.entries(r.groups)) {
+    measured(`group ${g}`, returns!);
   }
   for (const b of r.benchmarks) {
     for (const field of ['ret', 'retPerYear'] as const) {
@@ -706,7 +709,7 @@ const reportChecks = (runs: number): Check<Scenario>[] => {
     {
       ...common,
       id: 'R1',
-      invariant: 'No return in a report, of any holding, in any period, currency or yardstick, is below -100%, or not a number.',
+      invariant: 'No return in a report, of any holding or group, in any period, currency or yardstick, is below -100%, or not a number.',
       harm: 'A return past a total loss tells the owner something impossible and misranks them against every yardstick.',
       covers: 'buildReport timeWeighted, sinceBought, lotsPerYear, currencyMove, retIn',
       cases: both,

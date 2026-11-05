@@ -34,7 +34,7 @@ const all: Scope = null;
 type Posted = Posting & { entry: string };
 
 // A report asks for the same quantities and values thousands of times over, so each is worked out once.
-const remembered = <Args extends (string | null)[], T>(work: (...args: Args) => T) => {
+const remembered = <Args extends (string | readonly string[] | null)[], T>(work: (...args: Args) => T) => {
   const known = new Map<string, T>();
   return (...args: Args) => {
     const key = args.join('|');
@@ -116,7 +116,7 @@ function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, 
     return (byHolding.get(id) ?? []).reduce((q, p) => (p.day <= day ? q + p.qty * grownBetween(splits, p.day, basis) : q), 0);
   });
 
-  const assetsIn = (scope: Scope) => assets.filter((a) => scope === null || a.id === scope);
+  const assetsIn = (scope: Scope) => assets.filter((a) => scope === null || (typeof scope === 'string' ? a.id === scope : scope.includes(a.id)));
   const valueOf = remembered((scope: Scope, day: Day, ccy: Ccy) =>
     assetsIn(scope).reduce((sum, a) => {
       const q = qtyOn(a.id, day);
@@ -210,17 +210,22 @@ function timeWeighted({ t0, t1, home, valueOf, movesOf, holdingsFromValuedAt, de
   return grown === null ? null : grown - 1;
 }
 
+// Only what has open lots. A cash balance below zero has none: it is a deposit nobody entered, not a purchase.
+const bought = ({ held }: Book, ids: readonly AssetId[]) => ids.filter((id) => (held.get(id)?.lots.length ?? 0) > 0);
+const lotsOf = ({ held }: Book, ids: readonly AssetId[]) => ids.flatMap((id) => held.get(id)?.lots ?? []);
+
 // Since purchase, a holding is what brokers show: the open lots against what they cost.
-function sinceBought({ t1, held, valueOf }: Book, id: AssetId, ccy: Ccy, s: Series) {
-  const lots = held.get(id)?.lots ?? [];
-  const cost = lots.reduce((sum, lot) => sum + lot.qty * lot.shown[ccy] * (at(s, t1).bid / at(s, lot.day).bid), 0);
-  return cost > 0 ? valueOf(id, t1, ccy) / cost - 1 : null;
+function sinceBought(book: Book, ids: readonly AssetId[], ccy: Ccy, s: Series) {
+  const owned = bought(book, ids);
+  const cost = lotsOf(book, owned).reduce((sum, lot) => sum + lot.qty * lot.shown[ccy] * (at(s, book.t1).bid / at(s, lot.day).bid), 0);
+  return cost > 0 ? book.valueOf(owned, book.t1, ccy) / cost - 1 : null;
 }
 
 // As a yearly rate: each open lot is money that went in on its day. Under a year it would be a guess.
-function lotsPerYear({ t1, held, valueOf }: Book, id: AssetId, ccy: Ccy, s: Series) {
-  const flows = (held.get(id)?.lots ?? []).map((lot) => ({ day: lot.day, amount: lot.qty * lot.shown[ccy] }));
-  return inForAYear(flows, t1) ? yearlyReturn(flows, valueOf(id, t1, ccy), t1, s) : null;
+function lotsPerYear(book: Book, ids: readonly AssetId[], ccy: Ccy, s: Series) {
+  const owned = bought(book, ids);
+  const flows = lotsOf(book, owned).map((lot) => ({ day: lot.day, amount: lot.qty * lot.shown[ccy] }));
+  return inForAYear(flows, book.t1) ? yearlyReturn(flows, book.valueOf(owned, book.t1, ccy), book.t1, s) : null;
 }
 
 // Over a window, cash does what its currency did. Chaining it fails: a balance that keeps passing through zero
@@ -233,14 +238,30 @@ function currencyMove({ t0, t1, assets, convert }: Book, id: AssetId, ccy: Ccy, 
   return (convert(1, quote, ccy, t1) * at(s, t0).bid) / (convert(1, quote, ccy, t0) * at(s, t1).bid) - 1;
 }
 
-const windowReturn = (book: Book, id: AssetId, ccy: Ccy, s: Series) => (id.startsWith('CASH:') ? currencyMove(book, id, ccy, s) : timeWeighted(book, id, ccy, s));
+// Cash held together moves as its currencies did, each weighted by what it is worth now. A balance below zero weighs
+// nothing, for the same reason it has no lots.
+function windowReturn(book: Book, ids: readonly AssetId[], ccy: Ccy, s: Series) {
+  if (!ids.every((id) => id.startsWith('CASH:'))) {
+    return timeWeighted(book, ids, ccy, s);
+  }
+  if (ids.length === 1) {
+    return currencyMove(book, ids[0], ccy, s);
+  }
+  const parts = ids.map((id) => ({ move: currencyMove(book, id, ccy, s), worth: book.valueOf(id, book.t1, ccy) })).filter((p) => p.worth > 0);
+  const total = parts.reduce((sum, p) => sum + p.worth, 0);
+  if (total <= 0 || parts.some((p) => p.move === null)) {
+    return null;
+  }
+  return parts.reduce((sum, p) => sum + (p.move ?? 0) * p.worth, 0) / total;
+}
 
 function returnsOf(book: Book, scope: Scope) {
   const { period, t1, home, market, yearLong, reaches, valueOf, flowsOf } = book;
   const measure = (ccy: Ccy, s: Series): Measured => {
     const { gain, worth } = against(book, scope, ccy, s);
     if (scope !== null) {
-      return period === 'all' ? { gain, ret: sinceBought(book, scope, ccy, s), perYear: lotsPerYear(book, scope, ccy, s) } : { gain, ret: windowReturn(book, scope, ccy, s) };
+      const ids = typeof scope === 'string' ? [scope] : scope;
+      return period === 'all' ? { gain, ret: sinceBought(book, ids, ccy, s), perYear: lotsPerYear(book, ids, ccy, s) } : { gain, ret: windowReturn(book, ids, ccy, s) };
     }
     const chained = { gain, ret: timeWeighted(book, scope, ccy, s) };
     if (period !== 'all') {
@@ -260,7 +281,17 @@ const unpricedSymbols = (txns: Txn[], priced: (id: AssetId) => boolean) =>
     .filter((id) => Math.abs(txns.filter((t) => 'asset' in t && t.asset === id).flatMap(expand).reduce((q, p) => (p.account.kind === 'holding' && p.account.of === id ? q + p.qty : q), 0)) >= DUST)
     .map((id) => id.split(':')[1]);
 
-export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchmarks: Benchmark[], period: Period, today: Day, profile: Profile) {
+// `groupOf` sorts the holdings into groups, and each group gets returns of its own.
+export function buildReport<G extends string = never>(
+  assets: Asset[],
+  txns: Txn[],
+  market: Market,
+  benchmarks: Benchmark[],
+  period: Period,
+  today: Day,
+  profile: Profile,
+  groupOf?: (a: Asset) => G,
+) {
   const book = openBook(assets, txns, market, period, today, profile);
   const { t0, t1, firstDay, home, display, yearLong, convert, reaches, quote, hasPrice, qtyOn, valueOf, flowsOf, generalFees } = book;
   const portfolio: Portfolio = {
@@ -293,6 +324,15 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
       };
     });
 
+  const members = new Map<G, AssetId[]>();
+  for (const h of holdings) {
+    const g = groupOf?.(assets.find((a) => a.id === h.assetId)!);
+    if (g !== undefined) {
+      members.set(g, [...(members.get(g) ?? []), h.assetId]);
+    }
+  }
+  const groups = Object.fromEntries([...members].map(([g, ids]) => [g, returnsOf(book, ids)])) as Partial<Record<G, ReturnType<typeof returnsOf>>>;
+
   const moved: { assetId: AssetId | null; gain: Money }[] = assets
     .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf(a.id, home).length > 0))
     .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against(book, a.id, c, FLAT).gain) }));
@@ -309,6 +349,7 @@ export function buildReport(assets: Asset[], txns: Txn[], market: Market, benchm
     returns: returnsOf(book, all),
     benchmarks: benchmarkRows(portfolio, benchmarks),
     holdings,
+    groups,
     moved,
     unpriced: unpricedSymbols(txns, book.priced),
   };

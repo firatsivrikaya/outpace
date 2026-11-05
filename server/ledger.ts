@@ -45,7 +45,8 @@ export interface Posting {
   amount: number;
 }
 
-export type Scope = AssetId | null;
+// One asset, a group of assets, or the whole portfolio.
+export type Scope = AssetId | readonly AssetId[] | null;
 
 // Income and expenses stay inside the portfolio, so a dividend or a fee moves value without being new money. Seen
 // from one asset, its own income and costs are inside and the cash they land in is not.
@@ -53,7 +54,10 @@ export function inside(scope: Scope, account: Account) {
   if (account.kind === 'external') {
     return false;
   }
-  return scope === null || account.of === scope;
+  if (scope === null) {
+    return true;
+  }
+  return typeof scope === 'string' ? account.of === scope : scope.some((id) => id === account.of);
 }
 
 function need(ok: boolean, t: Txn, what: string) {

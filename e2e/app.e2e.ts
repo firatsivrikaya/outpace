@@ -467,6 +467,19 @@ describe('the overview', () => {
     await page.getByRole('columnheader', { name: 'After inflation', exact: true }).waitFor();
   });
 
+  it('gives each asset class its own P&L and return on its row', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('radio', { name: '1M' }).click();
+    const groups = page.getByRole('row').filter({ hasText: 'of portfolio' });
+    await groups.first().waitFor();
+    for (const row of await groups.all()) {
+      const cells = await row.getByRole('cell').allInnerTexts();
+      expect(cells.slice(2).every((c) => c.trim() !== ''), `${cells[0]} has every cell filled`).toBe(true);
+    }
+    const stocks = groups.filter({ hasText: /stocks/i }).first();
+    expect(await stocks.getByRole('cell').nth(3).innerText()).toMatch(/%$/);
+  });
+
   it('keeps the chart when one deposit dwarfs everything before it', async () => {
     await app.post('/entries', { kind: 'deposit', day: new Date().toISOString().slice(0, 10), ccy: 'TRY', amount: 1e9 });
     await open('/');

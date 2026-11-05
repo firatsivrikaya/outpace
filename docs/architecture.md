@@ -30,7 +30,7 @@ If the port is taken, the server exits instead of staying alive with a scheduler
 |---|---|---|
 | `Txn` | `shared/view.ts` | What a person or broker did. It's a `buy`, `sell`, `deposit`, `withdraw`, `convert`, `dividend`, `interest`, `fee` or `depositOpen`, parsed at the boundary by `parseTxn`. |
 | `Posting` | `server/ledger.ts` | One balanced leg of a transaction, on a `holding`, `income`, `expense` or `external` account. Only `expand()` makes them. |
-| `Scope` | `server/ledger.ts` | An `AssetId` for one asset, or `null` for the whole portfolio. `inside()` says which accounts belong to it. |
+| `Scope` | `server/ledger.ts` | An `AssetId` for one asset, a list of them for an asset class, or `null` for the whole portfolio. `inside()` says which accounts belong to it. |
 | `Series` | `server/series.ts` | Dated points read with `at()`. `step` carries the last point forward, and `cpi` interpolates. |
 | `Convert` | `server/money.ts` | Currency conversion at bank sides, always through the home currency. |
 | `Feed` | `server/feeds/feed.ts` | One outside source. It says how long a fetch stays good, how far it may lag, what it still needs, and how to pull. |
@@ -77,9 +77,11 @@ A benchmark exposes three things. `worth` is its shadow, which the ranked list a
 |---|---|---|
 | Total, since purchase, money in for a year on average | `yearlyReturn` | Answers "did my money, moved when I moved it, beat X?" |
 | Total, since purchase, until then | `gainOnMostAtWork`, the gain over the most money ever in | A chain would let small early amounts speak for the rest. |
-| Holding, since purchase | `sinceBought`, open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing. Real trades read far too high. |
-| Holding or total, shorter period | `timeWeighted` | The same reason, and a large deposit otherwise waters down what was already invested. |
-| Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. |
+| Holding or class, since purchase | `sinceBought`, open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing. Real trades read far too high. |
+| Holding, class or total, shorter period | `timeWeighted` | The same reason, and a large deposit otherwise waters down what was already invested. |
+| Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. A class of cash weighs each currency's move by what it's worth now. |
+
+A class is measured over the holdings it has now, as one pot, so its return is never an average of its rows. Since purchase it counts only holdings with open lots, because a cash balance below zero is a missing deposit, not a purchase.
 
 `inForAYear()` decides when a yearly rate may show. It weighs each amount that came in by how long ago it arrived, and it needs that average to reach a year. A long history with most of the money arriving last month doesn't pass. A holding uses the same test on its open lots, and `lotsPerYear()` gives its yearly rate from them. `yearlyReturn()` returns null when no single rate fits, and then the page shows the chained return.
 

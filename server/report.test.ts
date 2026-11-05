@@ -683,3 +683,42 @@ describe('the yearly rate', () => {
     expect(yearlyReturn([flow('2024-01-01', 100), flow('2025-01-01', -230)], -132, d('2026-01-01'), FLAT)).toBeNull();
   });
 });
+
+describe('a group of holdings', () => {
+  const aaa = asset('TEFAS:AAA', 'share');
+  const bbb = asset('TEFAS:BBB', 'share');
+  const flatFx = { USD: series('step', pts([['2026-01-01', 40, 40]])), EUR: flatEur };
+  const cpi = series('cpi', pts([['2026-01-01', 100], ['2026-02-01', 100]]));
+  const prices = new Map([
+    [aaa.id, series('step', pts([['2026-01-01', 100], ['2026-03-01', 120]]))],
+    [bbb.id, series('step', pts([['2026-01-01', 100], ['2026-03-01', 90]]))],
+  ]);
+  const buys = [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100), txn('TEFAS:BBB', '2026-01-02', 'buy', 30, 100)];
+  const report = (period: 'all' | 'm') => buildReport([aaa, bbb], buys, { prices, fx: flatFx, cpi }, [], period, d('2026-03-10'), TR, () => 'fund');
+
+  it('measures the group as one pot, not an average of its rows: 3,900 against 4,000 is -2.5%', () => {
+    expect(report('all').groups.fund?.home.ret).toBeCloseTo(-0.025, 9);
+    expect(report('m').groups.fund?.home.ret).toBeCloseTo(-0.025, 9);
+  });
+
+  it('gains add up to the rows', () => {
+    const r = report('m');
+    expect(r.groups.fund?.home.gain).toBeCloseTo(r.holdings.reduce((sum, h) => sum + h.returns.home.gain, 0), 9);
+  });
+
+  it('moves cash as its currencies did, weighted by what each is worth now', () => {
+    const [lira, dollar] = ['CASH:TRY', 'CASH:USD'].map((id) => CASH_ASSETS.find((a) => a.id === id)!);
+    const fx = { USD: series('step', pts([['2026-01-01', 40, 40], ['2026-03-01', 44, 44]])), EUR: flatEur };
+    const deposit = (ccy: 'TRY' | 'USD', amount: number): Txn => ({ id: String(++n), day: d('2026-01-02'), broker: 'manual', kind: 'deposit', ccy, amount });
+    const r = buildReport([lira, dollar], [deposit('TRY', 4400), deposit('USD', 100)], { prices: new Map([[lira.id, FLAT], [dollar.id, FLAT]]), fx, cpi }, [], 'm', d('2026-03-10'), TR, () => 'fx');
+    expect(r.groups.fx?.home.ret).toBeCloseTo(0.05, 9);
+  });
+
+  it('leaves a cash balance below zero out of the class since purchase: it is a missing deposit, not a buy', () => {
+    const [lira, euro] = ['CASH:TRY', 'CASH:EUR'].map((id) => CASH_ASSETS.find((a) => a.id === id)!);
+    const fx = { USD: series('step', pts([['2026-01-01', 40, 40]])), EUR: series('step', pts([['2026-01-01', 45, 45], ['2026-03-01', 50, 50]])) };
+    const convert: Txn = { id: String(++n), day: d('2026-01-02'), broker: 'manual', kind: 'convert', from: 'TRY', sold: 4500, ccy: 'EUR', bought: 100 };
+    const r = buildReport([lira, euro], [convert], { prices: new Map([[lira.id, FLAT], [euro.id, FLAT]]), fx, cpi }, [], 'all', d('2026-03-10'), TR, () => 'fx');
+    expect(r.groups.fx?.home.ret).toBeCloseTo(r.holdings.find((h) => h.assetId === euro.id)!.returns.home.ret!, 9);
+  });
+});
