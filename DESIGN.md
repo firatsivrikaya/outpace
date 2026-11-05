@@ -232,6 +232,8 @@ The return row stays two across at every width.
 
 **The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding. The page gets 80px bottom padding so it never covers content.
 
+**The Finger Rule.** On a touch screen (`pointer-coarse:`), every button, toggle and tappable label is at least 44px each way. The shared button and toggle sizes carry it, so a new control gets it for free. A mouse keeps the compact 32px and 36px sizes, whatever the width.
+
 **The One Return Column Rule.** Below md, the holdings table shows Asset, Value and one return column. A Return / After inflation toggle in the Holdings card header picks which one.
 
 ## Elevation & Depth

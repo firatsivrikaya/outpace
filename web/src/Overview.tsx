@@ -124,7 +124,7 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
             <Button
               variant="ghost"
               size="icon"
-              className="-my-2 size-8 text-muted-foreground"
+              className="-my-2 size-8 text-muted-foreground pointer-coarse:size-11"
               aria-pressed={masked}
               aria-label={masked ? s.mask.show : s.mask.hide}
               title={masked ? s.mask.show : s.mask.hide}

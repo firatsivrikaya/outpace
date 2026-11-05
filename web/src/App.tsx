@@ -89,7 +89,7 @@ export function App() {
             </ToggleGroup>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-8" aria-label={s.theme.label}>
+                <Button variant="outline" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.theme.label}>
                   <ThemeIcon className="size-4" />
                 </Button>
               </DropdownMenuTrigger>

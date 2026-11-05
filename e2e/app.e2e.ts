@@ -476,6 +476,21 @@ describe('the overview', () => {
     await page.getByRole('columnheader', { name: 'After inflation', exact: true }).waitFor();
   });
 
+  it('gives a finger 44px targets on a touch screen, and keeps the mouse sizes compact', async () => {
+    const sizes = async (touch: boolean) => {
+      const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
+      await phone.goto(`${app.url}/?sample&lang=en`);
+      await phone.getByRole('radio', { name: 'Today' }).waitFor();
+      const smallest = await phone.evaluate<number>(
+        `Math.min(...[...document.querySelectorAll('button, [role=radio]')].flatMap((el) => { const r = el.getBoundingClientRect(); return r.width ? [Math.min(r.width, r.height)] : []; }))`,
+      );
+      await phone.close();
+      return smallest;
+    };
+    expect(await sizes(true)).toBeGreaterThanOrEqual(44);
+    expect(await sizes(false)).toBeLessThan(44);
+  });
+
   it('heads the page and every card, so a screen reader can jump between them', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     await page.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();

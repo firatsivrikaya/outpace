@@ -231,7 +231,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                 <button
                   type="button"
                   aria-pressed={on}
-                  className={`flex h-10 w-full items-center gap-1.5 rounded-md px-1 hover:bg-muted lg:h-7 lg:gap-2 lg:px-1.5 ${on ? 'text-foreground' : 'text-muted-foreground'}`}
+                  className={`flex h-10 w-full items-center gap-1.5 rounded-md px-1 hover:bg-muted pointer-coarse:h-11 lg:h-7 lg:gap-2 lg:px-1.5 ${on ? 'text-foreground' : 'text-muted-foreground'}`}
                   onPointerEnter={() => setFocus(l.id)}
                   onPointerLeave={() => setFocus(null)}
                   onFocus={(e) => focusRow(e, l.id)}

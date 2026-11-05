@@ -108,13 +108,13 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                     <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
                     <TableCell className="pr-4 text-right whitespace-nowrap sm:pr-6">
-                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.edit} onClick={() => {
+                      <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.edit} onClick={() => {
                           setEditing(e);
                           setForm('entry');
                         }}>
                         <Pencil className="size-4 text-muted-foreground" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.tx.remove} onClick={() => remove(e)}>
+                      <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.remove} onClick={() => remove(e)}>
                         <Trash2 className="size-4 text-muted-foreground" />
                       </Button>
                     </TableCell>

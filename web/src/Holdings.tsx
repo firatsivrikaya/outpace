@@ -56,10 +56,10 @@ type Move = (() => void) | undefined;
 function MoveButtons({ up, down, label, s }: { up: Move; down: Move; label: string; s: Strings }) {
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <Button variant="ghost" size="icon" className="size-8 md:size-7" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>
+      <Button variant="ghost" size="icon" className="size-8 md:size-7 pointer-coarse:size-11" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>
         <ArrowUp className="size-4" />
       </Button>
-      <Button variant="ghost" size="icon" className="size-8 md:size-7" disabled={!down} onClick={down} aria-label={s.reorder.down(label)}>
+      <Button variant="ghost" size="icon" className="size-8 md:size-7 pointer-coarse:size-11" disabled={!down} onClick={down} aria-label={s.reorder.down(label)}>
         <ArrowDown className="size-4" />
       </Button>
     </span>

@@ -123,7 +123,7 @@ function Statement({ assets, year, ccy, s, f, open, menu }: { assets: Asset[]; y
     const arrow = <Arrow className={cn('size-3 shrink-0', !on && 'opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100')} />;
     return (
       <TableHead className={className} aria-sort={on ? (sort.down ? 'descending' : 'ascending') : undefined}>
-        <button type="button" className="group inline-flex min-h-11 cursor-pointer items-center gap-1 md:min-h-6" onClick={() => setSort({ key, down: on ? !sort.down : key !== 'ticker' })}>
+        <button type="button" className={cn('group inline-flex min-h-11 cursor-pointer items-center gap-1 md:min-h-6 pointer-coarse:min-w-11', end && 'justify-end')} onClick={() => setSort({ key, down: on ? !sort.down : key !== 'ticker' })}>
           {end && arrow}
           {label}
           {!end && arrow}
@@ -176,7 +176,7 @@ function Statement({ assets, year, ccy, s, f, open, menu }: { assets: Asset[]; y
                 <button
                   type="button"
                   aria-label={s.realized.history(x.ticker)}
-                  className="-my-2 inline-block cursor-pointer py-2 font-medium underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-foreground"
+                  className="-my-2 inline-block cursor-pointer py-2 text-left font-medium underline pointer-coarse:min-w-11 pointer-coarse:py-3 decoration-muted-foreground/40 underline-offset-4 hover:decoration-foreground"
                   onClick={() => open(x.id)}
                 >
                   {x.ticker}
