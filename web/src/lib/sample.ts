@@ -1,6 +1,6 @@
 // A made-up portfolio for ?sample. None of it comes from a real account. It's a small ledger and made-up prices run
 // through the real view(), so the sample can't disagree with the app.
-import { BUILT_IN_ASSETS, DEFAULT_PROFILE, type Asset, type AssetId, type Day, type Txn } from '../../../server/domain.ts';
+import { BUILT_IN_ASSETS, DEFAULT_PROFILE, addDays, todayIn, type Asset, type AssetId, type Txn } from '../../../server/domain.ts';
 import type { Ledger, MarketDb, SourceRow } from '../../../server/db.ts';
 import { closesOf } from '../../../server/feeds/alpaca.ts';
 import { CPI_SERIES, US_CPI_SERIES } from '../../../server/feeds/cpi.ts';
@@ -11,7 +11,6 @@ import { at, series, type Point } from '../../../server/series.ts';
 import { view } from '../../../server/view.ts';
 import type { Ccy, View } from '../../../shared/view.ts';
 
-const DAY = 86_400_000;
 const HISTORY = 1500;
 
 const stock = (id: string, quote: Ccy, en: string, tr: string, priceSeries = id): Asset => {
@@ -71,7 +70,8 @@ const TRADES: [string, number, number][] = [
 const SAMPLE_TARGETS = { fund: 0.3, bist: 0.15, us: 0.3, gold: 0.15, fx: 0.1 };
 
 export function sampleView(now = Date.now()): View {
-  const dayAt = (ago: number) => new Date(now - ago * DAY).toISOString().slice(0, 10) as Day;
+  // Istanbul's day, as the view uses: the UTC day lags it until 03:00.
+  const dayAt = (ago: number) => addDays(todayIn(now), -ago);
   const pointsOf = (today: number, growth: number): Point[] => {
     const days = [...Array(HISTORY).keys()].filter((ago) => ago < 40 || ago % 7 === 0).reverse();
     return days.map((ago) => {

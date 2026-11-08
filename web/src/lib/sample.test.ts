@@ -5,6 +5,12 @@ import { sampleView } from './sample.ts';
 describe('the sample portfolio', () => {
   const view = sampleView(Date.parse('2026-10-31T12:00:00Z'));
 
+  it('has today\'s prices just after midnight in Istanbul, while UTC is still on yesterday', () => {
+    const night = sampleView(Date.parse('2026-11-05T21:30:00Z'));
+    expect(night.today).toBe('2026-11-06');
+    expect(night.periods.d.lastClose).toBeUndefined();
+  });
+
   it('is marked as a sample and prices everything', () => {
     expect(view.sample).toBe(true);
     expect(view.unpriced).toEqual([]);
