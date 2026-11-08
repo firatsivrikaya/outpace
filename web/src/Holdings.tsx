@@ -13,7 +13,7 @@ import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
 import { pick, SHOWS, type Show } from './lib/prefs.ts';
-import { returnsIn } from './lib/returns.ts';
+import { inflationMeasurable, returnsIn } from './lib/returns.ts';
 import { UpdatePanel } from './UpdatePanel.tsx';
 
 interface Props {
@@ -75,8 +75,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
   const unrealized = costed.reduce((sum, gain) => sum + gain, 0);
   const { lastClose } = view.periods[period];
   const during = (label: string) => (period === 'all' ? label : `${label} · ${lastClose ? f.shortDate(lastClose) : s.periodsShort[period]}`);
-  // A day or a week of inflation is too small to tell apart from the return.
-  const shows: readonly Show[] = period === 'd' || period === 'w' ? ['ret'] : SHOWS;
+  const shows: readonly Show[] = inflationMeasurable(period) ? SHOWS : ['ret'];
   const shown = shows.includes(show) ? show : 'ret';
 
   const classes = ordered(

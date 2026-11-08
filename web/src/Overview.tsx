@@ -13,7 +13,7 @@ import { Freshness, Signed, Warning } from './bits.tsx';
 import type { Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
 import { pick, type Show } from './lib/prefs.ts';
-import { benchmarksFor, returnsIn } from './lib/returns.ts';
+import { benchmarksFor, inflationMeasurable, returnsIn } from './lib/returns.ts';
 
 interface CcyToggleProps {
   options: Ccy[];
@@ -107,6 +107,7 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
     .sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))
     .slice(0, MOVES);
   const { inflation: inflationId, money: moneyId, hidden } = benchmarksFor(ccy);
+  const measurable = inflationMeasurable(period);
   const inflation = tot.benchmarks.find((b) => b.id === inflationId);
   const yearly = ret.perYear !== undefined && ret.perYear !== null;
   const shown = yearly ? ret.perYear! : ret.ret;
@@ -158,14 +159,16 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
           <Signed value={shown ?? 0} text={f.pct(shown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
           <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.inTotal(f.gain(ret.gain, ccy)) : f.gain(ret.gain, ccy)}</p>
         </div>
-        <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : tot.lastClose ? `${s.cols.real} · ${f.shortDate(tot.lastClose)}` : s.cols.real}</p>
-          <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
-          <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(ccy === 'USD', yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
-        </div>
+        {measurable && (
+          <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
+            <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : s.cols.real}</p>
+            <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
+            <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(ccy === 'USD', yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
+          </div>
+        )}
       </section>
 
-      <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id))} value={view.value[ccy]} ccy={ccy} lang={lang} s={s} f={f} />
+      <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id) && (measurable || b.id !== inflationId))} value={view.value[ccy]} ccy={ccy} lang={lang} s={s} f={f} />
 
       {period !== 'all' && moves.length > 0 && (
         <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
@@ -200,7 +203,7 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
         </Warning>
       )}
 
-      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={inflationId} moneyId={moneyId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
+      {tot.chart && <Chart chart={tot.chart} ccy={ccy} inflationId={measurable ? inflationId : null} moneyId={moneyId} names={Object.fromEntries(tot.benchmarks.map((b) => [b.id, b.names]))} lang={lang} s={s} f={f} />}
 
       <Risks risks={view.risks} s={s} f={f} />
 

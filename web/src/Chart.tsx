@@ -45,7 +45,8 @@ interface Line {
 interface Props {
   chart: ChartView;
   ccy: Ccy;
-  inflationId: string;
+  // Null over a period too short for inflation to mean anything.
+  inflationId: string | null;
   moneyId: string;
   names: Record<string, Names>;
   lang: Lang;
@@ -89,7 +90,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
     const gain = (points: number[]) => points.map((v, i) => v - data.invested[i]).slice(start);
     return [
       { id: 'value', name: s.chart.value, color: 'var(--foreground)', points: gain(data.value), strong: true },
-      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap((id): Line[] => (data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: gain(data.benchmarks[id]) }] : [])),
+      ...[inflationId, 'spx', 'ndx', 'gold', 'usd', 'bist', moneyId].flatMap((id): Line[] => (id && data.benchmarks[id] ? [{ id, name: names[id]?.[lang] ?? id, color: COLORS[id], points: gain(data.benchmarks[id]) }] : [])),
     ];
   }, [chart, ccy, start, inflationId, moneyId, names, lang, s]);
 

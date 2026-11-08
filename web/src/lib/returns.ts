@@ -1,4 +1,7 @@
-import type { Ccy, Returns } from '../../../shared/view.ts';
+import type { Ccy, Period, Returns } from '../../../shared/view.ts';
+
+// A day or a week of inflation is too small to tell apart from the return, so those periods leave it out everywhere.
+export const inflationMeasurable = (p: Period) => p !== 'd' && p !== 'w';
 
 export const returnsIn = (r: Returns, ccy: Ccy) => (ccy === 'USD' ? { ret: r.usd, real: r.realUsd } : { ret: r.home, real: r.real });
 

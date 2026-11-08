@@ -72,14 +72,15 @@ const SAMPLE_TARGETS = { fund: 0.3, bist: 0.15, us: 0.3, gold: 0.15, fx: 0.1 };
 export function sampleView(now = Date.now()): View {
   // Istanbul's day, as the view uses: the UTC day lags it until 03:00.
   const dayAt = (ago: number) => addDays(todayIn(now), -ago);
-  const pointsOf = (today: number, growth: number): Point[] => {
+  // Prices wobble from day to day. Inflation doesn't, or a single day would show percent-sized inflation.
+  const pointsOf = (today: number, growth: number, smooth: boolean): Point[] => {
     const days = [...Array(HISTORY).keys()].filter((ago) => ago < 40 || ago % 7 === 0).reverse();
     return days.map((ago) => {
-      const wobble = ago === 0 ? 1 : 1 + 0.02 * Math.sin(ago / 17 + today);
+      const wobble = ago === 0 || smooth ? 1 : 1 + 0.02 * Math.sin(ago / 17 + today);
       return { day: dayAt(ago), bid: (today / (1 + growth) ** (ago / 365)) * wobble };
     });
   };
-  const points = new Map(MARKET.map(([id, today, growth]) => [id, pointsOf(today, growth)]));
+  const points = new Map(MARKET.map(([id, today, growth]) => [id, pointsOf(today, growth, id === CPI_SERIES || id === US_CPI_SERIES)]));
   const rows: Partial<Record<string, Partial<SourceRow>>> = {
     bist: { asOf: dayAt(1), error: 'No answer' },
     tefas: { asOf: dayAt(1) },

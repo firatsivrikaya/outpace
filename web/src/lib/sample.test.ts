@@ -11,6 +11,11 @@ describe('the sample portfolio', () => {
     expect(night.periods.d.lastClose).toBeUndefined();
   });
 
+  it('keeps inflation steady, so a week of it is a fraction of a percent', () => {
+    const week = view.periods.w.benchmarks.find((b) => b.id === 'cpi')!.ret.TRY!;
+    expect(Math.abs(week)).toBeLessThan(0.01);
+  });
+
   it('is marked as a sample and prices everything', () => {
     expect(view.sample).toBe(true);
     expect(view.unpriced).toEqual([]);

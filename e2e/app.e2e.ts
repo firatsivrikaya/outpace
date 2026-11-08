@@ -498,6 +498,20 @@ describe('the overview', () => {
     await page.getByRole('heading', { level: 2, name: 'Realized P&L' }).waitFor();
   });
 
+  it('leaves inflation out of Today and 1W, and brings it back from 1M', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    const race = page.getByRole('table').filter({ hasText: 'You’d have' });
+    for (const period of ['Today', '1W']) {
+      await page.getByRole('radio', { name: period }).click();
+      await race.waitFor();
+      expect(await race.getByText('Turkish inflation').count(), period).toBe(0);
+      expect(await page.getByText('After inflation', { exact: true }).count(), period).toBe(0);
+    }
+    await page.getByRole('radio', { name: '1M' }).click();
+    await race.getByText('Turkish inflation').waitFor();
+    await page.getByText('After inflation', { exact: true }).first().waitFor();
+  });
+
   it('gives each asset class its own P&L and return on its row', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     await page.getByRole('radio', { name: '1M' }).click();
