@@ -498,6 +498,15 @@ describe('the overview', () => {
     await page.getByRole('heading', { level: 2, name: 'Realized P&L' }).waitFor();
   });
 
+  it('says why Unrealized P&L differs from the gain at the top, on Since purchase only', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    const note = page.getByText(/^On what you still hold\./);
+    await page.getByRole('radio', { name: 'Since purchase' }).click();
+    await note.waitFor();
+    await page.getByRole('radio', { name: '1M' }).click();
+    await note.waitFor({ state: 'detached' });
+  });
+
   it('leaves inflation out of Today and 1W, and brings it back from 1M', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     const race = page.getByRole('table').filter({ hasText: 'You’d have' });

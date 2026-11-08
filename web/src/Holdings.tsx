@@ -122,6 +122,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
             <dd className="text-xl font-semibold tracking-tight">
               <Signed value={unrealized} text={f.gain(unrealized, ccy)} />
             </dd>
+            {period === 'all' && <dd className="mt-1 text-xs text-muted-foreground">{s.detail.heldOnly}</dd>}
           </dl>
         )}
         <Table className="tabular-nums">
