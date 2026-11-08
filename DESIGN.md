@@ -228,6 +228,8 @@ The order on the page, top to bottom:
 The return row stays two across at every width.
 
 ### Named Rules
+**The Spoken Verdict Rule.** The race opens with one muted sentence that says what the table shows: how many options you're ahead of, and the names of those ahead of you, in the table's order.
+
 **The Verdict First Rule.** The returns and the ranked list sit directly under the total, above everything else, at every width.
 
 **The Phone Bottom Nav Rule.** Below md, the nav is a fixed bottom bar with a top border, small text and safe-area padding. The page gets 80px bottom padding so it never covers content.

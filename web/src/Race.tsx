@@ -22,13 +22,18 @@ export function Race({ benchmarks, value, ccy, lang, s, f }: Props) {
     return null;
   }
   const rows = [...others, { id: 'you', name: s.chart.value, worth: value }].sort((a, b) => b.worth - a.worth);
+  const behind = rows.filter((r) => r.id !== 'you' && r.worth > value).map((r) => r.name);
+  const verdict = s.race.verdict(others.length - behind.length, others.length, new Intl.ListFormat(lang).format(behind));
   return (
     <section className="max-w-xl space-y-1">
       <h2 className="text-sm font-medium">{s.race.title}</h2>
+      <p className="text-sm text-muted-foreground">{verdict}</p>
       <Table className="tabular-nums">
         <TableHeader>
           <TableRow className="text-xs hover:bg-transparent">
-            <TableHead className="pl-2" />
+            <TableHead className="pl-2">
+              <span className="sr-only">{s.race.option}</span>
+            </TableHead>
             <TableHead className="text-right font-normal text-muted-foreground">{s.race.have}</TableHead>
             <TableHead className="pr-2 text-right font-normal text-muted-foreground">{s.race.gap}</TableHead>
           </TableRow>

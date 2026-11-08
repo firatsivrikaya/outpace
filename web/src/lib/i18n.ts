@@ -77,7 +77,14 @@ const tr = {
     sum: 'Hedeflerin toplamı 100 olmalı. Hepsini boş bırakmak hedefleri kaldırır.',
     saved: 'Kaydedildi.',
   },
-  race: { title: 'Tüm paranız buraya gitseydi', have: 'Bugün olurdu', gap: 'Sizin farkınız' },
+  race: {
+    title: 'Tüm paranız buraya gitseydi',
+    have: 'Bugün olurdu',
+    gap: 'Sizin farkınız',
+    option: 'Seçenek',
+    verdict: (ahead: number, n: number, behind: string) =>
+      ahead === n ? `${n} seçeneğin hepsinin önündesiniz.` : ahead === 0 ? `${n} seçeneğin hepsinin gerisindesiniz.` : `${n} seçeneğin ${ahead} tanesinin önündesiniz. Geride kaldığınız: ${behind}.`,
+  },
   realized: {
     title: 'Gerçekleşen Kâr/Zarar',
     note: 'Sattıklarınızdan ne kazandığınız veya kaybettiğiniz. Maliyet, en eski alışlarınızdan başlayarak o hisselerin size mal olduğu tutardır. Komisyonlar hariçtir.',
@@ -261,7 +268,14 @@ const en: typeof tr = {
     sum: 'Targets must add up to 100. Leaving them all empty removes them.',
     saved: 'Saved.',
   },
-  race: { title: 'If all your money had gone into', have: 'You’d have', gap: 'You vs it' },
+  race: {
+    title: 'If all your money had gone into',
+    have: 'You’d have',
+    gap: 'You vs it',
+    option: 'Option',
+    verdict: (ahead: number, n: number, behind: string) =>
+      ahead === n ? `You’re ahead of all ${n}.` : ahead === 0 ? `You’re behind all ${n}.` : `You’re ahead of ${ahead} of ${n}. Behind ${behind}.`,
+  },
   realized: {
     title: 'Realized P&L',
     note: 'What you made or lost on what you sold. Cost basis is what those shares cost you, counting your oldest buys first. Fees aren’t included.',

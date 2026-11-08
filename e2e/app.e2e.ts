@@ -498,6 +498,20 @@ describe('the overview', () => {
     await page.getByRole('heading', { level: 2, name: 'Realized P&L' }).waitFor();
   });
 
+  it('says the race verdict in words, and it agrees with the table', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('radio', { name: 'Since purchase' }).click();
+    const race = page.getByRole('table').filter({ hasText: 'You’d have' });
+    const names = (await race.getByRole('row').allInnerTexts()).slice(1).map((r) => r.split('\t')[0].trim());
+    const you = names.indexOf('Your portfolio');
+    const verdict = await page.getByText(/^You’re (ahead|behind)/).innerText();
+    expect(verdict).toContain(`ahead of ${names.length - 1 - you} of ${names.length - 1}`);
+    for (const name of names.slice(0, you)) {
+      expect(verdict).toContain(name);
+    }
+    await race.getByRole('columnheader', { name: 'Option' }).waitFor();
+  });
+
   it('says why Unrealized P&L differs from the gain at the top, on Since purchase only', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     const note = page.getByText(/^On what you still hold\./);
