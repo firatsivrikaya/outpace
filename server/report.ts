@@ -31,6 +31,18 @@ export function windowOf(period: Period, today: Day, txns: Txn[]): { t0: Day; t1
 
 const all: Scope = null;
 
+// Crypto and gold have a price every day, weekends included, and cash and deposits change by the calendar, so none
+// of them says whether today's prices have arrived.
+const EVERY_DAY = new Set(['CRYPTO', 'GOLD', 'CASH', 'DEPOSIT']);
+
+// Until a day's first price arrives, and over a weekend, today looks like yesterday. Today then shows the move of
+// the last day that had prices, as brokers do before the open.
+function lastPricedDay(assets: Asset[], postings: Posting[], market: Market, today: Day) {
+  const held = (id: AssetId) => postings.reduce((q, p) => (p.account.kind === 'holding' && p.account.of === id && p.day <= today ? q + p.qty : q), 0) >= DUST;
+  const days = assets.filter((a) => !EVERY_DAY.has(a.market) && held(a.id)).map((a) => pricedDay(market.prices.get(a.id)!, today));
+  return days.reduce((last, day) => (day > last ? day : last), days.length > 0 ? days[0] : today);
+}
+
 type Posted = Posting & { entry: string };
 
 // A report asks for the same quantities and values thousands of times over, so each is worked out once.
@@ -87,12 +99,13 @@ const inForAYear = (flows: Flow[], t1: Day) => {
 type Book = ReturnType<typeof openBook>;
 
 function openBook(assets: Asset[], txns: Txn[], market: Market, period: Period, today: Day, { home, display }: Profile) {
-  const { t0, t1 } = windowOf(period, today, txns);
+  const { t0: start, t1 } = windowOf(period, today, txns);
   const convert = converter(market.fx, home);
   // A holding with no price at all stays out of everything, the money that bought it included, or it reads as a loss.
   const priced = (id: AssetId) => (market.prices.get(id)?.points[0]?.day ?? '9999') <= t1;
   const counted = txns.filter((t) => !('asset' in t) || !t.asset || priced(t.asset));
   const postings = counted.flatMap((t) => expand(t).map((p) => ({ ...p, entry: t.id })));
+  const t0 = period === 'd' ? addDays(lastPricedDay(assets.filter((a) => priced(a.id)), postings, market, t1), -1) : start;
   const inWindow = postings.filter((p) => p.day > t0 && p.day <= t1);
   // Before a price history starts, as with a fund older than TEFAS's five years, its first price is the best known.
   const quote = (a: Asset, day: Day) => {

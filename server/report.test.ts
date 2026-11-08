@@ -722,3 +722,32 @@ describe('a group of holdings', () => {
     expect(r.groups.fx?.home.ret).toBeCloseTo(r.holdings.find((h) => h.assetId === euro.id)!.returns.home.ret!, 9);
   });
 });
+
+describe('Today before the day has a price', () => {
+  const fund = asset('TEFAS:AAA', 'share');
+  const coin = { ...asset('CRYPTO:BTC', 'share'), quote: 'TRY' as const };
+  const flatFx = { USD: series('step', pts([['2026-01-01', 40, 40]])), EUR: flatEur };
+  const cpi = series('cpi', pts([['2026-01-01', 100], ['2026-02-01', 100]]));
+  const buys = [txn('TEFAS:AAA', '2026-01-02', 'buy', 10, 100), txn('CRYPTO:BTC', '2026-01-02', 'buy', 1, 100)];
+  const fundPrices = series('step', pts([['2026-01-01', 100], ['2026-03-05', 100], ['2026-03-06', 110]]));
+  const report = (today: string, coinPrices = series('step', pts([['2026-01-01', 100]]))) =>
+    buildReport([fund, coin], buys, { prices: new Map([[fund.id, fundPrices], [coin.id, coinPrices]]), fx: flatFx, cpi }, [], 'd', d(today), TR);
+
+  it('shows the last priced day’s move, not a flat zero', () => {
+    const r = report('2026-03-07');
+    expect(r.t0).toBe('2026-03-05');
+    expect(r.holdings.find((h) => h.assetId === fund.id)!.returns.home.ret).toBeCloseTo(0.1, 9);
+  });
+
+  it('is plain today once the day has a price', () => {
+    expect(report('2026-03-06').t0).toBe('2026-03-05');
+  });
+
+  it('isn’t moved by crypto or gold, which have a price every day', () => {
+    const daily = series('step', pts([['2026-01-01', 100], ['2026-03-08', 120]]));
+    expect(report('2026-03-08', daily).t0).toBe('2026-03-05');
+    const gold = asset('GOLD:GAUTRY', 'g');
+    const withGold = buildReport([fund, gold], [buys[0], txn('GOLD:GAUTRY', '2026-01-02', 'buy', 1, 100)], { prices: new Map([[fund.id, fundPrices], [gold.id, daily]]), fx: flatFx, cpi }, [], 'd', d('2026-03-08'), TR);
+    expect(withGold.t0).toBe('2026-03-05');
+  });
+});

@@ -83,6 +83,8 @@ A benchmark exposes three things. `worth` is its shadow, which the ranked list a
 
 A class is measured over the holdings it has now, as one pot, so its return is never an average of its rows. Since purchase it counts only holdings with open lots, because a cash balance below zero is a missing deposit, not a purchase.
 
+Today is measured from the day before the last day a held stock or fund has a price (`lastPricedDay()`), so it never reads a flat zero overnight or over a weekend. Crypto, gold, cash and deposits don't count, because they have a price every day, weekends included. The view carries that day as `lastClose` when it isn't today, and the labels name it.
+
 `inForAYear()` decides when a yearly rate may show. It weighs each amount that came in by how long ago it arrived, and it needs that average to reach a year. A long history with most of the money arriving last month doesn't pass. A holding uses the same test on its open lots, and `lotsPerYear()` gives its yearly rate from them. `yearlyReturn()` returns null when no single rate fits, and then the page shows the chained return.
 
 The total's `ret` is `timeWeighted()` in every period, except on Since purchase before the year is up. Once the year is up, `ret` stays chained and `perYear` carries the yearly rate, and the page shows `perYear` when it isn't null. `v1 / worth − 1` was the first form. It divides by what's left, so taking out three quarters of a portfolio turned a true 20% into 200%.

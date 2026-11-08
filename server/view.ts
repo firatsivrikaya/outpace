@@ -1,6 +1,6 @@
 import type { Benchmark } from './benchmarks.ts';
 import type { Ledger, MarketDb } from './db.ts';
-import { BUILT_IN_ASSETS, CREATED_ON_USE, US_MARKETS, inEach, todayIn, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
+import { BUILT_IN_ASSETS, CREATED_ON_USE, US_MARKETS, addDays, inEach, todayIn, type Asset, type AssetId, type Ccy, type Day, type Period, type Profile, type Txn } from './domain.ts';
 import { DOLLAR_MONEY_MARKET, closesOf, dividendsOf, quotes, splitsOf } from './feeds/alpaca.ts';
 import { BIST_100 } from './feeds/bist.ts';
 import { CPI_SERIES, US_CPI_SERIES } from './feeds/cpi.ts';
@@ -115,9 +115,11 @@ const tickerOf = (a: Asset, home: Ccy) => ({
   ...(a.market === 'DEPOSIT' ? { label: { en: a.names.en.split(' · ')[0], tr: a.names.tr.split(' · ')[0] } } : {}),
 });
 
-function periodOf(r: ReturnType<typeof buildReport>, { home, byId }: Scene) {
+function periodOf(r: ReturnType<typeof buildReport>, { home, byId, today }: Scene) {
+  const closed = addDays(r.t0, 1);
   return {
     ...(r.chart ? { chart: r.chart } : {}),
+    ...(r.period === 'd' && closed !== today ? { lastClose: closed } : {}),
     returns: r.returns,
     benchmarks: r.benchmarks,
     holdings: Object.fromEntries(r.holdings.map((h) => [h.assetId, h.returns])),

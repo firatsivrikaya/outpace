@@ -154,12 +154,12 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
 
       <section className="grid grid-cols-2 gap-x-4">
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.perYear : s.cols.ret}</p>
+          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.perYear : tot.lastClose ? `${s.cols.ret} · ${f.shortDate(tot.lastClose)}` : s.cols.ret}</p>
           <Signed value={shown ?? 0} text={f.pct(shown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
           <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.inTotal(f.gain(ret.gain, ccy)) : f.gain(ret.gain, ccy)}</p>
         </div>
         <div className="min-w-0 border-t py-3 pr-2 sm:pr-4">
-          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : s.cols.real}</p>
+          <p className="truncate text-xs text-muted-foreground">{yearly ? s.chart.realPerYear : tot.lastClose ? `${s.cols.real} · ${f.shortDate(tot.lastClose)}` : s.cols.real}</p>
           <Signed value={realShown ?? 0} text={f.pct(realShown)} className="text-xl font-semibold tracking-tight sm:text-2xl" />
           <p className="truncate text-xs text-muted-foreground">{inflation ? s.inflation(ccy === 'USD', yearly ? s.chart.aYear(f.pct(inflationShown, false)) : f.pct(inflationShown, false)) : ''}</p>
         </div>

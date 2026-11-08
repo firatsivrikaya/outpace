@@ -169,6 +169,8 @@ export interface AllocationView {
 export interface PeriodView {
   // Absent for a window too short to draw.
   chart?: ChartView;
+  // Set on Today while no price has arrived for today: the move shown is this day's.
+  lastClose?: string;
   returns: Returns;
   benchmarks: BenchmarkView[];
   holdings: Record<string, Returns>;

@@ -73,7 +73,8 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
 
   const costed = view.holdings.flatMap((h) => (h.cost.kind === 'cash' ? [] : [h.value[ccy] - h.cost.basis[ccy]]));
   const unrealized = costed.reduce((sum, gain) => sum + gain, 0);
-  const during = (label: string) => (period === 'all' ? label : `${label} · ${s.periodsShort[period]}`);
+  const { lastClose } = view.periods[period];
+  const during = (label: string) => (period === 'all' ? label : `${label} · ${lastClose ? f.shortDate(lastClose) : s.periodsShort[period]}`);
   // A day or a week of inflation is too small to tell apart from the return.
   const shows: readonly Show[] = period === 'd' || period === 'w' ? ['ret'] : SHOWS;
   const shown = shows.includes(show) ? show : 'ret';
