@@ -173,7 +173,7 @@ A neutral gray scale with three semantic hues (green, red, amber) that never app
 - **Card** (card, card-dark). Same as the page in light. One step lighter (0.18) in dark so cards separate.
 - **Muted** (muted, muted-dark). Asset-class group rows (at 50%), row hover and the open row, the active nav button, the You row in the ranked list.
 - **Muted Foreground** (muted-foreground, muted-foreground-dark). Secondary text, subtitles, column heads, timestamps. Darkened to 0.52 in light and lightened to 0.72 in dark, from the shadcn defaults, for legibility at 12px. Also the gray "waiting" dot at 50% opacity.
-- **Border / Input** (border, input and dark versions). Every hairline, meaning card edges, table rows, outline buttons and toggles, and a chart line that's off. In dark these are white at 10% and 15%.
+- **Border / Input** (border, input and dark versions). Every hairline, meaning card edges, table rows, outline buttons and toggles. In dark these are white at 10% and 15%.
 - **Ring** (ring, ring-dark). Focus rings, at 50% opacity, 3px.
 
 ### Named Rules
@@ -296,7 +296,7 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 - A ticker, or the asset menu, opens its History in the same card. It shows the name, Realized P&L, Bought, Sold and Still held, then a fixed newest-first ledger with Held after on every row. It doesn't sort, because each row follows from the one below it. Buy is green and Sell is red, on the owner's request, the one place these colours mark a side and not a result. A balance change stays neutral. Balance changes appear here and not in the statement, so the statement's rows still add up to Total. Focus moves to the heading and back to the asset menu, so it never falls off the page.
 
 ### Gain chart
-- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls. The list sits to the right from lg, and in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and draws as a hairline in the border colour. Those are the only two states.
+- Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls. The list sits to the right from lg, and in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and isn't drawn. Hovering its name draws it as a preview. Those are the only two states. The caption under the chart is one line. On a phone the list sits below the plot, so a tapped day also shows the portfolio's gain beside the date.
 - The portfolio is the heavy line in the foreground colour, and every line is a gain: value less the money put in, so zero is break-even and a deposit doesn't move a line. Higher is better. A chart of the portfolio minus each alternative was tried and read as the alternative falling, so each line stays the thing it names. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Four lines start off.
 
 ### Update panel

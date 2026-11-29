@@ -115,7 +115,7 @@ const tr = {
   chart: {
     title: 'Paranız ne kazandırdı',
     value: 'Portföyünüz',
-    note: 'Kalın çizgi paranızın gerçekte kazandırdığı. Diğer her çizgi, paranız aynı günlerde oraya gitseydi ne kazandıracağı. Yukarısı daha iyi. Paranız geldiğinde başlar. 1H ve 1A günlük, daha uzun dönemler haftalık noktalardır. Bir ada basarak çizgisini açıp kapatın.',
+    note: 'Kalın çizgi sizin kazancınız. Diğer her çizgi, paranızın orada ne kazandıracağı.',
     perYear: 'Yıllık getiri',
     aYear: (pct: string) => `yılda ${pct}`,
     moved: 'En çok değişenler',
@@ -307,7 +307,7 @@ const en: typeof tr = {
   chart: {
     title: 'What your money made',
     value: 'Your portfolio',
-    note: 'The heavy line is what your money really made. Each other line is what it would have made there, on the same days. Higher is better. It starts when your money arrived. 1W and 1M plot each day, longer periods each week. Click a name to turn its line on or off.',
+    note: 'The heavy line is your gain. Each other line is what your money would have made there.',
     perYear: 'Return a year',
     aYear: (pct: string) => `${pct} a year`,
     moved: 'What moved',

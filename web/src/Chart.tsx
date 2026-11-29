@@ -101,7 +101,6 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
     storage.set(OFF_KEY, JSON.stringify(next));
   };
   const lit = lines.filter((l) => !off.has(l.id));
-  const stroke = (l: Line) => (off.has(l.id) && focus !== l.id ? 'var(--border)' : l.color);
   const fade = (l: Line) => (focus && focus !== l.id ? 0.15 : 1);
 
   const every = [0, ...(lit.length > 0 ? lit : lines).flatMap((l) => l.points)];
@@ -149,7 +148,15 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium">{s.chart.title}</h2>
-        <p className="text-xs text-muted-foreground tabular-nums">{f.date(days[day])}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {f.date(days[day])}
+          {at !== null && lit[0]?.strong && (
+            <span className="lg:hidden">
+              {' · '}
+              <Signed value={lit[0].points[at]} text={f.gain(lit[0].points[at], ccy)} />
+            </span>
+          )}
+        </p>
       </div>
       <div className="grid gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,1fr)_15rem]">
         <div ref={box} className="min-w-0" style={{ height: HEIGHT }}>
@@ -185,20 +192,20 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
                 </text>
               ))}
               <g clipPath={`url(#${CSS.escape(plot)})`}>
-                {[...lines].sort((a, b) => Number(!off.has(a.id)) - Number(!off.has(b.id)) || Number(a.id === focus) - Number(b.id === focus)).map((l) => (
+                {[...lit, ...lines.filter((l) => off.has(l.id) && l.id === focus)].sort((a, b) => Number(a.id === focus) - Number(b.id === focus)).map((l) => (
                   <path
                     key={l.id}
                     d={pathOf(l.points)}
                     fill="none"
-                    stroke={stroke(l)}
+                    stroke={l.color}
                     opacity={fade(l)}
-                    strokeWidth={l.id === focus ? 3 : l.strong ? 2.5 : off.has(l.id) ? 1 : 2}
+                    strokeWidth={l.id === focus ? 3 : l.strong ? 2.5 : 2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     className="transition-opacity"
                   />
                 ))}
-                {lines.map((l) => (
+                {lit.map((l) => (
                   <path
                     key={l.id}
                     d={pathOf(l.points)}

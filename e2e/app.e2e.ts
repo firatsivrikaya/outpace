@@ -544,6 +544,19 @@ describe('the overview', () => {
     expect(marker).toMatch(new RegExp(`^${tickers.length} price`));
   });
 
+  it('draws only the lines that are on, and previews an off one while its name is hovered', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('radio', { name: 'Since purchase' }).click();
+    await page.getByRole('img', { name: /What your money made/ }).waitFor();
+    const drawn = () => page.locator('svg[role=img] g[clip-path] path:not([stroke="transparent"])').count();
+    const on = await page.locator('section', { hasText: 'The heavy line' }).locator('button[aria-pressed=true]').count();
+    expect(await drawn()).toBe(on);
+    await page.getByRole('button', { name: 'Gold', pressed: false }).hover();
+    await expect.poll(drawn).toBe(on + 1);
+    await page.mouse.move(0, 0);
+    await expect.poll(drawn).toBe(on);
+  });
+
   it('gives each asset class its own P&L and return on its row', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     await page.getByRole('radio', { name: '1M' }).click();
