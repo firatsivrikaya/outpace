@@ -97,6 +97,8 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
   if (view.holdings.length === 0 && view.unpriced.length === 0 && view.realized.assets.length === 0) {
     return <Empty s={s} go={go} />;
   }
+  const held = view.holdings.filter((h) => troubled.some((x) => x.id === h.source));
+  const oldest = troubled.flatMap((x) => (x.asOf ? [x.asOf] : [])).sort()[0];
   const reporting = view.sources.filter((src) => src.asOf !== null || src.error);
   const late = reporting.filter((src) => src.state !== 'live');
   const { ret, real } = returnsIn(tot.returns, ccy);
@@ -139,6 +141,7 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
             {other && `${f.money(view.value[other], other)} · `}
             {s.paidTotal(f.money(view.value[ccy] - returnsIn(view.periods.all.returns, ccy).ret.gain, ccy))}
           </p>
+          {held.length > 0 && oldest && <Freshness state={troubled.some((x) => x.state === 'failed') ? 'failed' : 'stale'} label={s.oldPrices(held.length, f.shortDate(oldest))} className="mt-1" />}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <CcyToggle options={view.display} value={ccy} onChange={setCcy} f={f} label={s.ccyLabel} />

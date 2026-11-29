@@ -41,6 +41,7 @@ const tr = {
   asOf: (date: string) => `${date} itibarıyla`,
   total: 'Toplam değer',
   paidTotal: (v: string) => `Yatırılan para ${v}`,
+  oldPrices: (n: number, date: string) => `${n} fiyat ${date} tarihli`,
   allSources: 'Tüm fiyat kaynakları',
   suspect: (name: string, price: string, kept: string) => `${name} için gelen ${price} fiyatı çok farklı görünüyor. Sonraki fiyatlar doğrulayana kadar ${kept} kullanılıyor.`,
   // Turkish calls the lira TL; other currencies keep their code.
@@ -233,6 +234,7 @@ const en: typeof tr = {
   asOf: (date: string) => `As of ${date}`,
   total: 'Total value',
   paidTotal: (v: string) => `Money put in ${v}`,
+  oldPrices: (n: number, date: string) => (n === 1 ? `1 price from ${date}` : `${n} prices from ${date}`),
   allSources: 'All price sources',
   suspect: (name: string, price: string, kept: string) => `${name}'s new price of ${price} looks wrong. Using ${kept} until later prices confirm it.`,
   inflation: (dollars: boolean, p: string) => `${dollars ? 'US inflation' : 'Inflation'} ${p}`,

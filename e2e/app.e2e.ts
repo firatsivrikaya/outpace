@@ -535,6 +535,15 @@ describe('the overview', () => {
     await page.getByText('After inflation', { exact: true }).first().waitFor();
   });
 
+  it('says by the total how many held prices are old, matching the warning', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    const marker = await page.getByText(/^\d+ prices? from /).innerText();
+    const warned = await page.getByRole('alert').filter({ hasText: /not answering|prices are from/ }).innerText();
+    const tickers = warned.split('\n').flatMap((line) => line.slice(line.lastIndexOf('.') + 1).split(',').map((t) => t.trim()).filter(Boolean));
+    expect(tickers.length).toBeGreaterThan(0);
+    expect(marker).toMatch(new RegExp(`^${tickers.length} price`));
+  });
+
   it('gives each asset class its own P&L and return on its row', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     await page.getByRole('radio', { name: '1M' }).click();

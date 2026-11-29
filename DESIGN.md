@@ -307,6 +307,7 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.
+- When a source that prices something held is behind, one dot sits under the total too, saying how many held prices are old and from when (2 prices from 7 Nov). The warning further down names them.
 
 ### Offline line
 - One full-width line under the top bar on the warning background, in the same place as the server-down line, saying when the numbers are from. It leaves by itself once the server answers.
