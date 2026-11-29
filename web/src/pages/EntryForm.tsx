@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -77,7 +77,8 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
     setAsset(null);
   };
 
-  useEffect(() => {
+  // Before paint, so an edit never shows its title over the blank form.
+  useLayoutEffect(() => {
     if (!editing) {
       // Leaving an edit must not carry its date or settings into the next entry.
       setKind('buy');
