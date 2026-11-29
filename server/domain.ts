@@ -104,13 +104,31 @@ const toDay = (d: Date) => d.toISOString().slice(0, 10) as Day;
 const utc = (day: Day) => new Date(`${day}T00:00:00Z`);
 
 export const dayOfMs = (ms: number) => toDay(new Date(ms));
-export const msOfDay = (day: Day) => utc(day).getTime();
 
-export function addDays(day: Day, n: number) {
-  const d = utc(day);
-  d.setUTCDate(d.getUTCDate() + n);
-  return toDay(d);
-}
+// A report steps through the same few thousand days many times over, and Date round trips dominated its time.
+const DAY_MS = 86_400_000;
+const numbers = new Map<string, number>();
+const days = new Map<number, Day>();
+const numberOf = (day: Day) => {
+  let n = numbers.get(day);
+  if (n === undefined) {
+    n = utc(day).getTime() / DAY_MS;
+    numbers.set(day, n);
+  }
+  return n;
+};
+const dayOfNumber = (n: number) => {
+  let day = days.get(n);
+  if (day === undefined) {
+    day = toDay(new Date(n * DAY_MS));
+    days.set(n, day);
+  }
+  return day;
+};
+
+export const msOfDay = (day: Day) => numberOf(day) * DAY_MS;
+
+export const addDays = (day: Day, n: number) => dayOfNumber(numberOf(day) + n);
 
 // Clamps to the month's last day, so a month before 31 March is 28 or 29 February.
 export function addMonths(day: Day, n: number) {
@@ -126,10 +144,16 @@ const ISTANBUL = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' 
 export const todayIn = (ms = Date.now()) => ISTANBUL.format(new Date(ms)) as Day;
 
 // Months since year 0 as a real number: the 1st of a month is a whole number and each day adds an even share.
+const positions = new Map<string, number>();
 export function monthPos(day: Day) {
-  const d = utc(day);
-  const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-  return d.getUTCFullYear() * 12 + d.getUTCMonth() + (d.getUTCDate() - 1) / days;
+  let pos = positions.get(day);
+  if (pos === undefined) {
+    const d = utc(day);
+    const length = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    pos = d.getUTCFullYear() * 12 + d.getUTCMonth() + (d.getUTCDate() - 1) / length;
+    positions.set(day, pos);
+  }
+  return pos;
 }
 
 const num = (v: unknown, what: string) => {

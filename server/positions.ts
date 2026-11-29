@@ -14,10 +14,10 @@ const FOREVER = '9999-12-31' as Day;
 
 // New shares per old on each ex-date. Entries keep the quantities traded and prices stay raw, so the holding
 // grows here on the day the price drops.
-export type Splits = Map<AssetId, Point[]>;
-export const grownBy = (splits: Point[] | undefined, from: Day, to: Day) =>
+export type Splits = Map<AssetId, readonly Point[]>;
+export const grownBy = (splits: readonly Point[] | undefined, from: Day, to: Day) =>
   (splits ?? []).reduce((k, s) => (s.day > from && s.day <= to ? k * s.bid : k), 1);
-export const grownBetween = (splits: Point[] | undefined, from: Day, to: Day) => grownBy(splits, from, to) / grownBy(splits, to, from);
+export const grownBetween = (splits: readonly Point[] | undefined, from: Day, to: Day) => grownBy(splits, from, to) / grownBy(splits, to, from);
 
 // A split counts from the first price after it. New York opens hours after Istanbul's day starts, and doubling the
 // shares against the old price would double the value until then.

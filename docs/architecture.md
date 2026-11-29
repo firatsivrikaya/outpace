@@ -117,7 +117,7 @@ Node runs one thread, and `node:sqlite` is synchronous, so a request never sees 
 
 `scheduler()` in `server/schedule.ts` never overlaps itself. A pass starts a minute after the last one ends, or at once after a new, edited or removed entry, a set balance, or a price correction set or cleared. Saving the order, limits, targets or screen choices doesn't start one. A write during a pass sets a flag, and one more pass follows. Feeds in a pass run in parallel, but they write different series.
 
-The scheduler writes most market prices. `fetchPrices()` in `server/schedule.ts` is the one exception. `GET /api/v1/price` and `POST /api/v1/balance` call it when a form asks for a price nothing has stored yet. Writes are keyed by series and day, so it can't clash with a pass. API handlers also add an asset to `market.db` the first time a TEFAS or BIST code is used. Only API handlers write to the ledger.
+The scheduler writes most market prices. `fetchPrices()` in `server/schedule.ts` is the one exception. `GET /api/v1/price` and `POST /api/v1/balance` call it when a form asks for a price nothing has stored yet. Writes are keyed by series and day, so it can't clash with a pass. API handlers also add an asset to `market.db` the first time a TEFAS or BIST code is used. Only API handlers write to the ledger. The market store keeps each price series in memory after its first read, frozen, and drops it when `putPoints` writes that series, so a view reads the database only for what changed.
 
 ## Consistency and failure
 

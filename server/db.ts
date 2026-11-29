@@ -83,6 +83,8 @@ export function openMarket(path: string) {
   const db = open(path, MARKET_SCHEMA);
   const upsertPoint = db.prepare('INSERT OR REPLACE INTO points (series, day, bid, ask) VALUES (?, ?, ?, ?)');
   const strikesThisRun = new Map<string, number>();
+  // Every view reads every series, and only putPoints changes one.
+  const read = new Map<string, readonly Point[]>();
 
   return {
     backup: (to: string) => void db.prepare('VACUUM INTO ?').run(to),
@@ -111,15 +113,21 @@ export function openMarket(path: string) {
       );
     },
 
-    points(series: string): Point[] {
-      return (db.prepare('SELECT day, bid, ask FROM points WHERE series = ? ORDER BY day').all(series) as Row[]).map((r) => ({
-        day: parseDay(String(r.day)),
-        bid: Number(r.bid),
-        ...(r.ask === null ? {} : { ask: Number(r.ask) }),
-      }));
+    points(series: string): readonly Point[] {
+      let points = read.get(series);
+      if (!points) {
+        points = Object.freeze((db.prepare('SELECT day, bid, ask FROM points WHERE series = ? ORDER BY day').all(series) as Row[]).map((r) => Object.freeze({
+          day: parseDay(String(r.day)),
+          bid: Number(r.bid),
+          ...(r.ask === null ? {} : { ask: Number(r.ask) }),
+        })));
+        read.set(series, points);
+      }
+      return points;
     },
 
-    putPoints(series: string, points: Point[]) {
+    putPoints(series: string, points: readonly Point[]) {
+      read.delete(series);
       inOneGo(db, () => {
         for (const p of points) {
           upsertPoint.run(series, p.day, p.bid, p.ask ?? null);

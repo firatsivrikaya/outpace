@@ -20,7 +20,7 @@ export const fxOf = (store: MarketDb) => ({ USD: series('step', store.points(FX_
 type LiraRates = ReturnType<typeof fxOf>;
 
 // A source's prices with the user's corrections on the days they made them, so the next published price takes over.
-function corrected(points: Point[], edits: Edits, limit: number, splits: Point[] = []): Series {
+function corrected(points: readonly Point[], edits: Edits, limit: number, splits: readonly Point[] = []): Series {
   const source = screened(series('step', points.filter((p) => edits[p.day] === undefined)), limit, splits);
   return { ...series('step', [...source.points, ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]), ...(source.held ? { held: source.held } : {}) };
 }

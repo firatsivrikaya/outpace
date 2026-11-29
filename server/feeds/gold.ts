@@ -39,7 +39,7 @@ export async function* klinePages(fetchFn: typeof fetch, pair: string, from: Day
 
 // A gold product in lira: the ounce in dollars at each day's USD/TRY bid, per gram of the pure gold it holds. This
 // is its gold content, not a dealer's price, so it has no spread.
-export function goldSeries(id: string, xau: Point[], usdtry: Series): Series {
+export function goldSeries(id: string, xau: readonly Point[], usdtry: Series): Series {
   const first = usdtry.points[0]?.day;
   const pure = PURE_GRAMS[id];
   return series(

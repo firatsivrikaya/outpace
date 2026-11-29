@@ -29,7 +29,7 @@ export function parseCpi(html: string): Point[] {
 
 // The index starts at 100 on the table's first row, so a table that starts later is on another base. Keeping what
 // is stored means scaling the new points to meet it.
-function onSameBase(points: Point[], stored: Point[]) {
+function onSameBase(points: readonly Point[], stored: readonly Point[]) {
   if (stored.length === 0) {
     return points;
   }

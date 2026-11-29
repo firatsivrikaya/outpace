@@ -10,7 +10,7 @@ export interface Point {
 // geometrically between them.
 export interface Series {
   mode: 'step' | 'cpi';
-  points: Point[];
+  points: readonly Point[];
   // The newest price, when it looks wrong and is being kept out until later prices confirm it.
   held?: Point;
 }
@@ -22,7 +22,7 @@ const apart = (a: number, b: number) => Math.max(a / b, b / a) - 1;
 
 // A source's typo would otherwise go straight into every total. A jump past the limit is dropped unless the prices after
 // it agree: a real move stays, and one bad day doesn't. A split is a jump everyone expects, so it's taken out first.
-export function screened(s: Series, limit: number, splits: Point[] = []): Series {
+export function screened(s: Series, limit: number, splits: readonly Point[] = []): Series {
   const kept: Point[] = [];
   let held: Point | undefined;
   s.points.forEach((p, i) => {
@@ -53,13 +53,13 @@ interface Quote {
 
 export const FLAT: Series = { mode: 'step', points: [{ day: '0001-01-01' as Day, bid: 1 }] };
 
-export const series = (mode: Series['mode'], points: Point[]): Series => ({
+export const series = (mode: Series['mode'], points: readonly Point[]): Series => ({
   mode,
   points: [...points].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
 });
 
 // Index of the last point on or before the day, or -1.
-function floor(points: Point[], day: Day) {
+function floor(points: readonly Point[], day: Day) {
   let lo = 0;
   let hi = points.length - 1;
   let found = -1;
@@ -97,7 +97,7 @@ export function at(s: Series, day: Day): Quote {
 // What a holder who reinvests every dividend has, as an index: on each ex-date the dividend buys more at that
 // day's close. Closes and dividends are both per share and unadjusted; a split's ratio (new shares per old)
 // carries the index across the day the price is cut.
-export function totalReturn(closes: Point[], dividends: Point[], splits: Point[] = []): Series {
+export function totalReturn(closes: readonly Point[], dividends: readonly Point[], splits: readonly Point[] = []): Series {
   const paid = new Map(dividends.map((d) => [d.day, d.bid]));
   const split = new Map(splits.map((s) => [s.day, s.bid]));
   const sorted = [...closes].sort((a, b) => (a.day < b.day ? -1 : 1));
