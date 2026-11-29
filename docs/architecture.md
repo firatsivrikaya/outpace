@@ -176,7 +176,7 @@ Switching period, currency or column needs no request.
 | Check | What it does |
 |---|---|
 | `npm test` | 320 unit tests with Vitest. |
-| `npm run test:e2e` | 43 browser tests, driving the real app in Chromium on made-up data with fake feeds. |
+| `npm run test:e2e` | Browser tests, driving the real app in Chromium on made-up data with fake feeds. Files run in parallel on one build from `e2e/build.ts`, and each test gets its own server from `e2e/app.ts`. |
 | `npm run verify:money` | `scripts/verify-invariants.ts` checks the money invariants on generated ledgers. A return never goes below -100%, and postings balance. |
 | `node --no-warnings scripts/verify-invariants-mutants.ts` | Breaks each guarantee in a throwaway copy of the code, and expects the check that guards it to go red. |
 | `npm run verify:app` | `.claude/skills/verify-outpace/scripts/verify.ts` drives every feature in a real browser, in both languages, at desktop and phone width. |

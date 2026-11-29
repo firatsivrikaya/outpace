@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { FUND, buyFund, open, entry, openEntry, app, page } from './harness.ts';
+
+describe('transactions', () => {
+  const pick = async (kind: string) => {
+    await open('/transactions');
+    await openEntry();
+    await entry().getByLabel('Type').selectOption(kind);
+    await entry().getByPlaceholder('Ticker or name').fill('AAA');
+    await entry().getByRole('button', { name: /AAA.*TEFAS/ }).first().click();
+  };
+
+  it('fills in a held price, shows the total, and adds the entry', async () => {
+    await pick('buy');
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
+    await entry().getByLabel('Quantity').fill('10');
+    await entry().getByText(/^Total/).waitFor();
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByRole('status').waitFor();
+    expect((await app.holding(FUND))?.qty).toBe(110);
+  });
+
+  it('looks up the price for something not held, on the chosen day', async () => {
+    await open('/transactions');
+    await openEntry();
+    await entry().getByLabel('Date').fill('2026-03-02');
+    await entry().getByPlaceholder('Ticker or name').fill('BBB');
+    await entry().getByRole('button', { name: /BBB.*TEFAS/ }).first().click();
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
+    const march = await entry().getByLabel('Unit price').inputValue();
+    await entry().getByLabel('Date').fill('2026-10-01');
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe(march);
+  });
+
+  it('keeps a price the user typed when the date changes', async () => {
+    await pick('buy');
+    await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
+    await entry().getByLabel('Unit price').fill('9');
+    await entry().getByLabel('Date').fill('2026-03-02');
+    await page.waitForTimeout(300);
+    expect(await entry().getByLabel('Unit price').inputValue()).toBe('9');
+  });
+
+  it('keeps a decimal quantity through a Turkish edit', async () => {
+    await app.post('/entries', buyFund(1.234, '2026-02-02'));
+    await open('/transactions', 'tr');
+    await page.getByRole('row', { name: /1,234/ }).getByRole('button', { name: 'Düzenle' }).click();
+    await expect.poll(() => entry().getByLabel('Miktar').inputValue()).toBe('1,234');
+    await entry().getByRole('button', { name: 'Kaydet' }).click();
+    await entry().getByText('Değişiklik kaydedildi.').waitFor();
+    expect((await app.holding(FUND))?.qty).toBeCloseTo(101.234, 6);
+  });
+
+  it('refuses to sell more than was held', async () => {
+    await pick('sell');
+    await entry().getByLabel('Quantity').fill('500');
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByText("so you can't sell 500").waitFor();
+    expect(await app.entries()).toHaveLength(2);
+  });
+
+  it('sells everything with Sell all', async () => {
+    await pick('sell');
+    await entry().getByRole('button', { name: 'Sell all' }).click();
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByRole('status').waitFor();
+    expect(await app.holding(FUND)).toBeUndefined();
+  });
+
+  it('edits an entry, and Cancel leaves nothing behind in the form', async () => {
+    await open('/transactions');
+    await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();
+    await page.getByText('Edit transaction').waitFor();
+    expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
+    await entry().getByRole('button', { name: 'Cancel' }).click();
+    await openEntry();
+    expect(await entry().getByLabel('Date').inputValue()).not.toBe('2026-01-05');
+
+    await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();
+    await entry().getByLabel('Quantity').fill('120');
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByText('Changes saved.').waitFor();
+    expect((await app.holding(FUND))?.qty).toBe(120);
+  });
+
+  it('counts the sale being edited in Sell all', async () => {
+    await app.post('/entries', { ...buyFund(5, '2026-02-02'), kind: 'sell' });
+    await open('/transactions');
+    await page.getByRole('row', { name: /Sell/ }).getByRole('button', { name: 'Edit' }).click();
+    await entry().getByRole('button', { name: 'Sell all' }).click();
+    expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
+  });
+
+  it('refuses to delete a buy a sale depends on', async () => {
+    await app.post('/entries', { ...buyFund(50, '2026-02-02'), kind: 'sell' });
+    await open('/transactions');
+    page.on('dialog', (d) => void d.accept());
+    await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Remove' }).click();
+    await page.getByText('too little').waitFor();
+    expect(await app.entries()).toHaveLength(3);
+  });
+});

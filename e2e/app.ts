@@ -1,4 +1,4 @@
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer, type AddressInfo } from 'node:net';
@@ -16,22 +16,16 @@ function freePort() {
   });
 }
 
+// A production build in a new temporary folder. The caller removes it.
+export function buildWeb() {
+  const dir = mkdtempSync(join(tmpdir(), 'outpace-web-'));
+  execFileSync('npx', ['vite', 'build', '--outDir', join(dir, 'dist'), '--emptyOutDir', '--logLevel', 'error'], {
+    cwd: ROOT,
+    env: { ...process.env, NODE_ENV: 'production' },
+  });
+  return dir;
+}
 let built = '';
-export const removeBuild = () => rmSync(built, { recursive: true, force: true });
-
-const buildOnce = (() => {
-  let dir = '';
-  return () => {
-    if (!dir) {
-      dir = mkdtempSync(join(tmpdir(), 'outpace-web-'));
-      execFileSync('npx', ['vite', 'build', '--outDir', join(dir, 'dist'), '--emptyOutDir', '--logLevel', 'error'], { cwd: ROOT,
-        env: { ...process.env, NODE_ENV: 'production' },
-      });
-      built = dir;
-    }
-    return dir;
-  };
-})();
 
 export interface App {
   url: string;
@@ -42,8 +36,7 @@ export interface App {
 }
 
 // A throwaway server on its own empty data folder, with made-up prices. Each test gets its own.
-export async function startApp(): Promise<App> {
-  const web = buildOnce();
+export async function startApp(web = (built ||= buildWeb())): Promise<App> {
   const data = mkdtempSync(join(tmpdir(), 'outpace-data-'));
   const port = await freePort();
   const server = spawn('node', ['--import', join(ROOT, 'e2e/fake-fetch.ts'), join(ROOT, 'server/index.ts')], {
