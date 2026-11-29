@@ -122,8 +122,8 @@ export function addMonths(day: Day, n: number) {
 }
 
 // Prices and bank rates are Istanbul's, so "today" is the date there.
-export const todayIn = (ms = Date.now()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(ms)) as Day;
+const ISTANBUL = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' });
+export const todayIn = (ms = Date.now()) => ISTANBUL.format(new Date(ms)) as Day;
 
 // Months since year 0 as a real number: the 1st of a month is a whole number and each day adds an even share.
 export function monthPos(day: Day) {
