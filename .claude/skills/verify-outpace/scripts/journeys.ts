@@ -121,7 +121,7 @@ async function emptyLedger(c: Ctx) {
   });
 }
 
-const race = (c: Ctx) => c.page.locator('section', { hasText: c.s.race.title });
+const race = (c: Ctx) => c.page.locator('section', { hasText: c.s.race.have });
 
 async function raceRows(c: Ctx) {
   const rows = race(c).locator('tbody tr');
@@ -192,12 +192,12 @@ const chartDate = (c: Ctx) => c.page.locator('section', { hasText: c.s.chart.not
 
 async function chartJourney(c: Ctx) {
   const { page, s, screen } = c;
-  const portfolio = () => legend(c, 'S&P 500');
+  const portfolio = () => legend(c, 'Nasdaq 100');
   await c.step('draws-and-names-its-lines', async () => {
     await c.open('/', 'sample');
     await chart(c).waitFor();
     const label = await chart(c).getAttribute('aria-label');
-    assert.ok(label?.includes('S&P 500'), label ?? 'no label');
+    assert.ok(label?.includes('Nasdaq 100'), label ?? 'no label');
     assert.ok((await page.locator('svg[role=img] path').count()) >= 4);
   });
   await c.step('starts-with-what-fits', async () => {
@@ -231,15 +231,15 @@ async function chartJourney(c: Ctx) {
       await until(() => chartDate(c).innerText(), (d) => d === today, 'the date after Escape');
     });
     await c.step('hovering-a-name-fades-the-rest', async () => {
-      await legend(c, 'S&P 500').hover();
+      await legend(c, 'Nasdaq 100').hover();
       await until(() => page.locator('svg[role=img] path[opacity="0.15"]').count(), (n) => n > 0, 'faded lines');
       await page.mouse.move(0, 0);
     });
   }
   await c.step('a-name-turns-its-line-on-and-it-stays', async () => {
-    const gold = legend(c, c.lang === 'tr' ? 'Altın' : 'Gold');
+    const gold = legend(c, 'BIST 100');
     await c.hit(gold);
-    await until(() => gold.getAttribute('aria-pressed'), (v) => v === 'true', 'gold on');
+    await until(() => gold.getAttribute('aria-pressed'), (v) => v === 'true', 'BIST on');
     await page.reload();
     await chart(c).waitFor();
     assert.equal(await gold.getAttribute('aria-pressed'), 'true');

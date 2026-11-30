@@ -80,7 +80,7 @@ describe('the overview', () => {
     await expect.poll(() => portfolio.textContent()).not.toBe(today);
     expect(await portfolio.getAttribute('aria-pressed')).toBe('true');
 
-    const gold = touch.getByRole('button', { name: 'Gold' });
+    const gold = touch.getByRole('button', { name: 'BIST 100' });
     await gold.tap();
     await expect.poll(() => gold.getAttribute('aria-pressed')).toBe('true');
     expect(await touch.locator('svg[role=img] path[opacity]:not([opacity="1"])').count()).toBe(0);

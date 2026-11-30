@@ -79,7 +79,14 @@ const tr = {
     saved: 'Kaydedildi.',
   },
   race: {
-    title: 'Tüm paranız buraya gitseydi',
+    // Today has no race: a day's moves would rank the options by noise.
+    title: {
+      w: 'Paranız bir hafta önce buraya gitseydi',
+      m: 'Paranız bir ay önce buraya gitseydi',
+      ytd: 'Paranız yıl başında buraya gitseydi',
+      y: 'Paranız bir yıl önce buraya gitseydi',
+      all: 'Tüm paranız buraya gitseydi',
+    } as Record<Exclude<Period, 'd'>, string>,
     have: 'Bugün olurdu',
     gap: 'Sizin farkınız',
     option: 'Seçenek',
@@ -271,7 +278,13 @@ const en: typeof tr = {
     saved: 'Saved.',
   },
   race: {
-    title: 'If all your money had gone into',
+    title: {
+      w: 'If a week ago your money had gone into',
+      m: 'If a month ago your money had gone into',
+      ytd: 'If at the start of the year your money had gone into',
+      y: 'If a year ago your money had gone into',
+      all: 'If all your money had gone into',
+    },
     have: 'You’d have',
     gap: 'You vs it',
     option: 'Option',

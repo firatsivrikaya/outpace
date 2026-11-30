@@ -22,7 +22,6 @@ const COLORS: Record<string, string> = {
   usmoney: 'var(--series-6)',
   usd: 'var(--series-7)',
 };
-const OFF_AT_FIRST = ['gold', 'usd', 'bist', 'deposit', 'usmoney'];
 const OFF_KEY = 'chartOff';
 
 function savedOff(): string[] | null {
@@ -94,7 +93,8 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
     ];
   }, [chart, ccy, start, inflationId, moneyId, names, lang, s]);
 
-  const off = new Set(picked ?? OFF_AT_FIRST);
+  // Until the owner picks, show what the race says: inflation and every option that beat the portfolio.
+  const off = new Set(picked ?? lines.filter((l) => !l.strong && l.id !== inflationId && l.points[l.points.length - 1] <= lines[0].points[lines[0].points.length - 1]).map((l) => l.id));
   const toggle = (id: string) => {
     const next = off.has(id) ? [...off].filter((x) => x !== id) : [...off, id];
     setPicked(next);
@@ -266,7 +266,7 @@ export function Chart({ chart, ccy, inflationId, moneyId, names, lang, s, f }: P
           })}
         </ul>
       </div>
-      <p className="text-xs text-muted-foreground">{s.chart.note}</p>
+      <p className="text-xs text-pretty text-muted-foreground">{s.chart.note}</p>
     </section>
   );
 }

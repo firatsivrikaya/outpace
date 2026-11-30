@@ -52,12 +52,12 @@ describe('the overview', () => {
 
   it('shows a value only for lines that are on', async () => {
     await page.goto(`${app.url}/?sample`);
-    const gold = page.getByRole('button', { name: 'Gold' });
-    await gold.waitFor();
-    expect(await gold.textContent()).toBe('Gold');
-    await gold.click();
-    expect(await gold.getAttribute('aria-pressed')).toBe('true');
-    expect(await gold.textContent()).toMatch(/Gold.*₺/);
+    const bist = page.getByRole('button', { name: 'BIST 100' });
+    await bist.waitFor();
+    expect(await bist.textContent()).toBe('BIST 100');
+    await bist.click();
+    expect(await bist.getAttribute('aria-pressed')).toBe('true');
+    expect(await bist.textContent()).toMatch(/BIST 100.*₺/);
   });
 
   it('turns a line off by clicking it, and remembers', async () => {

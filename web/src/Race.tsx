@@ -1,5 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { BenchmarkView, Ccy } from '../../shared/view.ts';
+import type { BenchmarkView, Ccy, Period } from '../../shared/view.ts';
 import { Signed } from './bits.tsx';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
@@ -8,12 +8,13 @@ interface Props {
   benchmarks: BenchmarkView[];
   value: number;
   ccy: Ccy;
+  period: Exclude<Period, 'd'>;
   lang: Lang;
   s: Strings;
   f: Format;
 }
 
-export function Race({ benchmarks, value, ccy, lang, s, f }: Props) {
+export function Race({ benchmarks, value, ccy, period, lang, s, f }: Props) {
   const others = benchmarks.flatMap((b) => {
     const worth = b.worth[ccy];
     return worth === null ? [] : [{ id: b.id, name: b.names[lang], worth }];
@@ -26,7 +27,7 @@ export function Race({ benchmarks, value, ccy, lang, s, f }: Props) {
   const verdict = s.race.verdict(others.length - behind.length, others.length, new Intl.ListFormat(lang).format(behind));
   return (
     <section className="max-w-xl space-y-1">
-      <h2 className="text-sm font-medium">{s.race.title}</h2>
+      <h2 className="text-sm font-medium">{s.race.title[period]}</h2>
       <p className="text-sm text-muted-foreground">{verdict}</p>
       <Table className="tabular-nums">
         <TableHeader>

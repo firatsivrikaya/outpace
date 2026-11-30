@@ -23,6 +23,25 @@ describe('the overview', () => {
     await race.getByRole('columnheader', { name: 'Option' }).waitFor();
   });
 
+  it('starts the chart with inflation and every option the race says beat you', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('radio', { name: 'Since purchase' }).click();
+    const race = page.getByRole('table').filter({ hasText: 'You’d have' });
+    const names = (await race.getByRole('row').allInnerTexts()).slice(1).map((r) => r.split('\t')[0].trim());
+    const ahead = names.slice(0, names.indexOf('Your portfolio'));
+    const legend = page.locator('section', { hasText: 'The heavy line' });
+    const on = (await legend.locator('button[aria-pressed=true]').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+    expect(on.sort()).toEqual(['Your portfolio', 'Turkish inflation', ...ahead].sort());
+  });
+
+  it('names the race’s period, and leaves it out on Today', async () => {
+    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.getByRole('radio', { name: '1M' }).click();
+    await page.getByRole('heading', { name: 'If a month ago your money had gone into' }).waitFor();
+    await page.getByRole('radio', { name: 'Today' }).click();
+    await expect.poll(() => page.getByRole('table').filter({ hasText: 'You’d have' }).count()).toBe(0);
+  });
+
   it('says why Unrealized P&L differs from the gain at the top, on Since purchase only', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     const note = page.getByText(/^On what you still hold\./);
@@ -35,12 +54,12 @@ describe('the overview', () => {
   it('leaves inflation out of Today and 1W, and brings it back from 1M', async () => {
     await page.goto(`${app.url}/?sample&lang=en`);
     const race = page.getByRole('table').filter({ hasText: 'You’d have' });
-    for (const period of ['Today', '1W']) {
-      await page.getByRole('radio', { name: period }).click();
-      await race.waitFor();
-      expect(await race.getByText('Turkish inflation').count(), period).toBe(0);
-      expect(await page.getByText('After inflation', { exact: true }).count(), period).toBe(0);
-    }
+    await page.getByRole('radio', { name: 'Today' }).click();
+    await expect.poll(() => page.getByText('After inflation', { exact: true }).count()).toBe(0);
+    await page.getByRole('radio', { name: '1W' }).click();
+    await race.waitFor();
+    expect(await race.getByText('Turkish inflation').count()).toBe(0);
+    expect(await page.getByText('After inflation', { exact: true }).count()).toBe(0);
     await page.getByRole('radio', { name: '1M' }).click();
     await race.getByText('Turkish inflation').waitFor();
     await page.getByText('After inflation', { exact: true }).first().waitFor();
@@ -62,7 +81,7 @@ describe('the overview', () => {
     const drawn = () => page.locator('svg[role=img] g[clip-path] path:not([stroke="transparent"])').count();
     const on = await page.locator('section', { hasText: 'The heavy line' }).locator('button[aria-pressed=true]').count();
     expect(await drawn()).toBe(on);
-    await page.getByRole('button', { name: 'Gold', pressed: false }).hover();
+    await page.getByRole('button', { name: 'BIST 100', pressed: false }).hover();
     await expect.poll(drawn).toBe(on + 1);
     await page.mouse.move(0, 0);
     await expect.poll(drawn).toBe(on);

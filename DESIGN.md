@@ -228,7 +228,7 @@ The order on the page, top to bottom:
 The return row stays two across at every width.
 
 ### Named Rules
-**The Spoken Verdict Rule.** The race opens with one muted sentence that says what the table shows: how many options you're ahead of, and the names of those ahead of you, in the table's order.
+**The Spoken Verdict Rule.** The race opens with one muted sentence that says what the table shows: how many options you're ahead of, and the names of those ahead of you, in the table's order. Its heading names when the money would have gone in (a month ago, at the start of the year). Today has no race, because one day's moves would rank the options by noise.
 
 **The Verdict First Rule.** The returns and the ranked list sit directly under the total, above everything else, at every width.
 
@@ -297,7 +297,7 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 
 ### Gain chart
 - Hand-drawn SVG beside one list of lines, which is also its legend, its readout and its controls. The list sits to the right from lg, and in two columns below. A line that's on has a line key in its colour, foreground text and its value on the day under the pointer. A line that's off keeps its key's shape in faded gray, with muted text and no value, and isn't drawn. Hovering its name draws it as a preview. Those are the only two states. The caption under the chart is one line. On a phone the list sits below the plot, so a tapped day also shows the portfolio's gain beside the date.
-- The portfolio is the heavy line in the foreground colour, and every line is a gain: value less the money put in, so zero is break-even and a deposit doesn't move a line. Higher is better. A chart of the portfolio minus each alternative was tried and read as the alternative falling, so each line stays the thing it names. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Four lines start off.
+- The portfolio is the heavy line in the foreground colour, and every line is a gain: value less the money put in, so zero is break-even and a deposit doesn't move a line. Higher is better. A chart of the portfolio minus each alternative was tried and read as the alternative falling, so each line stays the thing it names. The chart starts once a tenth of the money has gone in. Hovering a line or its row fades the others, and clicking either switches it. Until the owner switches one, the chart starts with what the race says: the portfolio, inflation, and every option that beat it.
 
 ### Update panel
 - A cash or fund row, once opened, has an outline **Update** button. It opens a panel inside the row, separated by a hairline, never a dialog. Funds choose **What I hold** or **Price**, and cash goes straight to its balance. A date, the value, what the ledger records for that date (the number Save replaces), a plain-sentence preview, then Save and Cancel. Price corrections list below with Undo.
