@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, clearPrice, editEntry, removeEntry, setBalance, setPrice } from './entries.ts';
+import { addEntry, clearPrice, editEntry, heldOn, removeEntry, setBalance, setPrice } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
 import { priceOn } from './pricing.ts';
-import type { Asset, AssetId } from './domain.ts';
+import type { Asset, AssetId, Day } from './domain.ts';
 import { splitsOf } from './feeds/alpaca.ts';
 
 const stock: Asset = { id: 'NASDAQ:ABC' as AssetId, market: 'NASDAQ', symbol: 'ABC', quote: 'USD', unit: 'share', names: { en: 'ABC', tr: 'ABC' }, priceSeries: 'ALPACA:ABC' };
@@ -39,6 +39,22 @@ describe('adding a sale', () => {
     market.putPoints(splitsOf('ABC'), [{ day: '2026-01-20' as never, bid: 10 }]);
     addEntry(market, ledger, trade('sell', '2026-02-02', 20), 'b');
     expect(ledger.transactions()).toHaveLength(2);
+  });
+});
+
+describe('adding up fractional shares', () => {
+  // Made-up 9-decimal quantities whose float sum misses by 1.8e-15.
+  const buys = [0.000273923, 4.603822585, 1.446186277, 1.052754617, 3.646853309, 2.663571521];
+
+  it('reads a full sale as exactly 0, and a later buy as exactly what was bought', () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(stock);
+    buys.forEach((qty, i) => addEntry(market, ledger, trade('buy', `2026-01-0${i + 1}`, qty), `b${i}`));
+    addEntry(market, ledger, trade('sell', '2026-02-02', 13.413462232), 's');
+    expect(Object.is(heldOn(market, ledger.transactions(), stock.id, '2026-02-02' as Day), 0)).toBe(true);
+    addEntry(market, ledger, trade('buy', '2026-03-02', 13), 'c');
+    expect(heldOn(market, ledger.transactions(), stock.id, '2026-03-02' as Day)).toBe(13);
   });
 });
 

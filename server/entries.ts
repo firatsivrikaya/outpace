@@ -2,7 +2,7 @@ import type { Ledger, MarketDb } from './db.ts';
 import { BALANCE, BUILT_IN_ASSETS, addMonths, CREATED_ON_USE, cashOf, parseAssetId, parseCcy, parseDay, parseTxn, todayIn, type AssetId, type Day, type Txn } from './domain.ts';
 import { asList, asObject, asText } from './feeds/feed.ts';
 import { expand } from './ledger.ts';
-import { DUST, grownBy } from './positions.ts';
+import { DUST, exactQty, grownBy } from './positions.ts';
 import { fundSeries, priceEditsOf, splitsFor } from './pricing.ts';
 import { DEFAULT_LIMITS } from './risks.ts';
 import { at } from './series.ts';
@@ -42,9 +42,9 @@ export function clearPrice(ledger: Ledger, body: Record<string, unknown>) {
 export function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) {
   const [m, symbol] = asset.split(':');
   const splits = splitsFor(market, m, symbol);
-  return txns
-    .flatMap(expand)
-    .reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === asset ? q + p.qty * grownBy(splits, p.day, day) : q), 0);
+  return exactQty(
+    txns.flatMap(expand).reduce((q, p) => (p.day <= day && p.account.kind === 'holding' && p.account.of === asset ? q + p.qty * grownBy(splits, p.day, day) : q), 0),
+  );
 }
 
 const OLDEST = '2005-01-01';

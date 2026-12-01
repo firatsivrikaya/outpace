@@ -3,7 +3,7 @@ import { addDays, addMonths, inEach, msOfDay, type Asset, type AssetId, type Ccy
 import { expand, inside, type Posting, type Scope } from './ledger.ts';
 import { converter, type FxSeries } from './money.ts';
 import { shadow, yearlyReturn, type Flow } from './outpace.ts';
-import { DUST, grownBetween, grownBy, positions, splitBasis, type Position, type Splits } from './positions.ts';
+import { DUST, exactQty, grownBetween, grownBy, positions, splitBasis, type Position, type Splits } from './positions.ts';
 import { dayReturn } from './returns.ts';
 import { at, FLAT, pricedDay, type Series } from './series.ts';
 import type { Measured, Money } from '../shared/view.ts';
@@ -329,7 +329,7 @@ export function buildReport<G extends string = never>(
       return {
         assetId: a.id,
         names: a.names,
-        qty,
+        qty: exactQty(qty),
         bid,
         ask,
         value: inEach(display, (c) => convert(qty * bid, a.quote, c, t1)),
@@ -347,7 +347,7 @@ export function buildReport<G extends string = never>(
   const groups = Object.fromEntries([...members].map(([g, ids]) => [g, returnsOf(book, ids)])) as Partial<Record<G, ReturnType<typeof returnsOf>>>;
 
   const moved: { assetId: AssetId | null; gain: Money }[] = assets
-    .filter((a) => hasPrice(a) && (qtyOn(a.id, t0) !== 0 || qtyOn(a.id, t1) !== 0 || flowsOf(a.id, home).length > 0))
+    .filter((a) => hasPrice(a) && (Math.abs(qtyOn(a.id, t0)) >= DUST || Math.abs(qtyOn(a.id, t1)) >= DUST || flowsOf(a.id, home).length > 0))
     .map((a) => ({ assetId: a.id, gain: inEach(display, (c) => against(book, a.id, c, FLAT).gain) }));
   if (generalFees.length > 0) {
     moved.push({ assetId: null, gain: inEach(display, (c) => -generalFees.reduce((sum, p) => sum + convert(p.amount, p.ccy, c, p.day), 0)) });

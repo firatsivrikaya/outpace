@@ -10,6 +10,11 @@ export const DUST = 1e-6;
 // Below this, what a sale leaves is float dust from fractional shares.
 const LOT_DUST = 1e-9;
 
+// Brokers state quantities to 9 decimals, and adding them as floats leaves noise such as 13 - 1e-15. A quantity
+// Outpace reports is rounded to that step. The maths keeps full precision, since cash, deposits and split shares
+// carry more digits.
+export const exactQty = (qty: number) => Math.round(qty * 1e9) / 1e9 + 0;
+
 const FOREVER = '9999-12-31' as Day;
 
 // New shares per old on each ex-date. Entries keep the quantities traded and prices stay raw, so the holding
@@ -108,7 +113,7 @@ function applyTrade(t: Trade, p: Open, { convert, display, splits, shown }: Term
     price: t.price,
     ccy: t.ccy,
     amount: shown(worth, t.ccy, t.day),
-    heldAfter: p.lots.reduce((sum, lot) => sum + lot.qty * grownBy(splits.get(t.asset), lot.day, t.day), 0),
+    heldAfter: exactQty(p.lots.reduce((sum, lot) => sum + lot.qty * grownBy(splits.get(t.asset), lot.day, t.day), 0)),
     ...(t.broker === BALANCE ? { fromBalance: true } : {}),
   });
 }
