@@ -154,7 +154,7 @@ Your data is in `data/`, which is never committed. `data/users/default.db` is th
 
 ## Support
 
-Outpace is free. If it's useful to you, you can [sponsor its development](https://github.com/sponsors/firatsivrikaya).
+Outpace is free and stays free. If it's useful to you, you can [sponsor its development](https://github.com/sponsors/firatsivrikaya) on GitHub, once or monthly, or [buy me a coffee](https://buymeacoffee.com/firatsivrikaya).
 
 ## License
 
