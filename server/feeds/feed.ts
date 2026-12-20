@@ -99,6 +99,9 @@ export function startsAfter(store: MarketDb, id: string, day: Day) {
   return first === undefined || first > day;
 }
 
+// Prices that move during the day are fetched this often, about as fast as the page asks for them.
+export const LIVE_TTL = 15_000;
+
 const RETRY_AFTER = 60_000;
 // How many days past its usual lag a working source can be before it counts as behind: long holidays fit inside this.
 const OVERDUE = 10;

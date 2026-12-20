@@ -1,6 +1,6 @@
 import { parseAssetId, parseDay, type Asset } from '../domain.ts';
 import type { Point } from '../series.ts';
-import { asList, asNumber, asObject, asPositive, asText, fetchOk, pullStart, startsAfter, type Feed } from './feed.ts';
+import { asList, asNumber, asObject, asPositive, asText, fetchOk, pullStart, startsAfter, LIVE_TTL, type Feed } from './feed.ts';
 
 // The two funds that stand in for the S&P 500 and the Nasdaq 100.
 // Very short US Treasury bills, which stand in for what idle dollars earn.
@@ -205,7 +205,7 @@ const tradedOn = (snapshots: (Snapshot | undefined)[]) => {
 export const quotes: Feed = {
   id: 'quotes',
   names: { en: 'US stock quotes', tr: 'ABD hisse fiyatları' },
-  ttl: 60_000,
+  ttl: LIVE_TTL,
   lag: 4,
   async pull({ store, fetch, need }) {
     if (need.stocks.length === 0) {

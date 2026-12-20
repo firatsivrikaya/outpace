@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { VIEW_VERSION, type View } from '../../../shared/view.ts';
 
-const EVERY = 60_000;
+const EVERY = 15_000;
 const RETRY = 5_000;
 export const forceSample = new URLSearchParams(location.search).has('sample');
 
-// The server's view, refetched every minute with its ETag so an unchanged view costs a 304. The made-up portfolio
+// The server's view, refetched every 15 seconds while the page is in view, with its ETag so an unchanged view costs
+// a 304. A hidden page stops asking, and asks at once when it's shown again. The made-up portfolio
 // only shows with ?sample in the address: when the server is down the screen says so.
 export function useView() {
   const [view, setView] = useState<View | null>(null);
@@ -45,7 +46,9 @@ export function useView() {
       wait = RETRY;
     }
     setNow(Date.now());
-    timer.current = setTimeout(load, wait);
+    if (!document.hidden) {
+      timer.current = setTimeout(load, wait);
+    }
   }, []);
 
   useEffect(() => {
@@ -56,7 +59,16 @@ export function useView() {
       return () => clearInterval(id);
     }
     void load();
-    return () => clearTimeout(timer.current);
+    const shown = () => {
+      if (!document.hidden) {
+        void load();
+      }
+    };
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      clearTimeout(timer.current);
+      document.removeEventListener('visibilitychange', shown);
+    };
   }, [load]);
 
   return { view, down, savedAt, now, reload: forceSample ? () => {} : load };

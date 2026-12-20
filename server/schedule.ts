@@ -28,9 +28,11 @@ export function needOf(ledgers: Txn[][], today: Day): Need {
   };
 }
 
-const EVERY = 60_000;
+// Short, so prices that change during the day reach the screen soon after they do. A feed still fetches only once its
+// ttl runs out, so slow sources aren't asked any more often.
+const EVERY = 15_000;
 
-// A pass starts a minute after the last one ends, or at once after a write, and never overlaps itself.
+// A pass starts 15 seconds after the last one ends, or at once after a write, and never overlaps itself.
 export function scheduler(pass: () => Promise<void>) {
   let warm = false;
   let running = false;

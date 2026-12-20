@@ -1,6 +1,6 @@
 import { addDays, dayOfMs, msOfDay, type Day } from '../domain.ts';
 import { at, series, type Point, type Series } from '../series.ts';
-import { asList, asPositive, earliest, fetchOk, startsAfter, type Feed, type Need } from './feed.ts';
+import { asList, asPositive, earliest, fetchOk, startsAfter, LIVE_TTL, type Feed, type Need } from './feed.ts';
 
 export const XAU_SERIES = 'GOLD:XAUUSD';
 // Pure gold in each product, per piece or per gram. Coins are 22 karat (22/24 fine) at their minted weight.
@@ -53,7 +53,8 @@ const wantedFrom = (need: Need) => (earliest(need) < PAXG_SINCE ? PAXG_SINCE : e
 export const binance: Feed = {
   id: 'binance',
   names: { en: 'Ounce (PAXG)', tr: 'Ons (PAXG)' },
-  ttl: 60 * 60_000,
+  // Today's daily candle is still open, so its close is the ounce's latest price.
+  ttl: LIVE_TTL,
   lag: 1,
   wants: ({ store, need }) => startsAfter(store, XAU_SERIES, wantedFrom(need)),
   async pull({ store, fetch, need }) {

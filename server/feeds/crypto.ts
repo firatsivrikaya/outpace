@@ -1,5 +1,5 @@
 import type { Day } from '../domain.ts';
-import { earliest, keepGoing, pullStart, startsAfter, type Feed } from './feed.ts';
+import { earliest, keepGoing, pullStart, startsAfter, LIVE_TTL, type Feed } from './feed.ts';
 import { klinePages } from './gold.ts';
 
 const cryptoSeriesOf = (symbol: string) => `CRYPTO:${symbol}`;
@@ -8,7 +8,8 @@ const cryptoSeriesOf = (symbol: string) => `CRYPTO:${symbol}`;
 export const crypto: Feed = {
   id: 'crypto',
   names: { en: 'Crypto (Binance)', tr: 'Kripto (Binance)' },
-  ttl: 15 * 60_000,
+  // Today's daily candle is still open, so its close is the coin's latest price.
+  ttl: LIVE_TTL,
   lag: 1,
   wants: ({ store, need }) => need.crypto.some((s) => startsAfter(store, cryptoSeriesOf(s), earliest(need)) && !store.missed(cryptoSeriesOf(s), need.today)),
   async pull({ store, fetch, need }) {
@@ -16,7 +17,9 @@ export const crypto: Feed = {
     const failures = keepGoing();
     const pullCoin = async (symbol: string) => {
       const id = cryptoSeriesOf(symbol);
-      for await (const points of klinePages(fetch, `${symbol}USDT`, start)) {
+      // Once the history is in, only the newest day can still change.
+      const from = startsAfter(store, id, start) ? start : store.points(id).at(-1)!.day;
+      for await (const points of klinePages(fetch, `${symbol}USDT`, from)) {
         store.putPoints(id, points);
       }
       // A coin that started after the ledger's first day can't go back further, so don't keep asking.

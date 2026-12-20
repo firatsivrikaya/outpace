@@ -236,6 +236,19 @@ describe('crypto', () => {
     expect(store.source('crypto')).toMatchObject({ error: null, asOf: null });
     expect(crypto.wants!({ store, fetch: fetchFn, need })).toBe(false);
   });
+  it('once a coin has its history, asks only from its newest day, whose price can still move', async () => {
+    const store = openMarket(':memory:');
+    const one: Need = { ...need, crypto: ['AAA'] };
+    store.putPoints('CRYPTO:AAA', [{ day: d('2026-10-01'), bid: 1 }, { day: d('2026-10-29'), bid: 1 }]);
+    const asked: string[] = [];
+    const fetchFn = (async (url: string) => {
+      asked.push(url);
+      return Response.json([kline('2026-10-29'), kline('2026-10-30')]);
+    }) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need: one }, 0);
+    expect(asked).toEqual([expect.stringContaining(`startTime=${Date.parse('2026-10-29T00:00:00Z')}`)]);
+    expect(store.points('CRYPTO:AAA').at(-1)).toEqual({ day: '2026-10-30', bid: 2 });
+  });
 });
 
 describe('an answer of the wrong shape', () => {
@@ -552,7 +565,7 @@ describe('the pass loop', () => {
     return { pass, ends };
   };
 
-  it('is cold until the first pass ends, and starts the next a minute later', async () => {
+  it('is cold until the first pass ends, and starts the next 15 seconds later', async () => {
     vi.useFakeTimers();
     const { pass, ends } = counted();
     const passes = scheduler(pass);
@@ -561,7 +574,7 @@ describe('the pass loop', () => {
     ends[0]();
     await vi.advanceTimersByTimeAsync(0);
     expect(passes.warm()).toBe(true);
-    await vi.advanceTimersByTimeAsync(59_999);
+    await vi.advanceTimersByTimeAsync(14_999);
     expect(pass).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(pass).toHaveBeenCalledTimes(2);
@@ -591,7 +604,7 @@ describe('the pass loop', () => {
     });
     const passes = scheduler(pass);
     void passes.now();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     expect(pass).toHaveBeenCalledTimes(2);
     expect(passes.warm()).toBe(true);
     expect(logged).toHaveBeenCalled();

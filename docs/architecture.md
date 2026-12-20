@@ -115,7 +115,7 @@ Splits are never stored in entries. Entries keep the quantities traded and price
 
 Node runs one thread, and `node:sqlite` is synchronous, so a request never sees a half-applied write.
 
-`scheduler()` in `server/schedule.ts` never overlaps itself. A pass starts a minute after the last one ends, or at once after a new, edited or removed entry, a set balance, or a price correction set or cleared. Saving the order, limits, targets or screen choices doesn't start one. A write during a pass sets a flag, and one more pass follows. Feeds in a pass run in parallel, but they write different series.
+`scheduler()` in `server/schedule.ts` never overlaps itself. A pass starts 15 seconds after the last one ends, or at once after a new, edited or removed entry, a set balance, or a price correction set or cleared. Saving the order, limits, targets or screen choices doesn't start one. A write during a pass sets a flag, and one more pass follows. Feeds in a pass run in parallel, but they write different series.
 
 The scheduler writes most market prices. `fetchPrices()` in `server/schedule.ts` is the one exception. `GET /api/v1/price` and `POST /api/v1/balance` call it when a form asks for a price nothing has stored yet. Writes are keyed by series and day, so it can't clash with a pass. API handlers also add an asset to `market.db` the first time a TEFAS or BIST code is used. Only API handlers write to the ledger. The market store keeps each price series in memory after its first read, frozen, and drops it when `putPoints` writes that series, so a view reads the database only for what changed.
 
@@ -163,13 +163,13 @@ Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger 
 
 ### Showing the overview
 
-The client fetches `/api/v1/view` every minute with its ETag. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series with a fund's corrections passed into `pricing(a).build`, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
+The client fetches `/api/v1/view` every 15 seconds with its ETag while the page is visible, stops while it's hidden, and fetches at once when it's shown again. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series with a fund's corrections passed into `pricing(a).build`, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
 
 Switching period, currency or column needs no request.
 
 ### A scheduler pass
 
-`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed, or a minute after a failure, or whenever `wants()` says the ledger needs points it doesn't have. `backUp()` then runs after every pass, and does its work on the first pass of a day that has no finished copy.
+`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed (`LIVE_TTL`, 15 seconds, for US quotes, crypto and the gold ounce, whose open daily candle is the latest price), or a minute after a failure, or whenever `wants()` says the ledger needs points it doesn't have. `backUp()` then runs after every pass, and does its work on the first pass of a day that has no finished copy.
 
 ## Checking a change
 
