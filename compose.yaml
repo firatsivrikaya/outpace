@@ -1,0 +1,19 @@
+# docker compose up -d, then open http://localhost:8790
+services:
+  outpace:
+    build: .
+    restart: unless-stopped
+    ports:
+      # This computer only. Outpace has no login, so never publish it on all addresses.
+      - '127.0.0.1:8790:8790'
+    volumes:
+      - data:/app/data
+      - backups:/app/data-backups
+    # Optional: Alpaca keys for US stocks, as in the README.
+    env_file:
+      - path: .env.local
+        required: false
+
+volumes:
+  data:
+  backups:

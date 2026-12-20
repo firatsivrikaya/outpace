@@ -17,6 +17,9 @@ try {
 } catch {}
 
 const PORT = Number(process.env.PORT ?? 8790);
+// This computer only, because there is no login. A container sets it to all addresses, and what it publishes on the
+// host decides who can reach it.
+const HOST = process.env.OUTPACE_HOST ?? '127.0.0.1';
 const DATA = process.env.OUTPACE_DATA ?? 'data';
 const BACKUPS = process.env.OUTPACE_BACKUPS ?? `${resolve(DATA)}-backups`;
 const WEB = resolve('dist');
@@ -190,4 +193,4 @@ createServer(async (req, res) => {
     console.error(`Outpace could not start: ${e.message}`);
     process.exit(1);
   })
-  .listen(PORT, '127.0.0.1', () => console.log(`Outpace on http://localhost:${PORT}`));
+  .listen(PORT, HOST, () => console.log(`Outpace on http://localhost:${PORT}`));

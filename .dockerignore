@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+data-backups
+.git
+.env
+.env.local
+.claude
+.impeccable
+*.tsbuildinfo
