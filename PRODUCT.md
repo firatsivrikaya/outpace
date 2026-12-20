@@ -50,7 +50,7 @@ Every holding and the total are shown in TRY or USD, before and after inflation,
 
 ## Evidence on Hand
 
-- The owner's real Midas order history in /home/firat/dev/midas-export. It is private and must never appear in mockups, fixtures or anything that leaves the machine. Mockups use made-up sample data.
+- The owner's real Midas order history, kept in a folder outside this repository. It is private and must never appear in mockups, fixtures or anything that leaves the machine. Mockups use made-up sample data.
 - The name is Outpace, chosen on 2026-10-28 to replace the working name Portföy. The only visual asset is the app icon, a white rising line above a dashed gray one.
 
 ## Product Principles

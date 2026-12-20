@@ -8,3 +8,4 @@ data-backups
 .env
 .claude/*
 !.claude/skills/
+tsconfig.tsbuildinfo
