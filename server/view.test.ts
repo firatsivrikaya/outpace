@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE, parseCcy, type Asset, type AssetId, type Day } from './domain.ts';
-import { addEntry } from './entries.ts';
+import { addEntry, setPrice } from './entries.ts';
 import { closesOf, splitsOf } from './feeds/alpaca.ts';
 import { CPI_SERIES } from './feeds/cpi.ts';
 import { FX_SERIES } from './feeds/tcmb.ts';
@@ -132,5 +132,49 @@ describe('each buy of a holding', () => {
     expect(open('early')).toEqual({ qty: 6, cost: expect.objectContaining({ TRY: 600 }), value: expect.objectContaining({ TRY: 540 }) });
     expect(open('late')).toEqual({ qty: 10, cost: expect.objectContaining({ TRY: 800 }), value: expect.objectContaining({ TRY: 900 }) });
     expect(open('sold')).toBeUndefined();
+  });
+});
+
+describe('a day its source has no price for', () => {
+  const buy = (asset: string, day: string, qty: number, price: number, ccy = 'TRY') => ({ kind: 'buy', day, asset, qty, price, fee: 0, funding: 'cash', ccy });
+
+  it('is worth what you paid until the source has a price: 100 bought at ₺1 before a history that starts at ₺3', () => {
+    const { market, ledger } = setup();
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 1000 }, 'money');
+    addEntry(market, ledger, buy('TEFAS:AAA', '2026-01-05', 100, 1), 'b');
+    market.putPoints('TEFAS:AAA', [{ day: d('2026-03-02'), bid: 3 }]);
+    const v = view(market, ledger, DEFAULT_PROFILE, NOW);
+    const { days, lines } = v.periods.all.chart!;
+    const before = days.map((day, i) => ({ day, value: lines.TRY.value[i] })).filter((p) => p.day < '2026-03-02');
+    expect(before.length).toBeGreaterThan(0);
+    for (const p of before) {
+      expect(p.value).toBeCloseTo(1000, 6);
+    }
+    expect(lines.TRY.value.at(-1)).toBeCloseTo(1200, 6);
+    expect(v.holdings.find((h) => h.id === 'TEFAS:AAA')).not.toHaveProperty('priceEdit');
+  });
+
+  it('is worth your own price when the source never has one, and says the price is yours', () => {
+    const { market, ledger } = setup();
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-01-05', ccy: 'TRY', amount: 1000 }, 'money');
+    addEntry(market, ledger, buy('BIST:ZZGLD', '2026-01-05', 10, 20), 'b');
+    const bought = view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === 'BIST:ZZGLD');
+    expect(bought).toMatchObject({ qty: 10, value: { TRY: 200 }, priceEdit: '2026-01-05' });
+    setPrice(ledger, { asset: 'BIST:ZZGLD', day: '2026-06-10', price: 25 });
+    const updated = view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === 'BIST:ZZGLD');
+    expect(updated).toMatchObject({ value: { TRY: 250 }, priceEdit: '2026-06-10' });
+  });
+
+  it('takes a price you type for a coin, until its source publishes the next one', () => {
+    const { market, ledger } = setup();
+    market.putPoints('CRYPTO:BTC', [{ day: d('2026-06-01'), bid: 100 }]);
+    addEntry(market, ledger, { kind: 'deposit', day: '2026-06-01', ccy: 'USD', amount: 1000 }, 'money');
+    addEntry(market, ledger, buy('CRYPTO:BTC', '2026-06-01', 1, 100, 'USD'), 'b');
+    setPrice(ledger, { asset: 'CRYPTO:BTC', day: '2026-06-10', price: 150 });
+    expect(view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === 'CRYPTO:BTC')).toMatchObject({ value: { USD: 150 }, priceEdit: '2026-06-10' });
+    market.putPoints('CRYPTO:BTC', [{ day: d('2026-06-12'), bid: 120 }]);
+    const later = view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === 'CRYPTO:BTC');
+    expect(later).toMatchObject({ value: { USD: 120 } });
+    expect(later).not.toHaveProperty('priceEdit');
   });
 });

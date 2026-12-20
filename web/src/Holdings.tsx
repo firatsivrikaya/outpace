@@ -348,7 +348,7 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
                 </div>
               )}
               {hasSpread && <p className="mt-3 text-xs text-muted-foreground">{s.detail.valuedAt}</p>}
-              {(cash || h.cls === 'fund') && !sample && !updating && (
+              {h.cls !== 'deposit' && !sample && !updating && (
                 <div className="mt-3 flex items-center gap-3">
                   <Button
                     variant="outline"

@@ -120,13 +120,15 @@ describe('correcting a fund\'s price', () => {
     expect(balance(s)).toMatchObject({ price: 2.4 });
   });
 
-  it('refuses a price of zero, and anything but a fund', () => {
+  it('refuses a price of zero, and takes one for anything but cash and deposits', () => {
     const s = setup();
     expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: 0 })).toThrow('above zero');
     expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: null })).toThrow('above zero');
     expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: Infinity })).toThrow('above zero');
     expect(() => setPrice(s.ledger, { asset: fund.id, day: '2026-01-06', price: '7' })).toThrow('above zero');
-    expect(() => setPrice(s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', price: 5 })).toThrow('fund');
+    expect(() => setPrice(s.ledger, { asset: 'CASH:TRY', day: '2026-01-06', price: 5 })).toThrow('no price to set');
+    expect(() => setPrice(s.ledger, { asset: 'DEPOSIT:X1', day: '2026-01-06', price: 5 })).toThrow('no price to set');
+    expect(() => setPrice(s.ledger, { asset: 'NASDAQ:ABC', day: '2026-01-06', price: 5 })).not.toThrow();
   });
 });
 

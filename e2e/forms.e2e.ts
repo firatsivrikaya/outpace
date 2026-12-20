@@ -94,7 +94,7 @@ describe('the Update panel', () => {
     await openFund();
     await page.getByRole('radio', { name: 'Price' }).click();
     await page.locator('td form').getByLabel('Date').fill('2026-03-02');
-    await page.getByLabel('Correct price').fill('3,5');
+    await page.getByLabel('Your price').fill('3,5');
     await expect.poll(() => page.locator('td form [aria-live]').textContent()).toContain('becomes');
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByText('Price corrected.').waitFor();
@@ -111,7 +111,7 @@ describe('the Update panel', () => {
     await fetch(`${app.url}/api/v1/price`, { method: 'PUT', body: JSON.stringify({ asset: FUND, day: '2026-03-02', price: 3.5 }) });
     await openFund();
     await page.getByRole('radio', { name: 'Price' }).click();
-    await page.getByLabel('Correct price').fill('abc');
+    await page.getByLabel('Your price').fill('abc');
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByText("That isn't a number").waitFor();
     expect((await app.holding(FUND))?.priceEdits).toEqual([{ day: '2026-03-02', price: 3.5 }]);

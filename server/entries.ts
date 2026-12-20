@@ -10,18 +10,19 @@ import { CLASSES, type ClassId, type Limits, type Order, type Targets } from '..
 
 export const entriesOf = (ledger: Ledger) => [...ledger.transactions()].reverse();
 
-const fundOf = (body: Record<string, unknown>) => {
+// Anything a source prices can take the user's own price for a day. Cash and term deposits have no price to give.
+const pricedOf = (body: Record<string, unknown>) => {
   const asset = parseAssetId(String(body.asset));
   const day = parseDay(String(body.day));
   checkDay(day);
-  if (!asset.startsWith('TEFAS:')) {
-    throw new Error('Only a fund\'s price can be corrected');
+  if (asset.startsWith('CASH:') || asset.startsWith('DEPOSIT:')) {
+    throw new Error('Cash and deposits have no price to set');
   }
   return { asset, day };
 };
 
 export function setPrice(ledger: Ledger, body: Record<string, unknown>) {
-  const { asset, day } = fundOf(body);
+  const { asset, day } = pricedOf(body);
   const { price } = body;
   if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
     throw new Error('A price is above zero');
@@ -31,7 +32,7 @@ export function setPrice(ledger: Ledger, body: Record<string, unknown>) {
 }
 
 export function clearPrice(ledger: Ledger, body: Record<string, unknown>) {
-  const { asset, day } = fundOf(body);
+  const { asset, day } = pricedOf(body);
   const edits = priceEditsOf(ledger);
   const days = { ...edits[asset] };
   delete days[day];

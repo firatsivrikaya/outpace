@@ -163,7 +163,7 @@ Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger 
 
 ### Showing the overview
 
-The client fetches `/api/v1/view` every 15 seconds with its ETag while the page is visible, stops while it's hidden, and fetches at once when it's shown again. `view()` reads only what's stored, so a slow source can't delay a request. It builds the price series with a fund's corrections passed into `pricing(a).build`, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
+The client fetches `/api/v1/view` every 15 seconds with its ETag while the page is visible, stops while it's hidden, and fetches at once when it's shown again. `view()` reads only what's stored, so a slow source can't delay a request. It builds each price series with the user's own prices passed into `pricing(a).build`, and `marketOf()` puts the user's trade prices before the source's first point, so a holding older than its source's history is worth what was paid for it, runs `buildReport()` once per period and folds the results into one document. The ETag is a hash of that document, because the view holds only absolute times. Source fetch times are part of it, so in practice it changes with each pass, and a 304 only comes between passes.
 
 Switching period, currency or column needs no request.
 
@@ -244,7 +244,7 @@ Switching period, currency or column needs no request.
 ### Storage (`server/db.ts`)
 
 - `data/market.db` holds assets, points, misses (days a source has no value for) and the source log.
-- `data/users/default.db` holds entries and prefs. Prefs are the overview order, warning limits, target allocation, screen choices and the user's fund price corrections. Corrections stay in the ledger file because the scheduler rewrites market prices. `pref(key, parse, fallback)` reads each one through its parser, and a stored value that no longer parses reads as the fallback, so it can't take the view down.
+- `data/users/default.db` holds entries and prefs. Prefs are the overview order, warning limits, target allocation, screen choices and the user's own prices. Corrections stay in the ledger file because the scheduler rewrites market prices. `pref(key, parse, fallback)` reads each one through its parser, and a stored value that no longer parses reads as the fallback, so it can't take the view down.
 
 ### API (`server/index.ts`)
 
@@ -260,7 +260,7 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/limits` | Saves the warning limits |
 | `PUT /api/v1/targets` | Saves the target allocation, which must add up to 100 or be empty |
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
-| `GET`, `PUT`, `DELETE /api/v1/price` | Reads a fund's price on a day, fetching it if it isn't stored, and sets or clears a correction to it |
+| `GET`, `PUT`, `DELETE /api/v1/price` | Reads an asset's price on a day, fetching it if it isn't stored, and sets or clears the user's own price for it |
 | `GET /api/v1/held` | Reads how much of an asset the ledger holds at the end of a day, the amount a Set balance on that day replaces |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.

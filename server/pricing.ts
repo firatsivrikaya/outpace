@@ -19,7 +19,8 @@ export const fxOf = (store: MarketDb) => ({ USD: series('step', store.points(FX_
 
 type LiraRates = ReturnType<typeof fxOf>;
 
-// A source's prices with the user's corrections on the days they made them, so the next published price takes over.
+// A source's prices with the user's own on the days they gave one, so the next published price takes over. A day the
+// source has nothing for takes the user's price as well.
 function corrected(points: readonly Point[], edits: Edits, limit: number, splits: readonly Point[] = []): Series {
   const source = screened(series('step', points.filter((p) => edits[p.day] === undefined)), limit, splits);
   return { ...series('step', [...source.points, ...Object.entries(edits).map(([day, bid]) => ({ day: parseDay(day), bid }))]), ...(source.held ? { held: source.held } : {}) };
@@ -31,18 +32,18 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
   CASH: { source: null, build: () => FLAT },
   DEPOSIT: { source: null, build: () => FLAT },
   BIST: { source: bist.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.BIST, store.points(bistSplitsOf(id.split(':')[1]))) },
-  CRYPTO: { source: crypto.id, build: (store, _fx, id) => screened(series('step', store.points(id)), LIMITS.CRYPTO) },
+  CRYPTO: { source: crypto.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.CRYPTO) },
   ...Object.fromEntries(
     US_MARKETS.map((m) => [
       m,
       {
         source: quotes.id,
         // The closes, then the latest trade once it's newer than the last of them. Quotes can stop while closes go on.
-        build: (store: MarketDb, _fx: LiraRates, id: string) => {
+        build: (store: MarketDb, _fx: LiraRates, id: string, edits: Edits = {}) => {
           const live = store.points(id.replace(/:close$/, ':live')).at(-1);
           const closes = store.points(id);
-          const joined = series('step', live && live.day >= (closes.at(-1)?.day ?? live.day) ? [...closes.filter((p) => p.day < live.day), live] : closes);
-          return screened(joined, LIMITS.US, store.points(splitsOf(id.split(':')[1])));
+          const joined = live && live.day >= (closes.at(-1)?.day ?? live.day) ? [...closes.filter((p) => p.day < live.day), live] : closes;
+          return corrected(joined, edits, LIMITS.US, store.points(splitsOf(id.split(':')[1])));
         },
       },
     ]),
@@ -50,7 +51,7 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
   TEFAS: { source: tefas.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.TEFAS) },
   GOLD: {
     source: binance.id,
-    build: (store, fx, id) => screened(goldSeries(id, store.points(XAU_SERIES), fx.USD), LIMITS.GOLD),
+    build: (store, fx, id, edits = {}) => corrected(goldSeries(id, store.points(XAU_SERIES), fx.USD).points, edits, LIMITS.GOLD),
   },
 };
 
@@ -82,6 +83,6 @@ export function priceOn(store: MarketDb, ledger: Ledger, asset: AssetId, day: Da
   if (!known || known.market === 'CASH') {
     return null;
   }
-  const s = pricing(known).build(store, fxOf(store), known.priceSeries);
+  const s = pricing(known).build(store, fxOf(store), known.priceSeries, priceEditsOf(ledger)[asset]);
   return s.points.some((p) => p.day <= day) ? at(s, day).bid : null;
 }

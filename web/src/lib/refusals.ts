@@ -11,7 +11,7 @@ export const TURKISH_REFUSALS: [RegExp, string][] = [
   [/^A balance is zero or more$/, 'Bakiye sıfır veya daha fazla olmalı'],
   [/^A price is above zero$/, 'Fiyat sıfırdan büyük olmalı'],
   [/^Only funds and cash take a balance$/, 'Bakiye yalnızca fon ve nakit için girilir'],
-  [/^Only a fund's price can be corrected$/, 'Yalnızca fon fiyatı düzeltilebilir'],
+  [/^Cash and deposits have no price to set$/, 'Nakit ve mevduatın ayarlanacak fiyatı yok'],
 ];
 
 export function refusal(message: string) {

@@ -15,7 +15,7 @@ import { buildReport, type Market } from './report.ts';
 import { limitsOf, orderOf, targetsOf, uiOf } from './entries.ts';
 import { allocationOf, risksOf } from './risks.ts';
 import { FEEDS } from './schedule.ts';
-import { at, FLAT, screened, series, totalReturn } from './series.ts';
+import { at, FLAT, screened, series, totalReturn, type Point, type Series } from './series.ts';
 import { VIEW_VERSION } from '../shared/view.ts';
 import type { ClassId, Cost, HoldingView, SaleView, View } from '../shared/view.ts';
 
@@ -56,14 +56,44 @@ function assetsOf(store: MarketDb, txns: Txn[]) {
   ];
 }
 
+// What the user paid or got per unit on each day they traded, in the asset's own currency.
+function tradedAt(txns: Txn[], a: Asset): Point[] {
+  const byDay = new Map<Day, number>();
+  for (const t of txns) {
+    if ((t.kind === 'buy' || t.kind === 'sell') && t.asset === a.id && t.ccy === a.quote && t.price > 0) {
+      byDay.set(t.day, t.price);
+    }
+  }
+  return [...byDay].map(([day, bid]) => ({ day, bid }));
+}
+
 function marketOf(store: MarketDb, assets: Asset[], txns: Txn[], edits: ReturnType<typeof priceEditsOf>) {
   const fx = fxOf(store);
-  const prices = new Map(assets.map((a) => [a.id, pricing(a).build(store, fx, a.priceSeries, edits[a.id])]));
+  const prices = new Map<AssetId, Series>();
+  // The days an asset is priced by the user's own trades.
+  const own = new Map<AssetId, Set<Day>>();
+  for (const a of assets) {
+    const s = pricing(a).build(store, fx, a.priceSeries, edits[a.id]);
+    prices.set(a.id, s);
+    if (pricing(a).source === null) {
+      continue;
+    }
+    // Before its source's history starts, or when the source has no price at all, an asset is worth what the user
+    // traded it at. The source's first known price would read as a gain made on the day of the buy.
+    const given = edits[a.id] ?? {};
+    const sourceStarts = s.points.find((p) => given[p.day] === undefined)?.day;
+    const traded = tradedAt(txns, a).filter((p) => (sourceStarts === undefined || p.day < sourceStarts) && given[p.day] === undefined);
+    if (traded.length > 0) {
+      own.set(a.id, new Set(traded.map((p) => p.day)));
+      prices.set(a.id, { ...s, points: series('step', [...traded, ...s.points]).points });
+    }
+  }
   for (const t of txns.filter((x) => x.kind === 'depositOpen')) {
     prices.set(depositAsset(t).id, series('step', accrual(t)));
   }
   return {
     prices,
+    own,
     splits: new Map(assets.map((a) => [a.id, splitsFor(store, a.market, a.symbol)])),
     fx,
     cpi: series('cpi', store.points(CPI_SERIES)),
@@ -102,7 +132,7 @@ interface Scene {
   display: Ccy[];
   today: Day;
   convert: Convert;
-  market: Market;
+  market: Market & Pick<Prices, 'own'>;
   byId: Map<AssetId, Asset>;
   held: Map<AssetId, Position>;
   edits: ReturnType<typeof priceEditsOf>;
@@ -140,7 +170,8 @@ function rateOn({ market, today }: Scene, ccy: Ccy) {
 function editedDay({ market, edits, today }: Scene, id: AssetId) {
   const day = market.prices.get(id)?.points.filter((p) => p.day <= today).at(-1)?.day;
   const all = Object.entries(edits[id] ?? {}).map(([d, price]) => ({ day: d, price })).sort((a, b) => (a.day < b.day ? 1 : -1));
-  return all.length === 0 ? {} : { priceEdits: all, ...(day && edits[id]?.[day] !== undefined ? { priceEdit: day } : {}) };
+  const yours = day !== undefined && (edits[id]?.[day] !== undefined || market.own.get(id)?.has(day));
+  return { ...(all.length > 0 ? { priceEdits: all } : {}), ...(yours ? { priceEdit: day } : {}) };
 }
 
 function costOf(a: Asset, p: Position | undefined): Cost {

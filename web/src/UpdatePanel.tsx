@@ -21,15 +21,17 @@ interface Props {
   onCancel: () => void;
 }
 
-// One place to bring a fund or cash row in line with reality.
+// One place to bring a row in line with reality. Cash takes what you hold, a fund takes that or a price, and
+// everything else takes a price, for a day its source got wrong or has nothing for.
 export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   const isFund = h.cls === 'fund';
-  const [mode, setMode] = useState<Mode>('hold');
+  const isCash = h.unit === 'cash';
+  const [mode, setMode] = useState<Mode>(isFund || isCash ? 'hold' : 'price');
   const [by, setBy] = useState<Enter>('amount');
   const [day, setDay] = useState(today);
   const [value, setValue] = useState('');
   const { saving, error, run, reset } = useSave<void>();
-  const price = usePriceOn(isFund ? h.id : null, day);
+  const price = usePriceOn(isCash ? null : h.id, day);
   const held = useHeldOn(h.id, day);
   const typed = f.parse(value);
   const ccy = h.quote;
@@ -52,10 +54,12 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   };
 
   const preview =
-    typed === null || typed < 0 || (typed === 0 && mode === 'price') || !isFund
+    typed === null || typed < 0 || (typed === 0 && mode === 'price') || isCash
       ? ''
       : price === null
-        ? s.update.noPrice
+        ? mode === 'price'
+          ? s.update.firstPrice
+          : s.update.noPrice
         : price === undefined
           ? ''
           : mode === 'price'
