@@ -24,7 +24,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - **Bank gold's spread.** The owner chose market value, so the bank's discount isn't applied.
 - **Bank gold as its own row.** It adds a row and changes no answer.
 - **Dealer prices for gold.** Nadir and Kapalıçarşı have no public feed. A field for typing a price would be the clean way if the gaps start to matter.
-- **Automatic start at boot.** The owner runs the app by hand.
+- **Automatic start at boot without Docker.** The owner runs the app by hand. Under Docker it restarts by itself.
 - **Importing a broker's export.** Dropped in favour of adding entries directly, so a one-off import doesn't become a feature to maintain.
 
 ## Done
@@ -55,4 +55,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] English and Turkish, light and dark, desktop and phone layouts, with the form and layouts checked in a real browser.
 - [x] Returns rebuilt on gross same-day entries, fees read from the ledger, negative cash counted as money that arrived, and yearly rates that wait for the money to be in for a year.
 - [x] `npm run verify:money`, `npm run verify:app` and `npm run restart`, with the rules in `CLAUDE.md`.
+- [x] Investments, a broker-style page of every class and holding, with one label that moves through daily, weekly, since purchase and quantity.
+- [x] Prices every 15 seconds for US stocks, crypto and the gold ounce, and a page that stops asking while it's hidden.
+- [x] A Docker image and compose file, an MIT licence, and screenshots of the made-up portfolio.
 - [x] An error boundary, and a saved offline copy that carries `VIEW_VERSION`.

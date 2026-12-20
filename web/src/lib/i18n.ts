@@ -4,7 +4,7 @@ export type Lang = 'tr' | 'en';
 
 const tr = {
   brand: 'Outpace',
-  nav: ['Genel bakış', 'İşlemler'],
+  nav: ['Genel bakış', 'İşlemler', 'Yatırımlarım'],
   sample: 'Örnek veri',
   loading: 'Fiyatlar yükleniyor…',
   down: 'Sunucuya ulaşılamıyor. Çalıştığını kontrol edin.',
@@ -132,6 +132,11 @@ const tr = {
   holdings: 'Varlıklar',
   cols: { asset: 'Varlık', qty: 'Miktar', price: 'Fiyat', bid: 'Alış', ask: 'Satış', value: 'Değer', ret: 'Getiri', retTotal: 'Toplam getiri', real: 'Enflasyon sonrası' },
   show: 'Göster',
+  investments: {
+    total: 'Toplam',
+    figure: { d: 'Günlük', w: 'Haftalık', all: 'Toplam', qty: 'Adet' },
+    next: (now: string, next: string) => `${now} gösteriliyor. ${next} için dokunun`,
+  },
   reorder: { start: 'Sırala', done: 'Bitti', up: (name: string) => `${name} yukarı`, down: (name: string) => `${name} aşağı` },
   classes: {
     gold: 'Altın',
@@ -154,16 +159,8 @@ const tr = {
       : state === 'stale'
         ? `${name} fiyatları ${date} tarihli.`
         : `${name} bugünkü fiyatı henüz yayımlamadı. ${date} fiyatı kullanılıyor.`,
-  unit: (h: Pick<HoldingView, 'unit' | 'cls'>, qty: string) =>
-    h.unit === 'g'
-      ? `${qty} g`
-      : h.unit === 'piece'
-        ? `${qty} adet`
-        : h.unit === 'share'
-          ? h.cls === 'fund'
-            ? `${qty} pay`
-            : `${qty} adet`
-          : qty,
+  // A count reads bare, as a broker lists it. Gold sold by weight keeps its grams so they don't read as coins.
+  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : qty),
   detail: {
     spread: 'Makas',
     cost: 'Ortalama maliyet',
@@ -204,7 +201,7 @@ const tr = {
 
 const en: typeof tr = {
   brand: 'Outpace',
-  nav: ['Overview', 'Transactions'],
+  nav: ['Overview', 'Transactions', 'Investments'],
   sample: 'Sample data',
   loading: 'Loading prices…',
   down: 'Can’t reach the server. Check that it is running.',
@@ -330,6 +327,11 @@ const en: typeof tr = {
   holdings: 'Holdings',
   cols: { asset: 'Asset', qty: 'Qty', price: 'Price', bid: 'Bid', ask: 'Ask', value: 'Value', ret: 'Return', retTotal: 'Total return', real: 'After inflation' },
   show: 'Show',
+  investments: {
+    total: 'Total',
+    figure: { d: 'Daily', w: 'Weekly', all: 'Total', qty: 'Qty' },
+    next: (now: string, next: string) => `Showing ${now}. Tap for ${next}`,
+  },
   reorder: { start: 'Reorder', done: 'Done', up: (name: string) => `Move ${name} up`, down: (name: string) => `Move ${name} down` },
   classes: {
     gold: 'Gold',
@@ -351,8 +353,7 @@ const en: typeof tr = {
       : state === 'stale'
         ? `${name} prices are from ${date}.`
         : `${name} has not published today’s price yet. Using the ${date} price.`,
-  unit: (h: Pick<HoldingView, 'unit' | 'cls'>, qty: string) =>
-    h.unit === 'g' ? `${qty} g` : h.unit === 'piece' ? `${qty} pcs` : h.unit === 'share' ? `${qty} sh` : qty,
+  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : qty),
   detail: {
     spread: 'Spread',
     cost: 'Average cost',

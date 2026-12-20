@@ -151,16 +151,16 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               const measured = grouped && returnsIn(grouped, ccy);
               return (
                 <Fragment key={c}>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableCell className="py-2 pl-6 whitespace-normal">
-                      <span className="text-sm font-medium">
+                  <TableRow className="bg-muted hover:bg-muted">
+                    <TableCell className="py-3 pl-6 whitespace-normal">
+                      <span className="font-semibold">
                         {s.classes[c]}
                         <span className="block text-xs font-normal text-muted-foreground md:ml-2 md:inline">{s.share(f.pct(share, false))}</span>
                       </span>
                     </TableCell>
-                    <TableCell className={cn('py-2 text-right', reordering && 'pr-6 md:pr-2')}>
+                    <TableCell className={cn('py-3 text-right', reordering && 'pr-6 md:pr-2')}>
                       <span className="flex items-center justify-end gap-2">
-                        <span className="font-medium">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
+                        <span className="font-semibold">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
                         {reordering && (
                           <MoveButtons
                             s={s}
@@ -171,9 +171,9 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                         )}
                       </span>
                     </TableCell>
-                    <TableCell className="hidden py-2 text-right font-medium md:table-cell">{gain === null ? '—' : <Signed value={gain} text={f.gain(gain, ccy)} />}</TableCell>
+                    <TableCell className="hidden py-3 text-right font-semibold md:table-cell">{gain === null ? '—' : <Signed value={gain} text={f.gain(gain, ccy)} />}</TableCell>
                     {shows.map((k) => (
-                      <TableCell key={k} className={cn(retClass(k, shown, shows, reordering), 'py-2 font-medium')}>
+                      <TableCell key={k} className={cn(retClass(k, shown, shows, reordering), 'py-3 font-semibold')}>
                         {!measured || (k === 'ret' && list.every((h) => isCash(h) && h.quote === ccy)) ? '—' : <Signed value={measured[k].ret ?? 0} text={f.pct(measured[k].ret)} />}
                       </TableCell>
                     ))}
@@ -271,8 +271,7 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
       <TableRow
         tabIndex={0}
         aria-expanded={isOpen}
-        data-state={isOpen ? 'selected' : undefined}
-        className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="cursor-pointer aria-expanded:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         onClick={() => onOpen(h.id)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {

@@ -2,16 +2,40 @@
 
 A self-hosted portfolio tracker for Turkish investors. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira or in dollars, before and after inflation. It answers two questions. Did the money beat inflation? Did it beat the S&P 500 and the Nasdaq 100?
 
+![The overview: the total, the return before and after inflation, and where else the same money could have gone](docs/screenshots/overview.png)
+
+| Investments | On a phone |
+|---|---|
+| ![The Investments page, with each class and holding and what it made today](docs/screenshots/investments.png) | <img src="docs/screenshots/phone.png" alt="The Investments page on a phone, in dollars and dark mode" width="280"> |
+
+The screenshots show a made-up portfolio. Add `?sample` to the address to see it yourself.
+
+> **Outpace has no login.** Anyone who can reach it can read and change your ledger. Run it on your own computer, and reach it from your phone only through a private network such as Tailscale. Never put it on the open internet.
+
 [Architecture](docs/architecture.md) says how it's built, [limits](docs/limits.md) says what it can't do and why, and the [roadmap](ROADMAP.md) says what's next.
 
 ## Run
+
+With [Docker](https://docs.docker.com/get-docker/), which needs nothing else installed:
+
+```sh
+git clone https://github.com/firatsivrikaya/outpace.git
+cd outpace
+docker compose up -d   # then open http://localhost:8790
+```
+
+It starts again by itself after a reboot. Your ledger and its backups live in Docker volumes, so they survive updates. To update, run `git pull` and then `docker compose up -d --build`. `docker compose down` stops it and keeps your data.
+
+Outpace has no login. The compose file publishes it on this computer only, so keep it that way and use Tailscale, below, to reach it from your phone.
+
+Or with [Node](https://nodejs.org) 26 or newer:
 
 ```sh
 npm install
 npm start            # builds, then serves http://localhost:8790; Ctrl+C stops it
 ```
 
-There's one process, and you start it yourself. It updates prices and takes backups only while it runs, and catches up the next time it starts. Closing the terminal stops it. It listens on this computer only, because it has no login.
+Run this way, there's one process, and you start it yourself. It updates prices and takes backups only while it runs, and catches up the next time it starts. Closing the terminal stops it. It listens on this computer only, because it has no login.
 
 `npm run restart` rebuilds and restarts the app, then waits until it answers. An app started this way keeps running after you close the terminal, and it logs to `data/app.log`.
 
@@ -58,7 +82,7 @@ Each benchmark answers the same question. If the same money had gone in on the s
 
 Inflation, the S&P 500 and the Nasdaq 100 start on. Gold, dollars, BIST 100 and the money market fund start off. Hover a line or its name to fade the others, and click to turn it on or off. On a phone, tap a name to switch its line and tap the chart to read a day. A line that's on shows its colour and value, and one that's off goes grey and draws as a faint hairline. Your choices stay on that device. Point at the chart, or use the arrow keys, and the list shows that day.
 
-**Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page. In lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every minute.
+**Today**, **1W**, **1M**, **YTD**, **1Y** and **Since purchase** switch the period. **₺ TRY** and **$ USD** switch the whole page. In lira, after inflation means after TÜFE, and in dollars it means after US CPI. The page refreshes itself every 15 seconds while it's open, and at once when you come back to it.
 
 **Holdings** groups everything by asset class, with each class's share of the portfolio and its total. The top of the card gives your total unrealized P&L, which is what your open positions have made so far, on paper. Every row shows its value, its P&L in money, its return and its return after inflation, in the chosen currency. Open a row to see its results first, then the quantity, price, cost basis, average cost, first purchase date and price source, then its whole record, the same one Realized P&L shows. Each buy you still hold part of shows its own P&L and return on what's left of it, first in, first out, so you can see which buy is up and which is down. Average cost follows the currency you chose. You can open as many holdings as you like.
 
@@ -69,6 +93,8 @@ Foreign currencies show bid, ask and spread instead of a single price. Gold has 
 A price that jumps too far from the last one is kept out of your totals until two later prices agree, and a warning says so. A one-day typo never reaches the numbers, and a split doesn't count as a jump. Funds, BIST, gold, US stocks, crypto and the benchmarks are covered. Rates and inflation aren't. A holding with no price yet stays out of every total, and a warning names it.
 
 **Worth knowing** appears when too much sits in one place, which means one holding above 25% of the portfolio, one class above 50%, or one currency above 60%. Cash counts only towards its currency, never as a holding or a class. Dollars include US stocks and crypto, funds and BIST count as lira, and gold counts on its own. Change the limits under **Warning limits** at the foot of the page.
+
+**Investments**, the third page, lists what you hold the way a broker's app does. The total sits at the top, then US stocks, then every other class, each with its value, its share and its move. Each holding shows its price under its ticker, and what it made in money with the percent under it. Tap **Daily ◂▸**, or any holding's figures, to move through daily, weekly, since purchase and how many you hold. Tap the total to switch between lira and dollars. Both choices are remembered, and the currency is the same one the overview uses. On a wide screen US stocks get a column of their own, beside the rest.
 
 **Target allocation** at the foot of the page sets the share each class should hold. Each box shows today's share, and the targets must add up to 100. A card under Holdings then shows each class's share now, its target, and what to buy or sell to get there in the chosen currency, at today's values and before fees. A class you hold with no target counts as a target of 0, so the card says to sell it. A class within half a point reads as on target. Empty every box to remove the targets.
 
@@ -109,9 +135,9 @@ The list shows every entry. The pencil opens one in the form to change it, and t
 |---|---|---|
 | TEFAS funds | TEFAS | Hourly check, published once a day in the evening |
 | BIST stocks | İş Yatırım | Hourly check, daily closes |
-| US stocks and ETFs | Alpaca | Latest trade every minute, chosen by the same rule as tickr. Closes, dividends and splits every 5 minutes |
-| Crypto | Binance USDT pairs | Every 15 minutes |
-| Gold | PAXG on Binance × central bank dollar rate | Hourly |
+| US stocks and ETFs | Alpaca | Latest trade every 15 seconds, chosen by the same rule as tickr. Closes, dividends and splits every 5 minutes |
+| Crypto | Binance USDT pairs | Every 15 seconds |
+| Gold | PAXG on Binance × central bank dollar rate | Ounce every 15 seconds. The dollar rate is the central bank's, set once a day |
 | USD and EUR | TCMB, the central bank (bid and ask) | Every 30 minutes, published on business days |
 | TÜFE | TCMB's consumer prices table | Every 6 hours, published monthly |
 | US CPI | BLS, the US statistics office | Every 6 hours, published monthly |
@@ -125,3 +151,7 @@ After the first price pass each day, the app copies the ledger and the market da
 To restore, stop the app and copy a day's `default.db` to `data/users/` and its `market.db` to `data/`.
 
 Your data is in `data/`, which is never committed. `data/users/default.db` is the ledger and `data/market.db` is the price history.
+
+## License
+
+[MIT](LICENSE).

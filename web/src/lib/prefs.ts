@@ -3,17 +3,21 @@ import { asCcy, PERIODS, type Ccy, type View } from '../../../shared/view.ts';
 import { api } from './api.ts';
 
 export const SHOWS = ['ret', 'real'] as const;
+// What the investments page shows: the move over a day, a week or since purchase, or how much is held. A tap moves on.
+export const FIGURES = ['d', 'w', 'all', 'qty'] as const;
 
 const PREFS = {
   lang: { options: ['en', 'tr'], fallback: 'en' },
   period: { options: PERIODS, fallback: 'all' },
   show: { options: SHOWS, fallback: 'ret' },
+  figure: { options: FIGURES, fallback: 'd' },
   theme: { options: ['system', 'light', 'dark'], fallback: 'system' },
 } as const;
 
 type Key = keyof typeof PREFS;
 export type Prefs = { [K in Key]: (typeof PREFS)[K]['options'][number] };
 export type Show = Prefs['show'];
+export type Figure = Prefs['figure'];
 export type Theme = Prefs['theme'];
 type Source = (key: Key) => string | null | undefined;
 

@@ -178,7 +178,7 @@ export function setTargets(ledger: Ledger, body: Record<string, unknown>) {
   ledger.setPref('targets', parseTargets(body));
 }
 
-const UI_KEYS = ['lang', 'theme', 'period', 'show', 'ccy'];
+const UI_KEYS = ['lang', 'theme', 'period', 'show', 'figure', 'ccy'];
 
 const parseUi = (raw: unknown): Record<string, string> =>
   Object.fromEntries(Object.entries(asObject(raw, 'Screen choices')).flatMap(([k, v]) => (UI_KEYS.includes(k) && typeof v === 'string' && v.length <= 8 ? [[k, v]] : [])));

@@ -16,9 +16,10 @@ import { STRINGS } from './lib/i18n.ts';
 import { pick, usePrefs, storage } from './lib/prefs.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { Overview } from './Overview.tsx';
+import { Investments } from './Investments.tsx';
 import { Transactions } from './pages/Transactions.tsx';
 
-const PAGES = ['/', '/transactions'];
+const PAGES = ['/', '/transactions', '/investments'];
 
 function usePage() {
   const [path, setPath] = useState(PAGES.includes(location.pathname) ? location.pathname : '/');
@@ -40,7 +41,7 @@ const istanbulToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe
 
 export function App() {
   const { view, down, savedAt, now, reload } = useView();
-  const { lang, period, show, theme, chosen, set, setCcy } = usePrefs(view);
+  const { lang, period, show, figure, theme, chosen, set, setCcy } = usePrefs(view);
   const [open, setOpen] = useState<string[]>(() => new URLSearchParams(location.search).getAll('open'));
   const s = STRINGS[lang];
   const [masked, setMasked] = useState(() => storage.get('masked') === 'yes');
@@ -122,6 +123,10 @@ export function App() {
         ) : (
           <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
+      ) : page === '/investments' && view ? (
+        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+          <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} />
+        </main>
       ) : view ? (
         <Overview view={view} now={now} lang={lang} f={f} masked={masked} onMask={mask} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
