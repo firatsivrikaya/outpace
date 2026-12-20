@@ -2,13 +2,11 @@
 
 A self-hosted portfolio tracker for Turkish investors. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira or in dollars, before and after inflation. It answers two questions. Did the money beat inflation? Did it beat the S&P 500 and the Nasdaq 100?
 
-![The overview: the total, the return before and after inflation, and where else the same money could have gone](docs/screenshots/overview.png)
+![Outpace on a desktop and a phone: the total, the return before and after inflation, and where else the same money could have gone](docs/screenshots/social-en.png)
 
-| Investments | On a phone |
-|---|---|
-| ![The Investments page, with each class and holding and what it made today](docs/screenshots/investments.png) | <img src="docs/screenshots/phone.png" alt="The Investments page on a phone, in dollars and dark mode" width="280"> |
+![The chart of what your money made, beside what it would have made in inflation, the Nasdaq 100, gold and a money market fund](docs/screenshots/chart-en.png)
 
-The screenshots show a made-up portfolio. Add `?sample` to the address to see it yourself.
+The screenshots show a made-up portfolio. Add `?sample` to the address to see it yourself, or choose **See a sample portfolio** on the empty first screen.
 
 > **Outpace has no login.** Anyone who can reach it can read and change your ledger. Run it on your own computer, and reach it from your phone only through a private network such as Tailscale. Never put it on the open internet.
 
@@ -45,7 +43,7 @@ To open it on your phone, share it with your own devices through [Tailscale](htt
 
 The built app keeps the last numbers it saw on that device, in any browser and whether it's installed or not. The device's own lock protects them. When the computer can't be reached, the app still opens and shows them, with a line saying when they're from. Nothing can be saved until the computer is back.
 
-US stocks need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Put the keys in `.env.local`:
+US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out. Put the keys in `.env.local`:
 
 ```sh
 ALPACA_KEY_ID=...
@@ -86,7 +84,9 @@ Inflation, the S&P 500 and the Nasdaq 100 start on. Gold, dollars, BIST 100 and 
 
 **Holdings** groups everything by asset class, with each class's share of the portfolio and its total. The top of the card gives your total unrealized P&L, which is what your open positions have made so far, on paper. Every row shows its value, its P&L in money, its return and its return after inflation, in the chosen currency. Open a row to see its results first, then the quantity, price, cost basis, average cost, first purchase date and price source, then its whole record, the same one Realized P&L shows. Each buy you still hold part of shows its own P&L and return on what's left of it, first in, first out, so you can see which buy is up and which is down. Average cost follows the currency you chose. You can open as many holdings as you like.
 
-Cash and fund rows have an **Update** button. **What I hold** sets the balance by amount or quantity, on today or a past date. On a fund, **Price** corrects TEFAS's price for a day when it looks wrong. Yours is used for that day everywhere until TEFAS's next price takes over, and **Undo** removes a correction. On a fund, both show what will happen before you save.
+Every row but a term deposit has an **Update** button. On cash and funds, **What I hold** sets the balance by amount or quantity, on today or a past date. On everything but cash, **Price** takes your own price for a day, when the source's looks wrong or it has none. Yours is used from that day until the source's next price, and **Undo** removes it. Both show what will happen before you save.
+
+An entry takes any day back to 2005 and any price. Where a source's history doesn't reach, which is five years for funds, 2020 for gold, 2017 for crypto and 2016 for US stocks, a holding is worth what you traded it at until the source's first price. The same goes for anything the source can't price at all, such as an exchange-traded fund entered by its BIST code: it's worth your own price, and **Price** keeps it current.
 
 Foreign currencies show bid, ask and spread instead of a single price. Gold has one price. **Reorder** moves classes and holdings with up and down arrows. The order is saved on the server.
 

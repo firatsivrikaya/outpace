@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -80,8 +80,12 @@ export function App() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {view?.sample && (
-              <Badge variant="outline" className="text-muted-foreground">
-                {s.sample}
+              <Badge variant="outline" className="text-muted-foreground" asChild>
+                {/* A full load, because the made-up portfolio is chosen when the page starts. */}
+                <a href="/" aria-label={`${s.sample}. ${s.leaveSample}`} title={s.leaveSample} className="hover:text-foreground">
+                  {s.sample}
+                  <X aria-hidden />
+                </a>
               </Badge>
             )}
             <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && set('lang', pick(() => v).lang)} aria-label="Language">

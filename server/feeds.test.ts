@@ -236,6 +236,15 @@ describe('crypto', () => {
     expect(store.source('crypto')).toMatchObject({ error: null, asOf: null });
     expect(crypto.wants!({ store, fetch: fetchFn, need })).toBe(false);
   });
+
+  it('isn\'t behind after one slow pass: a feed fetched every 15 seconds is fine for five minutes', async () => {
+    const store = openMarket(':memory:');
+    const fetchFn = (async () => Response.json([kline('2026-10-30')])) as unknown as typeof fetch;
+    await refresh(crypto, { store, fetch: fetchFn, need: { ...need, crypto: ['AAA'] } }, 0);
+    const row = store.source('crypto');
+    expect(stateOf(crypto, row, 4 * 60_000, need.today).state).toBe('live');
+    expect(stateOf(crypto, row, 6 * 60_000, need.today).state).toBe('stale');
+  });
   it('once a coin has its history, asks only from its newest day, whose price can still move', async () => {
     const store = openMarket(':memory:');
     const one: Need = { ...need, crypto: ['AAA'] };

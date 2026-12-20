@@ -24,6 +24,8 @@ describe('what the app protects', () => {
     await page.goto(`${app.url}/?sample`);
     await page.getByText('Sample data').waitFor();
     await page.getByRole('cell', { name: /QQQM/ }).first().waitFor();
+    expect(await page.getByRole('alert').filter({ hasText: /not answering|prices are from/ }).count()).toBe(0);
+    await page.goto(`${app.url}/?sample=behind`);
     await page.getByText(/İş Yatırım/).first().waitFor();
   });
 

@@ -22,12 +22,16 @@ describe('the sample portfolio', () => {
     expect(view.holdings.length).toBeGreaterThan(10);
   });
 
-  it('has a usable figure for every period, with the warning it means to show', () => {
+  it('has a usable figure for every period, and every source up to date', () => {
     for (const p of PERIODS) {
       expect(view.periods[p].returns.home.ret).toEqual(expect.any(Number));
       expect(view.periods[p].returns.realUsd.ret).toEqual(expect.any(Number));
     }
-    expect(view.sources.find((s) => s.id === 'bist')?.state).toBe('failed');
+    expect(view.sources.filter((s) => s.state !== 'live')).toEqual([]);
+  });
+
+  it('shows a failing source when asked to, for the warnings', () => {
+    expect(sampleView(Date.parse('2026-10-31T12:00:00Z'), true).sources.find((s) => s.id === 'bist')?.state).toBe('failed');
   });
 
   it('agrees with itself: a row’s return is its value against its cost', () => {

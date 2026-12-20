@@ -69,7 +69,8 @@ const TRADES: [string, number, number][] = [
 
 const SAMPLE_TARGETS = { fund: 0.3, bist: 0.15, us: 0.3, gold: 0.15, fx: 0.1 };
 
-export function sampleView(now = Date.now()): View {
+// With `behind`, two sources are late or failing, to show what the warnings look like.
+export function sampleView(now = Date.now(), behind = false): View {
   // Istanbul's day, as the view uses: the UTC day lags it until 03:00.
   const day0 = todayIn(now);
   const dayAt = (ago: number) => addDays(day0, -ago);
@@ -82,10 +83,12 @@ export function sampleView(now = Date.now()): View {
     });
   };
   const points = new Map(MARKET.map(([id, today, growth]) => [id, pointsOf(today, growth, id === CPI_SERIES || id === US_CPI_SERIES)]));
-  const rows: Partial<Record<string, Partial<SourceRow>>> = {
-    bist: { asOf: dayAt(1), error: 'No answer' },
-    tefas: { asOf: dayAt(1) },
-  };
+  const rows: Partial<Record<string, Partial<SourceRow>>> = behind
+    ? {
+        bist: { asOf: dayAt(1), error: 'No answer' },
+        tefas: { asOf: dayAt(1) },
+      }
+    : {};
   const store = {
     points: (id: string) => points.get(id) ?? [],
     asset: (id: string) => ASSETS.find((a) => a.id === id) ?? null,

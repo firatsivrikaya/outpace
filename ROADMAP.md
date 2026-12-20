@@ -58,4 +58,6 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Investments, a broker-style page of every class and holding, with one label that moves through daily, weekly, since purchase and quantity.
 - [x] Prices every 15 seconds for US stocks, crypto and the gold ounce, and a page that stops asking while it's hidden.
 - [x] A Docker image and compose file, an MIT licence, and screenshots of the made-up portfolio.
+- [x] Your own price for any holding on any day, and trades from before a source's history valued at what you paid.
+- [x] A first screen that says what the app does and opens the made-up portfolio, which now has every source up to date.
 - [x] An error boundary, and a saved offline copy that carries `VIEW_VERSION`.

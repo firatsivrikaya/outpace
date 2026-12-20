@@ -103,6 +103,9 @@ export function startsAfter(store: MarketDb, id: string, day: Day) {
 export const LIVE_TTL = 15_000;
 
 const RETRY_AFTER = 60_000;
+// The shortest silence that counts as behind. A pass waits for its slowest source, so a feed fetched every few
+// seconds can go this long without one and still be fine.
+const QUIET = 5 * 60_000;
 // How many days past its usual lag a working source can be before it counts as behind: long holidays fit inside this.
 const OVERDUE = 10;
 export const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
@@ -132,7 +135,7 @@ export function stateOf(feed: Feed, row: SourceRow, now: number, today: Day) {
   const state: Freshness =
     row.error !== null || row.fetchedAt === null
       ? 'failed'
-      : now - row.fetchedAt > 3 * feed.ttl
+      : now - row.fetchedAt > Math.max(3 * feed.ttl, QUIET)
         ? 'stale'
         : row.asOf !== null && row.asOf < addDays(today, -feed.lag - OVERDUE)
           ? 'stale'

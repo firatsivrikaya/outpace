@@ -66,7 +66,7 @@ describe('the overview', () => {
   });
 
   it('says by the total how many held prices are old, matching the warning', async () => {
-    await page.goto(`${app.url}/?sample&lang=en`);
+    await page.goto(`${app.url}/?sample=behind&lang=en`);
     const marker = await page.getByText(/^\d+ prices? from /).innerText();
     const warned = await page.getByRole('alert').filter({ hasText: /not answering|prices are from/ }).innerText();
     const tickers = warned.split('\n').flatMap((line) => line.slice(line.lastIndexOf('.') + 1).split(',').map((t) => t.trim()).filter(Boolean));

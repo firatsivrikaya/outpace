@@ -48,6 +48,10 @@ function Empty({ s, go }: { s: (typeof STRINGS)['en']; go: (to: string) => void 
       <p className="mt-2 text-sm text-muted-foreground">{s.empty.note}</p>
       <div className="mt-6 flex justify-center gap-3">
         <Button onClick={() => go('/transactions')}>{s.empty.add}</Button>
+        {/* A full load, because the made-up portfolio is chosen when the page starts. */}
+        <Button variant="outline" asChild>
+          <a href="/?sample">{s.empty.sample}</a>
+        </Button>
       </div>
     </main>
   );

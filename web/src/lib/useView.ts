@@ -3,7 +3,8 @@ import { VIEW_VERSION, type View } from '../../../shared/view.ts';
 
 const EVERY = 15_000;
 const RETRY = 5_000;
-export const forceSample = new URLSearchParams(location.search).has('sample');
+const sample = new URLSearchParams(location.search).get('sample');
+export const forceSample = sample !== null;
 
 // The server's view, refetched every 15 seconds while the page is in view, with its ETag so an unchanged view costs
 // a 304. A hidden page stops asking, and asks at once when it's shown again. The made-up portfolio
@@ -54,7 +55,7 @@ export function useView() {
   useEffect(() => {
     if (forceSample) {
       // Loaded only here, so the real app doesn't carry the sample or the server code that builds it.
-      void import('./sample.ts').then(({ sampleView }) => setView(sampleView()));
+      void import('./sample.ts').then(({ sampleView }) => setView(sampleView(Date.now(), sample === 'behind')));
       const id = setInterval(() => setNow(Date.now()), EVERY);
       return () => clearInterval(id);
     }
