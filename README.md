@@ -152,6 +152,10 @@ To restore, stop the app and copy a day's `default.db` to `data/users/` and its 
 
 Your data is in `data/`, which is never committed. `data/users/default.db` is the ledger and `data/market.db` is the price history.
 
+## Support
+
+Outpace is free. If it's useful to you, you can [sponsor its development](https://github.com/sponsors/firatsivrikaya).
+
 ## License
 
 [MIT](LICENSE).
