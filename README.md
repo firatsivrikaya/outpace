@@ -1,6 +1,6 @@
 # Outpace
 
-A self-hosted portfolio tracker for Turkish investors. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira or in dollars, before and after inflation. It answers two questions. Did the money beat inflation? Did it beat the S&P 500 and the Nasdaq 100?
+Did your money beat inflation? Outpace is a self-hosted portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It holds TEFAS funds, BIST stocks, gold, lira, dollars, euros, term deposits, crypto and US stocks in one ledger, and shows every holding and the total in lira or in dollars, before and after inflation. It answers two questions. Did the money beat inflation? Did it beat the S&P 500 and the Nasdaq 100?
 
 ![Outpace on a desktop and a phone: the total, the return before and after inflation, and where else the same money could have gone](docs/screenshots/social-en.png)
 
