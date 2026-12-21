@@ -82,4 +82,9 @@ describe('the overview', () => {
     await page.getByRole('status').waitFor();
     await expect.poll(() => page.getByText(/of your money is in lira/).count()).toBe(0);
   });
+
+  it('says which version it is at the bottom of the page', async () => {
+    await page.goto(app.url);
+    await page.getByRole('contentinfo').filter({ hasText: /^Outpace \d+\.\d+\.\d+/ }).waitFor();
+  });
 });

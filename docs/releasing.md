@@ -13,7 +13,7 @@ How the downloads are built and published. `npm run release patch` (or `minor`, 
 
 A zip holds a launcher, Node, and `app/`: the server's TypeScript, `shared/` and the built web app. The server imports no packages, so nothing is bundled. The launcher runs `start.mjs`, which starts the newest version on the computer through `server/desktop.ts`. That serves the app on port 8790 for this computer only, opens it in a window, and starts the server again if it stops unexpectedly.
 
-A downloaded copy keeps its ledger, backups and `keys.txt` in the user's folder (`%LOCALAPPDATA%\outpace`, `~/Library/Application Support/outpace`, `~/.local/share/outpace`), never in the unzipped folder. The terminal window shows the version and commit, so for a report of `0.1.1 (959c97a)`, `git checkout v0.1.1` is the code they run.
+A downloaded copy keeps its ledger, backups and `keys.txt` in the user's folder (`%LOCALAPPDATA%\outpace`, `~/Library/Application Support/outpace`, `~/.local/share/outpace`), never in the unzipped folder. The bottom of every page shows the version and commit, so for a report of `0.1.1 · 959c97a`, `git checkout v0.1.1` is the code they run.
 
 Set `OUTPACE_HOME` to move the data folder, `PORT` to change the port, and `OUTPACE_OPEN` to `tab` or `none` to change what opens.
 

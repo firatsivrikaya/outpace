@@ -171,7 +171,7 @@ const tr = {
         ? `${name} fiyatları ${date} tarihli.`
         : `${name} bugünkü fiyatı henüz yayımlamadı. ${date} fiyatı kullanılıyor.`,
   // A count reads bare, as a broker lists it. Gold sold by weight keeps its grams so they don't read as coins.
-  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : qty),
+  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : h.unit === 'oz' ? `${qty} ons` : qty),
   detail: {
     spread: 'Makas',
     cost: 'Ortalama maliyet',
@@ -376,7 +376,7 @@ const en: typeof tr = {
       : state === 'stale'
         ? `${name} prices are from ${date}.`
         : `${name} has not published today’s price yet. Using the ${date} price.`,
-  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : qty),
+  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : h.unit === 'oz' ? `${qty} oz` : qty),
   detail: {
     spread: 'Spread',
     cost: 'Average cost',

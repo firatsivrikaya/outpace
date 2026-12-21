@@ -135,6 +135,18 @@ describe('each buy of a holding', () => {
   });
 });
 
+describe('ounce gold', () => {
+  it('is held in ounces at the dollar price: 2 oz at $3,000 is $6,000, and ₺240,000 at 40', () => {
+    const { market, ledger } = setup();
+    market.putPoints('GOLD:XAUUSD', [{ day: d('2026-01-05'), bid: 2500 }, { day: d('2026-06-14'), bid: 3000 }]);
+    addEntry(market, ledger, { kind: 'buy', day: '2026-01-05', asset: 'GOLD:ONS', qty: 2, price: 2500, fee: 0, funding: 'external', ccy: 'USD' }, 'b');
+    const held = view(market, ledger, DEFAULT_PROFILE, NOW).holdings.find((h) => h.id === 'GOLD:ONS');
+    expect(held).toMatchObject({ qty: 2, unit: 'oz', quote: 'USD', cls: 'gold' });
+    expect(held!.value.USD).toBeCloseTo(6000, 6);
+    expect(held!.value.TRY).toBeCloseTo(240_000, 6);
+  });
+});
+
 describe('a day its source has no price for', () => {
   const buy = (asset: string, day: string, qty: number, price: number, ccy = 'TRY') => ({ kind: 'buy', day, asset, qty, price, fee: 0, funding: 'cash', ccy });
 

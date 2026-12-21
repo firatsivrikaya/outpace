@@ -629,6 +629,8 @@ describe('asset search', () => {
     expect(searchAssets(market, 'is port').map((a) => a.symbol)).toEqual(['TTE']);
     expect(searchAssets(market, 'tt').map((a) => a.symbol)).toEqual(['TT', 'TTE']);
     expect(searchAssets(market, 'gram')[0].id).toBe('GOLD:GAUTRY');
+    expect(searchAssets(market, 'ons')[0].id).toBe('GOLD:ONS');
+    expect(searchAssets(market, 'xau')[0].id).toBe('GOLD:ONS');
   });
 });
 

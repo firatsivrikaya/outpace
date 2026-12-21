@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { api } from './lib/api.ts';
 import { formatter } from './lib/format.ts';
 import { STRINGS } from './lib/i18n.ts';
 import { pick, usePrefs, storage } from './lib/prefs.ts';
@@ -56,6 +57,15 @@ export function App() {
     document.documentElement.lang = lang;
     document.title = `${s.brand} · ${s.title}`;
   }, [lang, s]);
+
+  // Which release this is, for a problem report.
+  const [version, setVersion] = useState('');
+  useEffect(() => {
+    void api.version().then(
+      (v) => setVersion([v.version, v.commit].filter(Boolean).join(' · ')),
+      () => {},
+    );
+  }, []);
 
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
 
@@ -135,6 +145,11 @@ export function App() {
         <Overview view={view} now={now} lang={lang} f={f} masked={masked} onMask={mask} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
+      )}
+      {version && (
+        <footer className="mx-auto max-w-7xl px-4 pb-6 text-xs text-muted-foreground tabular-nums sm:px-6">
+          {s.brand} {version}
+        </footer>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { addEntry, clearPrice, editEntry, entriesOf, heldOn, removeEntry, setBalance, setLimits, setOrder, setPrice, setTargets, setUi } from './entries.ts';
@@ -28,6 +28,12 @@ const WEB = process.env.OUTPACE_WEB ?? join(import.meta.dirname, '..', 'dist');
 // Keys entered on the screen. They stay out of the databases, so a backup never holds them.
 const KEYS = process.env.OUTPACE_KEYS ?? join(DATA, 'keys.txt');
 const BODY_LIMIT = 10 * 1024 * 1024;
+// A downloaded copy says which release and commit it is; one run from the code only knows its version.
+const about = (file: string) => {
+  const path = join(import.meta.dirname, '..', file);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { version?: string; commit?: string }) : {};
+};
+const VERSION = { version: about('release.json').version ?? about('package.json').version ?? null, commit: about('release.json').commit?.slice(0, 7) ?? null };
 const market = openMarket(join(DATA, 'market.db'));
 // Single user for now; a user's ledger is its own file.
 const ledger = openLedger(join(DATA, 'users', 'default.db'));
@@ -153,6 +159,9 @@ createServer(async (req, res) => {
       const t = setBalance(market, ledger, body, `manual:${randomUUID()}`);
       void passes.now();
       return send(res, 200, { entry: t });
+    }
+    if (route === 'GET /api/v1/version') {
+      return send(res, 200, VERSION);
     }
     if (route === 'GET /api/v1/alpaca') {
       return send(res, 200, { connected: connected() });

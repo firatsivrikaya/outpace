@@ -66,7 +66,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 354 unit tests.
+- `npm test` runs 355 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.
@@ -152,7 +152,7 @@ The list shows every entry. The pencil opens one in the form to change it, and t
 | TÜFE | TCMB's consumer prices table | Every 6 hours, published monthly |
 | US CPI | BLS, the US statistics office | Every 6 hours, published monthly |
 
-Gold is valued at the pure gold it contains, which is the ounce price in dollars × USD/TRY ÷ 31.1035 × grams of pure gold. That's a market value with no dealer or bank spread, so a bank or a jeweller will quote a different number.
+Gold is valued at the pure gold it contains, which is the ounce price in dollars × USD/TRY ÷ 31.1035 × grams of pure gold. That's a market value with no dealer or bank spread, so a bank or a jeweller will quote a different number. Ounce gold (`ONS`) is held in ounces and priced in dollars, straight from the ounce price.
 
 ## Back up
 

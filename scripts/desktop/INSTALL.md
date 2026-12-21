@@ -32,7 +32,7 @@ To uninstall, delete the `outpace` folder you unzipped and the data folder above
 
 ## Reporting a problem
 
-The terminal window shows the version when Outpace starts, such as `Outpace 0.1.0 (959c97a)`. Paste it into [a new issue](https://github.com/firatsivrikaya/outpace/issues/new).
+The bottom of every page shows the version, such as `Outpace 0.1.1 · 959c97a`. Paste it into [a new issue](https://github.com/firatsivrikaya/outpace/issues/new).
 
 ## Support
 

@@ -49,6 +49,7 @@ const PRICES: Record<string, { source: string | null; build(store: MarketDb, fx:
     ]),
   ),
   TEFAS: { source: tefas.id, build: (store, _fx, id, edits = {}) => corrected(store.points(id), edits, LIMITS.TEFAS) },
+  [XAU_SERIES]: { source: binance.id, build: (store, _fx, _id, edits = {}) => corrected(store.points(XAU_SERIES), edits, LIMITS.GOLD) },
   GOLD: {
     source: binance.id,
     build: (store, fx, id, edits = {}) => corrected(goldSeries(id, store.points(XAU_SERIES), fx.USD).points, edits, LIMITS.GOLD),
