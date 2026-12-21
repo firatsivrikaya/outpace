@@ -24,6 +24,8 @@ export interface Asset {
   unit: Unit;
   names: { en: string; tr: string };
   priceSeries: string;
+  // Other tickers people type for it. Search ranks them like the symbol.
+  aliases?: string[];
 }
 
 // The exchanges Alpaca prices.
@@ -61,7 +63,7 @@ export const BUILT_IN_ASSETS: Asset[] = [
     ] as const
   ).map(([symbol, unit, en, tr]): Asset => ({ id: `GOLD:${symbol}` as AssetId, market: 'GOLD', symbol, quote: 'TRY', unit, names: { en, tr }, priceSeries: `GOLD:${symbol}` })),
   // The troy ounce in dollars, as the world quotes gold. The lira products above are worked out from the same series.
-  { id: 'GOLD:ONS' as AssetId, market: 'GOLD', symbol: 'ONS', quote: 'USD', unit: 'oz', names: { en: 'Ounce gold (XAU) · 31.1 g, 24 karat', tr: 'Ons altın (XAU) · 31,1 g, 24 ayar' }, priceSeries: 'GOLD:XAUUSD' },
+  { id: 'GOLD:XAUUSD' as AssetId, market: 'GOLD', symbol: 'XAUUSD', aliases: ['ONS', 'GOLD'], quote: 'USD', unit: 'oz', names: { en: 'Ounce gold (XAU) · 31.1 g, 24 karat', tr: 'Ons altın (XAU) · 31,1 g, 24 ayar' }, priceSeries: 'GOLD:XAUUSD' },
   ...(
     [
       ['BTC', 'Bitcoin'],

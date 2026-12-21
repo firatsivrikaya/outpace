@@ -152,7 +152,7 @@ The list shows every entry. The pencil opens one in the form to change it, and t
 | TÜFE | TCMB's consumer prices table | Every 6 hours, published monthly |
 | US CPI | BLS, the US statistics office | Every 6 hours, published monthly |
 
-Gold is valued at the pure gold it contains, which is the ounce price in dollars × USD/TRY ÷ 31.1035 × grams of pure gold. That's a market value with no dealer or bank spread, so a bank or a jeweller will quote a different number. Ounce gold (`ONS`) is held in ounces and priced in dollars, straight from the ounce price.
+Gold is valued at the pure gold it contains, which is the ounce price in dollars × USD/TRY ÷ 31.1035 × grams of pure gold. That's a market value with no dealer or bank spread, so a bank or a jeweller will quote a different number. Ounce gold (`XAUUSD`, also found as ons or gold) is held in ounces and priced in dollars, straight from the ounce price.
 
 ## Back up
 
