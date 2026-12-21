@@ -106,7 +106,7 @@ A warning appears only when a source is really behind or failing, and a holding 
 
 ## How returns work
 
-- **Since purchase, one holding.** What you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers and tickr show. Anything you sold leaves this figure, and Realized P&L keeps what it made. The dollar figure uses each lot's cost at that day's rate, and the after-inflation figures use the inflation level on that day. Once the open lots have been held for a year on average, the opened row also shows a yearly rate.
+- **Since purchase, one holding.** What you still hold against what it cost, first in, first out, with fees left out of the cost. This is what brokers show. Anything you sold leaves this figure, and Realized P&L keeps what it made. The dollar figure uses each lot's cost at that day's rate, and the after-inflation figures use the inflation level on that day. Once the open lots have been held for a year on average, the opened row also shows a yearly rate.
 - **Other periods, one holding or the total.** Only what you actually held counts, day by day. The return is chained between the days money moved, so a large deposit or a sale doesn't water it down. A day's entries stay gross, so a buy and a sell on the same day don't cancel into a small base. On a day money joins, what it lost to a fee or a dealer's premium counts against all the money at work. Fees are read from the ledger, because a price can't tell a fee from a day's move.
 - **Since purchase, the total.** Once the money itself has been in for a year on average, this is the yearly rate that turns the money, moved when it moved, into what it became (IRR). A deposit made yesterday barely counts, and money taken out can't inflate it. If no single rate fits, the page shows the chained return. Until the money has been in that long, this is the gain over the most money ever in, because a chain would let small early amounts speak for the rest. A long history isn't enough. A small deposit from years ago and a large one last month still count as new money.
 - **Negative cash.** Cash below zero is a deposit you haven't entered yet. On the total it counts as money that arrived when it was spent, at that day's rate, and filling it later isn't new money.
@@ -135,7 +135,7 @@ The list shows every entry. The pencil opens one in the form to change it, and t
 |---|---|---|
 | TEFAS funds | TEFAS | Hourly check, published once a day in the evening |
 | BIST stocks | İş Yatırım | Hourly check, daily closes |
-| US stocks and ETFs | Alpaca | Latest trade every 15 seconds, chosen by the same rule as tickr. Closes, dividends and splits every 5 minutes |
+| US stocks and ETFs | Alpaca | Latest trade every 15 seconds. Closes, dividends and splits every 5 minutes |
 | Crypto | Binance USDT pairs | Every 15 seconds |
 | Gold | PAXG on Binance × central bank dollar rate | Ounce every 15 seconds. The dollar rate is the central bank's, set once a day |
 | USD and EUR | TCMB, the central bank (bid and ask) | Every 30 minutes, published on business days |

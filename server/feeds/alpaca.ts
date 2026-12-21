@@ -143,7 +143,7 @@ export const alpaca: Feed = {
 const liveOf = (symbol: string) => `ALPACA:${symbol}:live`;
 
 const REGULAR = [9.5 * 60, 16 * 60];
-// Tickr's window: pre-market opens at 4 am and the last after-hours prints land 15 minutes past 8 pm.
+// The extended session: pre-market opens at 4 am and the last after-hours prints land 15 minutes past 8 pm.
 const EXTENDED = [4 * 60, 20 * 60 + 15];
 
 type Snapshot = { latestTrade?: { p: number; t: string }; dailyBar?: { c: number; t?: string } };
@@ -178,7 +178,7 @@ function newYorkClock(now: number) {
   return { date: `${part('year')}-${part('month')}-${part('day')}`, minute: Number(part('hour')) * 60 + Number(part('minute')) };
 }
 
-// Which snapshot feeds to read, the same way tickr does on the free plan. While the market is open IEX is real time,
+// Which snapshot feeds to read on the free plan. While the market is open IEX is real time,
 // but outside regular hours few stocks trade there, so the full market 15 minutes late fills in. With the market
 // shut IEX's last trade can differ from the close everyone shows, so the full market leads, and overnight trades on
 // Blue Ocean come after it.

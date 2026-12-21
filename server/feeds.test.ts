@@ -137,7 +137,7 @@ describe('benchmarks', () => {
     expect(at(tr, d('2026-01-02')).bid).toBeCloseTo(1.01, 12);
   });
 
-  it('reads the feeds tickr reads for the time of day', () => {
+  it('reads the feeds that have trades at each time of day', () => {
     expect(feedsAt(10 * 60, true)).toEqual(['iex']);
     expect(feedsAt(17 * 60, true)).toEqual(['iex', 'delayed_sip']);
     expect(feedsAt(5 * 60, true)).toEqual(['iex', 'delayed_sip']);

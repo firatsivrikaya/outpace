@@ -223,7 +223,7 @@ describe('lots', () => {
   const sell = (day: string, qty: number, price: number): Txn => ({ ...txn('NASDAQ:ABC', day, 'sell', qty, price), ccy: 'USD' });
   const of = (txns: Txn[]) => positions([stock], txns, converter(fx, 'TRY'), ['TRY', 'USD']).get(stock.id)!;
 
-  it('leaves the fee out of the average, as tickr and brokers do: 6 at $296.46 plus $1.50 is still $296.46', () => {
+  it('leaves the fee out of the average, as brokers do: 6 at $296.46 plus $1.50 is still $296.46', () => {
     expect(of([buy('2026-10-15', 6, 296.46, 1.5)]).avgCost.amount).toBeCloseTo(296.46, 9);
   });
 

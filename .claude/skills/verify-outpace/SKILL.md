@@ -9,7 +9,7 @@ Outpace is a web app: a Node server in `server/` and a React page in `web/`. Thi
 
 Rules that are never bent:
 
-- Made-up data only. Never read `data/`, `midas-export`, `~/.local/share/outpace`, `tickr/data` or any `.env` file.
+- Made-up data only. Never read `data/`, `midas-export`, `~/.local/share/outpace` or any `.env` file.
 - Never touch ports 8790 or 8443. The owner's real server is on them. The scripts refuse those ports. `npm start` and `npm run dev` use 8790, so don't use them here.
 - Never kill by name or pattern. Use `$V down`, which signals the one pid it recorded.
 - Never push or commit as part of a proof.

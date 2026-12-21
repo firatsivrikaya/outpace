@@ -15,12 +15,11 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - **Dividend calendar.** Dates and amounts, as Snowball and the Turkish app Temettü do. It matters more if BIST dividends grow.
 - **Net worth.** A house, a car or a debt as hand-entered values, as Kubera does.
 - **Interest on cash.** A balance that earns interest only counts it when it's entered as an interest entry, so the return can read low. Worth it only if a real part of the cash earns interest.
-- **Price alerts,** only if tickr can't cover them.
+- **Price alerts.**
 
 ## Parked
 
 - **Broker connections, social features, tax reports.** Other apps have them, but Midas offers no connection, the owner's data stays private, and Turkish tax rules are a project of their own.
-- **Automatic sync from tickr.** Skipped because the entries are few and it would tie the two apps together. Prices already match tickr's within 0.15% in the last check.
 - **Bank gold's spread.** The owner chose market value, so the bank's discount isn't applied.
 - **Bank gold as its own row.** It adds a row and changes no answer.
 - **Dealer prices for gold.** Nadir and Kapalıçarşı have no public feed. A field for typing a price would be the clean way if the gaps start to matter.
@@ -32,8 +31,8 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Double-entry ledger with immutable entries, one file per user.
 - [x] TEFAS, BIST, gold, cash, term deposits, crypto and US stocks, with splits and BIST bonus issues.
 - [x] TRY, USD and real returns over six periods, and benchmarks against TÜFE, S&P 500 and Nasdaq 100.
-- [x] Since-purchase returns matching tickr, with open lots, first in first out, fees apart.
-- [x] US prices chosen by tickr's rule, checked against tickr's own client.
+- [x] Since-purchase returns matching a broker's, with open lots, first in first out, fees apart.
+- [x] US prices that follow the session: regular, extended and overnight trades, each from the feed that has them.
 - [x] Period returns count only what was held, and new money no longer waters them down. Rebuilt independently from the raw ledger, and value and profit matched in all six periods.
 - [x] Cash lots, so dollars against dollars read 0%.
 - [x] Set cash balance, and a sale can't exceed what was held.

@@ -77,7 +77,7 @@ A benchmark exposes three things. `worth` is its shadow, which the ranked list a
 |---|---|---|
 | Total, since purchase, money in for a year on average | `yearlyReturn` | Answers "did my money, moved when I moved it, beat X?" |
 | Total, since purchase, until then | `gainOnMostAtWork`, the gain over the most money ever in | A chain would let small early amounts speak for the rest. |
-| Holding or class, since purchase | `sinceBought`, open lots against cost | What brokers and tickr show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing. Real trades read far too high. |
+| Holding or class, since purchase | `sinceBought`, open lots against cost | What brokers show. The shadow divides by the money still in, so a position traded in and out divides by almost nothing. Real trades read far too high. |
 | Holding, class or total, shorter period | `timeWeighted` | The same reason, and a large deposit otherwise waters down what was already invested. |
 | Cash, shorter period | `currencyMove` | A balance that passes through zero has nothing to compound. A class of cash weighs each currency's move by what it's worth now. |
 
@@ -189,14 +189,13 @@ Switching period, currency or column needs no request.
 | Decision | Why |
 |---|---|
 | Double-entry ledger | A buy from existing cash isn't new money and a conversion isn't a withdrawal. The boundary rule handles both without special cases. |
-| Lots for holdings, not the shadow | The numbers must match tickr and brokers. The user's own broker figures disproved the alternative. |
+| Lots for holdings, not the shadow | The numbers must match brokers. The user's own broker figures disproved the alternative. |
 | Raw closes plus dividends and splits, not adjusted closes | Providers rewrite adjusted closes after every dividend, so stored points from different days would drift apart silently. |
 | Market data and ledgers in separate files | No query can forget a `WHERE user_id`. Removing a user removes a file. |
 | The overview never fetches | A flaky Turkish source can't slow the screen. Only a price form waits on a source, and only for a price nothing has stored. |
 | Clients do no maths | The web app and any later client can't disagree, and one payload serves every period. |
 | Gold from PAXG × the central bank rate | Both are sources the owner can name. Truncgil was removed because it couldn't be vouched for, and Nadir has no public feed. |
-| US prices by tickr's rule | Both apps must show the same price. Checked against tickr's own client, the worst gap was 0.153%. |
-| No runtime coupling to tickr | Validation reads tickr, but Outpace runs without it. |
+| US prices follow the session | The feed that has real trades leads at each time of day, so the price matches what a broker shows. |
 | Cash has no cost basis on screen | Holding a currency isn't an investment. Its value is its cost in its own currency. |
 | Reordering by arrows, not dragging | It works the same with a finger, a mouse and a keyboard. |
 | The app is started by hand | The owner's choice, so backups run after the first pass of each day it's on. |
@@ -237,7 +236,7 @@ Switching period, currency or column needs no request.
 | `gold.ts` | `binance` | PAXG ounce. `goldSeries()` and `PURE_GRAMS` derive each product. |
 | `tcmb.ts` | `tcmb` | `today.xml` plus the daily archive. It covers the ledger's days, then every weekday since the oldest known day, 50 requests a pull. Days with no rate are skipped. |
 | `cpi.ts` | `cpi`, `uscpi` | TCMB's monthly table chained into an index, and BLS's CPI-U index. Each month's level lands on the 1st of the next month. |
-| `alpaca.ts` | `alpaca`, `catalog`, `quotes` | Closes, dividends and splits, the whole asset list, and the latest trade. `feedsAt()` and `latestPrice()` are tickr's rule. |
+| `alpaca.ts` | `alpaca`, `catalog`, `quotes` | Closes, dividends and splits, the whole asset list, and the latest trade. `feedsAt()` and `latestPrice()` choose the trade by time of day. |
 
 `PRICES` in `server/pricing.ts` says how each asset's series is assembled and which source's age it shows. A US stock is its closes up to yesterday, then the latest trade.
 

@@ -10,7 +10,7 @@ Read `README.md` for what it does, `docs/architecture.md` for how, and `DESIGN.m
 | The Midas export is private. Build fixtures from synthetic rows. | Review |
 | Never print or read keys. They live in `.env.local`. | `.gitignore` |
 | Every `if` and `else` body sits in braces. | Review |
-| Holdings match tickr: open lots, first in, first out, fees apart. | `server/report.test.ts` |
+| Holdings match a broker's figures: open lots, first in, first out, fees apart. | `server/report.test.ts` |
 | Words the owner rejected stay off the screens. | `web/src/lib/i18n.test.ts` |
 | A return is never below -100%, and postings balance. | `npm run verify:money` |
 | Nothing leaves without the typecheck, both test suites and the build. | `.githooks/pre-push` |
