@@ -1,0 +1,189 @@
+import { spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { tabLaunch, windowLaunch } from './appWindow.ts';
+import { newer, unpack } from './updates.ts';
+
+// What a downloaded copy runs. It serves the app from the user's own data folder, opens it in a window, starts the
+// server again if it stops, and fetches signed updates in the background.
+
+interface Release {
+  version: string;
+  commit: string;
+  updates: string;
+  publicKey: string;
+  node: number;
+}
+
+interface Latest {
+  version: string;
+  node: number;
+  app: string;
+  signature: string;
+}
+
+const CHECK_EVERY = 6 * 3_600_000;
+const VERSION = /^\d+\.\d+\.\d+$/;
+const KEYS = `# US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free account at https://alpaca.markets
+# Generate API keys there (paper-trading keys work), paste them after the = signs, save, and start Outpace again.
+ALPACA_KEY_ID=
+ALPACA_SECRET_KEY=
+`;
+
+const app = join(import.meta.dirname, '..');
+const release = JSON.parse(await readFile(join(app, 'release.json'), 'utf8')) as Release;
+const home = process.env.OUTPACE_HOME ?? process.cwd();
+const versions = join(home, 'versions');
+const keys = join(home, 'keys.txt');
+const url = `http://127.0.0.1:${Number(process.env.PORT) || 8790}`;
+
+function openBrowser() {
+  if (process.env.OUTPACE_OPEN === 'none') {
+    return;
+  }
+  const [command, args] = windowLaunch(process.platform, process.env, existsSync, url);
+  const fallback = () => {
+    const [tab, tabArgs] = tabLaunch(process.platform, url);
+    spawn(tab, tabArgs, { stdio: 'ignore', detached: true })
+      .on('error', () => console.log(`Open ${url} in your browser.`))
+      .unref();
+  };
+  spawn(command, args, { stdio: 'ignore', detached: true }).on('error', fallback).unref();
+}
+
+async function running() {
+  const res = await fetch(`${url}/api/v1/assets?q=`, { signal: AbortSignal.timeout(1000) }).catch(() => null);
+  return res?.ok === true;
+}
+
+async function download(path: string) {
+  const res = await fetch(`${release.updates}/${path}`, { signal: AbortSignal.timeout(120_000) });
+  if (!res.ok) {
+    throw new Error(`GitHub answered ${res.status}`);
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+async function update() {
+  const latest = JSON.parse((await download('latest/download/latest.json')).toString('utf8')) as Latest;
+  if (!VERSION.test(latest.version)) {
+    throw new Error(`The release says its version is ${latest.version}`);
+  }
+  const target = join(versions, latest.version);
+  if (!newer(latest.version, release.version) || existsSync(target)) {
+    return;
+  }
+  if (latest.node > Number(process.versions.node.split('.')[0])) {
+    console.log(`Outpace ${latest.version} is out. Download it again from ${release.updates}/latest`);
+    return;
+  }
+  const files = unpack(await download(`download/v${latest.version}/${latest.app}`), latest.signature, release.publicKey);
+  if ((JSON.parse(files['release.json']?.toString('utf8') ?? '{}') as Partial<Release>).version !== latest.version) {
+    throw new Error('The update is not the version it says');
+  }
+  const partial = `${target}.partial`;
+  await rm(partial, { recursive: true, force: true });
+  for (const [path, data] of Object.entries(files)) {
+    await mkdir(dirname(join(partial, path)), { recursive: true });
+    await writeFile(join(partial, path), data);
+  }
+  await rename(partial, target);
+  console.log(`Outpace ${latest.version} is ready: it starts the next time you open Outpace.`);
+}
+
+async function prune() {
+  const names = existsSync(versions) ? await readdir(versions) : [];
+  const older = names.filter((name) => VERSION.test(name) && newer(release.version, name)).sort((a, b) => (newer(a, b) ? -1 : 1));
+  for (const name of names) {
+    const dir = join(versions, name);
+    if (dir !== app && name !== older[0]) {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+function checkForUpdates() {
+  update().catch((err: Error) => console.log(`Could not check for a new Outpace: ${err.message}`));
+}
+
+function serve() {
+  return new Promise<{ ready: boolean; code: number }>((resolve) => {
+    let ready = false;
+    const child = spawn(process.execPath, [process.argv[1]], {
+      env: { ...process.env, OUTPACE_SERVER: '1' },
+      stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+    });
+    serving = true;
+    const forward = () => child.kill('SIGTERM');
+    process.on('SIGTERM', forward);
+    child.on('message', (message) => {
+      ready ||= message === 'ready';
+      if (ready) {
+        started();
+      }
+    });
+    child.on('exit', (code) => {
+      serving = false;
+      process.off('SIGTERM', forward);
+      resolve({ ready, code: code ?? 1 });
+    });
+  });
+}
+
+let serving = false;
+let up = false;
+function started() {
+  if (up) {
+    return;
+  }
+  up = true;
+  process.send?.('ready');
+  console.log(`\nOutpace ${release.version} (${release.commit.slice(0, 7)}) is running at ${url}`);
+  console.log(`Your data is in ${home}`);
+  console.log('Keep this window open while you use Outpace; closing it stops Outpace.\n');
+  openBrowser();
+  prune()
+    .catch((err: Error) => console.log(`Could not remove old versions: ${err.message}`))
+    .finally(() => setTimeout(checkForUpdates, 10_000));
+  setInterval(checkForUpdates, CHECK_EVERY).unref();
+}
+
+if (process.env.OUTPACE_SERVER === '1') {
+  if (!existsSync(keys)) {
+    writeFileSync(keys, KEYS, { mode: 0o600 });
+  }
+  process.loadEnvFile(keys);
+  // Asked to stop is a clean stop, so the starter doesn't start the server again.
+  for (const signal of ['SIGINT', 'SIGHUP', 'SIGTERM'] as const) {
+    process.on(signal, () => process.exit(0));
+  }
+  process.on('disconnect', () => process.exit(0));
+  await import('./index.ts');
+} else {
+  if (await running()) {
+    console.log(`Outpace is already running at ${url}.`);
+    openBrowser();
+    process.exit(0);
+  }
+  // The terminal sends these to the server too, which stops; this process waits for it.
+  const quit = () => {
+    if (!serving) {
+      process.exit(0);
+    }
+  };
+  process.on('SIGINT', quit);
+  process.on('SIGHUP', quit);
+  process.on('SIGTERM', quit);
+  let delay = 500;
+  for (;;) {
+    const since = Date.now();
+    const { ready, code } = await serve();
+    if (code === 0 || !up || !ready) {
+      process.exit(code);
+    }
+    delay = Date.now() - since > 60_000 ? 1000 : Math.min(delay * 2, 30_000);
+    console.log(`Outpace stopped unexpectedly; starting it again in ${delay / 1000} s.`);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+}

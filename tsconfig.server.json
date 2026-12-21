@@ -5,5 +5,5 @@
     "types": ["node"],
     "erasableSyntaxOnly": true
   },
-  "include": ["server", "shared", "e2e", "vitest.e2e.config.ts"]
+  "include": ["server", "shared", "e2e", "vitest.e2e.config.ts", "scripts/release.ts"]
 }

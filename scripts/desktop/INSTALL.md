@@ -1,0 +1,39 @@
+## Install
+
+Download the zip for your computer from **Assets** below (ignore `latest.json` and the `.bin` file, which Outpace's updater uses), then:
+
+**Windows** (`outpace-windows.zip`, for 64-bit Intel and AMD PCs)
+1. Right-click the zip, choose **Extract All…**, and open the extracted `outpace` folder.
+2. Double-click **outpace.cmd**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+
+**Mac** (`outpace-mac-apple-silicon.zip` for M1 or newer, `outpace-mac-intel.zip` for older Macs; Apple menu → About This Mac shows which)
+1. Double-click the zip, then open the `outpace` folder.
+2. Double-click **outpace.command**. The first time, macOS refuses it: open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to outpace.command, and confirm.
+
+**Linux** (`outpace-linux.zip`, for 64-bit Intel and AMD): unzip it and run `outpace/outpace.sh`.
+
+Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine. Next time, double-click the same file again.
+
+The first start takes about a minute while Outpace loads prices. To look around before entering anything, choose **See a sample portfolio**.
+
+## Updates
+
+Outpace checks for new versions by itself and downloads them in the background; a new version starts the next time you open Outpace. Your entries and settings are kept.
+
+## US stocks
+
+Turkish funds and stocks, gold, currencies and crypto work right away. For US stocks, and the S&P 500 and Nasdaq 100 comparisons, create a free account at [alpaca.markets](https://alpaca.markets) and generate API keys (paper-trading keys work). Open `keys.txt` in the data folder below, paste the two keys after the `=` signs, save, and start Outpace again.
+
+## Your data
+
+Everything stays on your computer, in `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. Outpace keeps a daily backup beside it, in `data-backups`. Outpace talks to the price sources and to GitHub for updates. It has no account, no ads and no tracking.
+
+To uninstall, delete the `outpace` folder you unzipped and the data folder above.
+
+## Reporting a problem
+
+The terminal window shows the version when Outpace starts, such as `Outpace 0.1.0 (959c97a)`. Paste it into [a new issue](https://github.com/firatsivrikaya/outpace/issues/new).
+
+## Support
+
+Outpace is free and open source: the code is at [github.com/firatsivrikaya/outpace](https://github.com/firatsivrikaya/outpace). If it's useful to you, you can [sponsor its development](https://github.com/sponsors/firatsivrikaya) on GitHub, or [buy me a coffee](https://buymeacoffee.com/firatsivrikaya) without an account.

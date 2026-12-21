@@ -12,6 +12,16 @@ The screenshots show a made-up portfolio. Add `?sample` to the address to see it
 
 [Architecture](docs/architecture.md) says how it's built, [limits](docs/limits.md) says what it can't do and why, and the [roadmap](ROADMAP.md) says what's next.
 
+## Download
+
+Get Outpace for Windows, Mac or Linux from the [latest release](https://github.com/firatsivrikaya/outpace/releases/latest). Unzip it and double-click the launcher inside (`outpace.cmd` on Windows, `outpace.command` on Mac, `outpace.sh` on Linux). There's nothing else to install.
+
+- **Your system will warn you the first time.** Outpace isn't signed with a paid Apple or Microsoft certificate. The release page shows how to open it anyway.
+- **Windows and Linux builds are for 64-bit Intel and AMD processors.** Mac has one download for Apple silicon and one for Intel.
+- **It updates itself.** A new version downloads in the background and starts the next time you open Outpace.
+- **Your data stays in your user folder**: `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. US stocks need your own Alpaca keys, which go in `keys.txt` there.
+- **To uninstall,** delete the `outpace` folder you unzipped and the data folder above.
+
 ## Run
 
 With [Docker](https://docs.docker.com/get-docker/), which needs nothing else installed:
@@ -56,7 +66,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 320 unit tests.
+- `npm test` runs 346 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.
@@ -64,7 +74,7 @@ Everything else works with no keys.
 
 `npm install` switches on `.githooks/pre-push`. Before a push, on this machine, the hook runs the typecheck, the unit tests, the browser tests and the build on a clean copy of what you're pushing. Nothing runs on GitHub, and a push that fails doesn't leave. The hook skips a push to an existing branch that changes only `.md` files, and `git push --no-verify` skips it too.
 
-The rules for changing the code are in `CLAUDE.md`.
+The rules for changing the code are in `CLAUDE.md`, and [releasing](docs/releasing.md) says how the downloads are built and published.
 
 ## Overview
 

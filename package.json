@@ -16,6 +16,7 @@
     "verify:app": "node .claude/skills/verify-outpace/scripts/verify.ts run",
     "restart": "sh scripts/restart.sh",
     "compare": "node scripts/compare-view.mjs",
+    "release": "node scripts/release.ts",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

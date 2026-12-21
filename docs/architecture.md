@@ -295,3 +295,4 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 | Risk rules and target allocation | `server/risks.ts` |
 | What works offline | `web/public/sw.js` |
 | The money invariants | `scripts/verify-invariants.ts` |
+| The downloads and their updates | `scripts/release.ts`, `scripts/desktop/`, `server/desktop.ts` and `server/updates.ts`. See [releasing](releasing.md) |

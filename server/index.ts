@@ -22,7 +22,7 @@ const PORT = Number(process.env.PORT ?? 8790);
 const HOST = process.env.OUTPACE_HOST ?? '127.0.0.1';
 const DATA = process.env.OUTPACE_DATA ?? 'data';
 const BACKUPS = process.env.OUTPACE_BACKUPS ?? `${resolve(DATA)}-backups`;
-const WEB = resolve('dist');
+const WEB = join(import.meta.dirname, '..', 'dist');
 const BODY_LIMIT = 10 * 1024 * 1024;
 const market = openMarket(join(DATA, 'market.db'));
 // Single user for now; a user's ledger is its own file.
@@ -193,4 +193,8 @@ createServer(async (req, res) => {
     console.error(`Outpace could not start: ${e.message}`);
     process.exit(1);
   })
-  .listen(PORT, HOST, () => console.log(`Outpace on http://localhost:${PORT}`));
+  .listen(PORT, HOST, () => {
+    console.log(`Outpace on http://localhost:${PORT}`);
+    // The downloaded app starts this as a child and waits to hear that it is serving.
+    process.send?.('ready');
+  });
