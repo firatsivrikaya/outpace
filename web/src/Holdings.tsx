@@ -53,7 +53,7 @@ export const sourceAge = (src: SourceView, now: number, s: Strings, f: Format) =
 
 type Move = (() => void) | undefined;
 
-function MoveButtons({ up, down, label, s }: { up: Move; down: Move; label: string; s: Strings }) {
+export function MoveButtons({ up, down, label, s }: { up: Move; down: Move; label: string; s: Strings }) {
   return (
     <span className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <Button variant="ghost" size="icon" className="size-8 md:size-7 pointer-coarse:size-11" disabled={!up} onClick={up} aria-label={s.reorder.up(label)}>

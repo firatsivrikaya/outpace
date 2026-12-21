@@ -277,9 +277,12 @@ describe('target allocation', () => {
 describe('the overview order', () => {
   it('is kept in the ledger and refuses anything else', () => {
     const ledger = openLedger(':memory:');
-    expect(orderOf(ledger)).toEqual({ classes: [], holdings: [] });
+    expect(orderOf(ledger)).toEqual({ classes: [], holdings: [], sections: [] });
+    // An order saved before the investments page had sections still reads.
     setOrder(ledger, { classes: ['us', 'gold'], holdings: ['x'] });
-    expect(orderOf(ledger)).toEqual({ classes: ['us', 'gold'], holdings: ['x'] });
+    expect(orderOf(ledger)).toEqual({ classes: ['us', 'gold'], holdings: ['x'], sections: [] });
+    setOrder(ledger, { classes: [], holdings: [], sections: ['crypto', 'us'] });
+    expect(orderOf(ledger).sections).toEqual(['crypto', 'us']);
     expect(() => setOrder(ledger, { classes: 'us' })).toThrow();
   });
 });

@@ -1,9 +1,15 @@
+import { ArrowUpDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { CLASSES, type Ccy, type ClassId, type HoldingView, type Returns, type View } from '../../shared/view.ts';
 import { Signed } from './bits.tsx';
+import { MoveButtons } from './Holdings.tsx';
+import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
-import { ordered } from './lib/order.ts';
+import { moved, ordered } from './lib/order.ts';
 import { FIGURES, type Figure } from './lib/prefs.ts';
 import { returnsIn } from './lib/returns.ts';
 
@@ -58,16 +64,84 @@ function Direction({ value }: { value: number }) {
   );
 }
 
-// A broker-style list: the total, then each class with its holdings, biggest first. One label decides what every
-// line shows, and a tap on it, or on any figure, moves to the next.
+// A broker-style list: the total, then a card for each class with its holdings, biggest first. One label decides what
+// every line shows, and a tap on it, or on any figure, moves to the next.
 export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: Props) {
   const label = s.investments.next(s.investments.figure[figure], s.investments.figure[nextOf(figure)]);
   const next = () => onFigure(nextOf(figure));
-  const classes = ordered(
+  const [sections, setSections] = useState(view.order.sections);
+  const [reordering, setReordering] = useState(false);
+  useEffect(() => setSections(view.order.sections), [view.order.sections]);
+  const held = ordered(
     CLASSES.filter((c) => view.holdings.some((h) => h.cls === c)),
     view.order.classes,
     (c) => c,
   );
+  // Until the user arranges them, US stocks lead, as they're usually the longest list.
+  const classes = ordered([...held.filter((c) => c === 'us'), ...held.filter((c) => c !== 'us')], sections, (c) => c);
+  const save = (next: string[]) => {
+    setSections(next);
+    if (!view.sample) {
+      void api.setOrder({ ...view.order, sections: next });
+    }
+  };
+  const move = (c: ClassId, by: -1 | 1) => save(moved(classes, c, by));
+
+  // A card dragged by its header takes the place of the card under the pointer, at once, and is saved when let go.
+  // Until then it is drawn as a dashed outline, which marks where it will land, and its name follows the pointer.
+  // A mouse can drag at any time. A finger drags only while reordering, or it couldn't scroll the page from a header.
+  const [drag, setDrag] = useState<{ c: ClassId; x: number; y: number } | null>(null);
+  const dragging = drag?.c ?? null;
+  // The order as the drag has it now, ahead of the next render.
+  const now = useRef(classes);
+  now.current = classes;
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
+  // The page listens, not the header: a card that changes place is taken out and put back, and would stop hearing
+  // the pointer it had captured.
+  const press = (c: ClassId, x0: number, y0: number) => {
+    let moving = false;
+    // The card it last traded places with. That card may still be under the pointer after the trade, and trading
+    // again would send both back.
+    let traded: string | null = null;
+    const onMove = (e: PointerEvent) => {
+      // A press becomes a drag once the pointer has moved a little, so a click stays a click.
+      if (!moving && Math.hypot(e.clientX - x0, e.clientY - y0) <= 4) {
+        return;
+      }
+      moving = true;
+      setDrag({ c, x: e.clientX, y: e.clientY });
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-class]')?.getAttribute('data-class');
+      if (!over || over === c) {
+        traded = null;
+        return;
+      }
+      if (over === traded) {
+        return;
+      }
+      traded = over;
+      const next = now.current.filter((x) => x !== c);
+      next.splice(now.current.indexOf(over as ClassId), 0, c);
+      now.current = next;
+      setSections(next);
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      stop.current = null;
+      setDrag(null);
+      if (moving) {
+        save(now.current);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    stop.current = end;
+  };
+
   const inClass = (c: ClassId) => view.holdings.filter((h) => h.cls === c).sort((a, b) => b.value[ccy] - a.value[ccy]);
   const sum = (moves: Move[]) => (moves.some((m) => m.gain !== null) ? moves.reduce((a, m) => a + (m.gain ?? 0), 0) : null);
 
@@ -83,19 +157,28 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
   const whole = figure === 'qty' ? null : measured(view.periods[figure].returns, ccy);
   const nextCcy = view.display[(view.display.indexOf(ccy) + 1) % view.display.length];
 
-  const section = (c: ClassId) => {
+  const section = (c: ClassId, i: number) => {
     const list = inClass(c);
     const value = list.reduce((a, h) => a + h.value[ccy], 0);
     const flat = list.every((h) => isCash(h) && h.quote === ccy);
     const classMove: Move | null =
       figure === 'qty' ? null : { gain: sum(list.map((h) => moveOf(h, figure, view, ccy))), ret: flat ? null : (measured(view.periods[figure].classes[c], ccy)?.ret ?? null) };
     return (
-      <section key={c} aria-label={s.classes[c]} className="border-t first:border-t-0">
-        <div className="flex items-center gap-3 border-b bg-muted px-6 py-3">
+      <section aria-label={s.classes[c]}>
+        <div
+          className={cn('flex cursor-grab items-center gap-3 border-b bg-muted px-6 py-3 select-none active:cursor-grabbing', reordering && 'touch-none')}
+          onPointerDown={(e) => {
+            if ((e.pointerType !== 'mouse' && !reordering) || e.button !== 0 || (e.target as Element).closest('button')) {
+              return;
+            }
+            press(c, e.clientX, e.clientY);
+          }}
+        >
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold">{s.classes[c]}</h3>
             <div className="text-xs text-muted-foreground tabular-nums">{s.share(f.pct(value / view.value[ccy], false))}</div>
           </div>
+          {reordering && <MoveButtons s={s} label={s.classes[c]} up={i > 0 ? () => move(c, -1) : undefined} down={i < classes.length - 1 ? () => move(c, 1) : undefined} />}
           <div className="text-right tabular-nums">
             <div className="text-base font-semibold">{f.money(value, ccy)}</div>
             {classMove && moveLine(classMove, 'block text-xs')}
@@ -145,7 +228,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex items-start justify-between gap-3">
         <div>
           {/* A tap on the total moves to the next currency, and the arrows beside the label say it can. */}
           <button
@@ -170,17 +253,26 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
             {whole && moveLine({ gain: whole.gain, ret: whole.ret }, 'font-medium')}
           </div>
         </div>
+        {classes.length > 1 && (
+          <Button variant={reordering ? 'secondary' : 'outline'} size="sm" aria-pressed={reordering} aria-label={reordering ? s.reorder.done : s.reorder.start} onClick={() => setReordering(!reordering)}>
+            <ArrowUpDown className="size-4 sm:hidden" />
+            <span className={reordering ? '' : 'hidden sm:inline'}>{reordering ? s.reorder.done : s.reorder.start}</span>
+          </Button>
+        )}
       </div>
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        {/* US stocks are usually the longest list, so they get a column of their own and lead on a phone. */}
-        {[classes.filter((c) => c === 'us'), classes.filter((c) => c !== 'us')]
-          .filter((group) => group.length > 0)
-          .map((group) => (
-            <Card key={group[0]} className="gap-0 overflow-hidden py-0">
-              <CardContent className="px-0">{group.map(section)}</CardContent>
-            </Card>
-          ))}
+      {/* The cards fill two columns in order, down the first and then the second. */}
+      <div className={cn('gap-4 md:columns-2', dragging && 'select-none')}>
+        {classes.map((c, i) => (
+          <Card key={c} data-class={c} className={cn('mb-4 break-inside-avoid gap-0 overflow-hidden py-0', dragging === c && 'border-2 border-dashed border-foreground/50 shadow-none *:opacity-30')}>
+            <CardContent className="px-0">{section(c, i)}</CardContent>
+          </Card>
+        ))}
       </div>
+      {drag && (
+        <div aria-hidden className="pointer-events-none fixed z-50 rounded-md border bg-background px-3 py-1.5 text-sm font-semibold shadow-lg" style={{ left: drag.x + 14, top: drag.y + 14 }}>
+          {s.classes[drag.c]}
+        </div>
+      )}
     </div>
   );
 }

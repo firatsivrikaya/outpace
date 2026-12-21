@@ -38,7 +38,7 @@ describe('stored choices that no longer parse', () => {
     ledger.setPref('order', { classes: 'gold', holdings: [] });
     ledger.setPref('prices', { 'TEFAS:AAA': 'high' });
     const { limits, targets, ui, order } = view(market, ledger, DEFAULT_PROFILE, NOW);
-    expect({ limits, targets, ui, order }).toEqual({ limits: DEFAULT_LIMITS, targets: {}, ui: {}, order: { classes: [], holdings: [] } });
+    expect({ limits, targets, ui, order }).toEqual({ limits: DEFAULT_LIMITS, targets: {}, ui: {}, order: { classes: [], holdings: [], sections: [] } });
   });
 
   it('keeps a screen choice it can read and drops the rest', () => {

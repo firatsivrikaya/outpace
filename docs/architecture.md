@@ -256,7 +256,7 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/entries/:id` | Supersede an entry with an edited one |
 | `DELETE /api/v1/entries/:id` | Tombstone an entry |
 | `POST /api/v1/balance` | Set balance. Records the difference as a deposit or withdrawal for cash, and as a buy or sell with outside money for a fund. Fetches the day's price first if it isn't stored |
-| `PUT /api/v1/order` | Saves the overview order |
+| `PUT /api/v1/order` | Saves the order of the overview and of the Investments cards |
 | `PUT /api/v1/limits` | Saves the warning limits |
 | `PUT /api/v1/targets` | Saves the target allocation, which must add up to 100 or be empty |
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
