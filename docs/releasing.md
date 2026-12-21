@@ -31,7 +31,7 @@ Set `OUTPACE_HOME` to move the data folder, `PORT` to change the port, and `OUTP
 - **The switch is the file.** `GET` and `PUT /api/v1/login-start` read and write the file in the last column. There is no second record to disagree with it.
 - **Started at login, Outpace opens no window** (`OUTPACE_OPEN=none`). Opening it from the menu then finds it running and only opens the window.
 - **Windows shortcuts are written by PowerShell,** because a `.lnk` is a binary file only Windows writes.
-- **Only Linux has been run.** The Windows and Mac entries are checked by tests of the text they write, not on those systems.
+- **GitHub runs it on each system.** On every push, `.github/workflows/desktop.yml` builds the downloads and runs `scripts/desktop/check.mjs` on Windows, both Macs and Linux: first start, the menu entry, opening from it, the switch, and starting the way a login does.
 
 ## Updates
 
