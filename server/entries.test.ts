@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, clearPrice, editEntry, heldOn, removeEntry, setBalance, setPrice } from './entries.ts';
+import { addEntry, clearPrice, editEntry, heldOn, removeEntry, sellableOn, setBalance, setPrice } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
 import { priceOn } from './pricing.ts';
 import type { Asset, AssetId, Day } from './domain.ts';
@@ -39,6 +39,45 @@ describe('adding a sale', () => {
     market.putPoints(splitsOf('ABC'), [{ day: '2026-01-20' as never, bid: 10 }]);
     addEntry(market, ledger, trade('sell', '2026-02-02', 20), 'b');
     expect(ledger.transactions()).toHaveLength(2);
+  });
+});
+
+describe('the most that can be sold on a day', () => {
+  const setup = () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(stock);
+    addEntry(market, ledger, trade('buy', '2026-01-05', 100), 'a');
+    const sellable = (day: string, without?: string) => sellableOn(market, ledger.transactions(), stock.id, day as Day, without);
+    return { market, ledger, sellable };
+  };
+
+  it('leaves out what was bought later, and is nothing before the first buy', () => {
+    const { market, ledger, sellable } = setup();
+    addEntry(market, ledger, trade('buy', '2026-06-01', 50), 'b');
+    expect([sellable('2026-01-02'), sellable('2026-03-02'), sellable('2026-06-01')]).toEqual([0, 100, 150]);
+  });
+
+  it('keeps back what a later sale needs, and that much is accepted', () => {
+    const { market, ledger, sellable } = setup();
+    addEntry(market, ledger, trade('sell', '2026-04-01', 40), 'b');
+    addEntry(market, ledger, trade('buy', '2026-06-01', 50), 'c');
+    expect(sellable('2026-03-02')).toBe(60);
+    addEntry(market, ledger, trade('sell', '2026-03-02', 60), 'd');
+    expect(sellable('2026-03-02')).toBe(0);
+  });
+
+  it('counts a split between the day and the later sale', () => {
+    const { market, ledger, sellable } = setup();
+    market.putPoints(splitsOf('ABC'), [{ day: '2026-03-20' as never, bid: 10 }]);
+    addEntry(market, ledger, trade('sell', '2026-04-01', 400), 'b');
+    expect(sellable('2026-03-02')).toBe(60);
+  });
+
+  it('leaves out the sale being edited', () => {
+    const { market, ledger, sellable } = setup();
+    addEntry(market, ledger, trade('sell', '2026-04-01', 100), 'b');
+    expect([sellable('2026-04-01'), sellable('2026-04-01', 'b')]).toEqual([0, 100]);
   });
 });
 

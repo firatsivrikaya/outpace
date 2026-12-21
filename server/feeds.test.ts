@@ -359,6 +359,18 @@ describe('refresh', () => {
     expect(calls).toBe(1);
   });
 
+  it('waits a minute after a failure, even for a fund with no price yet', async () => {
+    const store = openMarket(':memory:');
+    let calls = 0;
+    const failing = (async () => (calls++, new Response('', { status: 503 }))) as unknown as typeof fetch;
+    for (const at of [0, 15_000, 30_000, 45_000]) {
+      await refresh(tefas, { store, fetch: failing, need }, at);
+    }
+    expect(calls).toBe(1);
+    await refresh(tefas, { store, fetch: ok, need }, 60_000);
+    expect(store.points('TEFAS:TTE')).toHaveLength(3);
+  });
+
   it('is live after a good fetch, pending when the newest point trails, stale when the fetch is old', async () => {
     const store = openMarket(':memory:');
     await refresh(tefas, { store, fetch: ok, need }, 0);
@@ -751,8 +763,8 @@ describe('a day TCMB keeps failing on', () => {
     }) as unknown as typeof fetch;
     return { asked, fetchFn };
   };
-  const pulls = async (store: ReturnType<typeof openMarket>, fetchFn: typeof fetch, count: number) => {
-    for (let i = 0; i < count; i++) {
+  const pulls = async (store: ReturnType<typeof openMarket>, fetchFn: typeof fetch, count: number, from = 0) => {
+    for (let i = from; i < from + count; i++) {
       await refresh(tcmb, { store, fetch: fetchFn, need }, i * minute);
     }
   };
@@ -762,7 +774,7 @@ describe('a day TCMB keeps failing on', () => {
     const { asked, fetchFn } = failingOn(async () => new Response('', { status: 500 }));
     await pulls(store, fetchFn, 2);
     expect(tcmb.wants!({ store, fetch: fetchFn, need })).toBe(true);
-    await pulls(store, fetchFn, 1);
+    await pulls(store, fetchFn, 1, 2);
     expect(asked.failing).toBe(3);
     expect(tcmb.wants!({ store, fetch: fetchFn, need })).toBe(false);
     expect(store.points(FX_SERIES.USD).map((p) => p.day)).toEqual(['2026-10-27', '2026-10-29', '2026-10-30']);
@@ -788,7 +800,7 @@ describe('a day TCMB keeps failing on', () => {
       const { asked, fetchFn } = failingOn(async () => new Response('', { status: 500 }));
       await pulls(store, fetchFn, 3);
       expect(store.missed(FX_SERIES.USD, d('2026-10-28'))).toBe(false);
-      await pulls(openMarket(path), fetchFn, 1);
+      await pulls(openMarket(path), fetchFn, 1, 3);
       expect(asked.failing).toBe(4);
     } finally {
       rmSync(dir, { recursive: true, force: true });

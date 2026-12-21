@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { asCcy, PERIODS, type Ccy, type Period, type SourceView, type View } from '../../shared/view.ts';
+import { asCcy, PERIODS, type Ccy, type Order, type Period, type SourceView, type View } from '../../shared/view.ts';
 import { Chart } from './Chart.tsx';
 import { Holdings, minutesSince, sourceAge } from './Holdings.tsx';
 import { Race } from './Race.tsx';
@@ -85,10 +85,11 @@ interface OverviewProps {
   open: string[];
   setOpen: (ids: string[]) => void;
   go: (to: string) => void;
+  onOrder: (order: Order) => void;
   onChanged: () => void;
 }
 
-export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onChanged }: OverviewProps) {
+export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onOrder, onChanged }: OverviewProps) {
   const s = STRINGS[lang];
   const tot = view.periods[period];
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
@@ -198,7 +199,7 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
 
       <Risks risks={view.risks} s={s} f={f} />
 
-      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id])} onChanged={onChanged} />
+      <Holdings view={view} now={now} lang={lang} ccy={ccy} s={s} f={f} period={period} show={show} onShow={setShow} open={open} onOpen={(id) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id])} onOrder={onOrder} onChanged={onChanged} />
       <Targets allocation={view.allocation} targets={view.targets} ccy={ccy} s={s} f={f} />
       <Realized realized={view.realized} ccy={ccy} lang={lang} s={s} f={f} />
 

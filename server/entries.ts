@@ -48,6 +48,16 @@ export function heldOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day) 
   );
 }
 
+// The most a sale on a day can be: what was held then, less what sales after it still need. An entry being edited is
+// left out by its id.
+export function sellableOn(market: MarketDb, txns: Txn[], asset: AssetId, day: Day, without: string | null = null) {
+  const [m, symbol] = asset.split(':');
+  const splits = splitsFor(market, m, symbol);
+  const others = txns.filter((t) => t.id !== without);
+  const later = others.flatMap((t) => (t.kind === 'sell' && t.asset === asset && t.day > day ? [t.day] : []));
+  return Math.max(0, exactQty(Math.min(...[day, ...later].map((d) => heldOn(market, others, asset, d) / grownBy(splits, day, d)))));
+}
+
 const OLDEST = '2005-01-01';
 
 // No rates or inflation reach further back, and nothing can have happened after today.

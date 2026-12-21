@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { CLASSES, type Ccy, type ClassId, type HoldingView, type Returns, type View } from '../../shared/view.ts';
+import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Returns, type View } from '../../shared/view.ts';
 import { Signed } from './bits.tsx';
 import { MoveButtons } from './Holdings.tsx';
-import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
@@ -22,6 +21,7 @@ interface Props {
   figure: Figure;
   onFigure: (f: Figure) => void;
   onCcy: (c: Ccy) => void;
+  onOrder: (order: Order) => void;
 }
 
 // A move over the chosen period, in money and in percent. Either is null when it has no meaning, as a currency's
@@ -66,12 +66,14 @@ function Direction({ value }: { value: number }) {
 
 // A broker-style list: the total, then a card for each class with its holdings, biggest first. One label decides what
 // every line shows, and a tap on it, or on any figure, moves to the next.
-export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: Props) {
+export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy, onOrder }: Props) {
   const label = s.investments.next(s.investments.figure[figure], s.investments.figure[nextOf(figure)]);
   const next = () => onFigure(nextOf(figure));
-  const [sections, setSections] = useState(view.order.sections);
+  // The order a drag has made so far, which is saved when the card is let go.
+  const [dragged, setDragged] = useState<ClassId[] | null>(null);
+  const { folded } = view.order;
+  const sections = dragged ?? view.order.sections;
   const [reordering, setReordering] = useState(false);
-  useEffect(() => setSections(view.order.sections), [view.order.sections]);
   const held = ordered(
     CLASSES.filter((c) => view.holdings.some((h) => h.cls === c)),
     view.order.classes,
@@ -79,26 +81,11 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
   );
   // Until the user arranges them, US stocks lead, as they're usually the longest list.
   const classes = ordered([...held.filter((c) => c === 'us'), ...held.filter((c) => c !== 'us')], sections, (c) => c);
-  const [folded, setFolded] = useState(view.order.folded);
-  useEffect(() => setFolded(view.order.folded), [view.order.folded]);
-  const store = (next: { sections: string[]; folded: string[] }) => {
-    if (!view.sample) {
-      void api.setOrder({ ...view.order, ...next });
-    }
-  };
-  const save = (next: string[]) => {
-    setSections(next);
-    store({ sections: next, folded });
-  };
-  const move = (c: ClassId, by: -1 | 1) => save(moved(classes, c, by));
+  const move = (c: ClassId, by: -1 | 1) => onOrder({ ...view.order, sections: moved(classes, c, by) });
   // A folded card keeps its band, which already carries the class's value, share and move.
-  const fold = (c: ClassId) => {
-    const next = folded.includes(c) ? folded.filter((x) => x !== c) : [...folded, c];
-    setFolded(next);
-    store({ sections, folded: next });
-  };
+  const fold = (c: ClassId) => onOrder({ ...view.order, folded: folded.includes(c) ? folded.filter((x) => x !== c) : [...folded, c] });
   // A drag ends in a click on the band it began on, which mustn't also fold the card.
-  const dragged = useRef(false);
+  const justDragged = useRef(false);
 
   // A card dragged by its header takes the place of the card under the pointer, at once, and is saved when let go.
   // Until then it is drawn as a dashed outline, which marks where it will land, and its name follows the pointer.
@@ -115,7 +102,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
   // the pointer it had captured.
   const press = (c: ClassId, x0: number, y0: number) => {
     let moving = false;
-    dragged.current = false;
+    justDragged.current = false;
     // The card it last traded places with. That card may still be under the pointer after the trade, and trading
     // again would send both back.
     let traded: string | null = null;
@@ -138,7 +125,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
       const next = now.current.filter((x) => x !== c);
       next.splice(now.current.indexOf(over as ClassId), 0, c);
       now.current = next;
-      setSections(next);
+      setDragged(next);
     };
     const end = () => {
       window.removeEventListener('pointermove', onMove);
@@ -146,9 +133,10 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
       window.removeEventListener('pointercancel', end);
       stop.current = null;
       setDrag(null);
+      setDragged(null);
       if (moving) {
-        dragged.current = true;
-        save(now.current);
+        justDragged.current = true;
+        onOrder({ ...view.order, sections: now.current });
       }
     };
     window.addEventListener('pointermove', onMove);
@@ -192,8 +180,8 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
           // A click anywhere on the band folds the card, the title's own included. While reordering the band is for
           // moving, so a finger that taps it doesn't fold the card by mistake.
           onClick={() => {
-            if (dragged.current) {
-              dragged.current = false;
+            if (justDragged.current) {
+              justDragged.current = false;
             } else if (!reordering) {
               fold(c);
             }

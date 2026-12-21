@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, clearPrice, editEntry, entriesOf, heldOn, removeEntry, setBalance, setLimits, setOrder, setPrice, setTargets, setUi } from './entries.ts';
+import { addEntry, clearPrice, editEntry, entriesOf, heldOn, removeEntry, sellableOn, setBalance, setLimits, setOrder, setPrice, setTargets, setUi } from './entries.ts';
 import { priceOn } from './pricing.ts';
 import { fetchPrices, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
@@ -192,6 +192,11 @@ createServer(async (req, res) => {
       const asset = parseAssetId(url.searchParams.get('asset') ?? '');
       const day = parseDay(url.searchParams.get('day') ?? '');
       return send(res, 200, { qty: heldOn(market, ledger.transactions(), asset, day) });
+    }
+    if (route === 'GET /api/v1/sellable') {
+      const asset = parseAssetId(url.searchParams.get('asset') ?? '');
+      const day = parseDay(url.searchParams.get('day') ?? '');
+      return send(res, 200, { qty: sellableOn(market, ledger.transactions(), asset, day, url.searchParams.get('without')) });
     }
     const save = SAVES[route];
     if (save) {

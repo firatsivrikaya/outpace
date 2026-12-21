@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import { CLASSES, type Ccy, type ClassId, type HoldingView, type Order, type Period, type Returns, type SaleView, type SourceView, type View } from '../../shared/view.ts';
 import { Ledger } from './Realized.tsx';
 import { Freshness, Signed } from './bits.tsx';
-import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 import { moved, ordered } from './lib/order.ts';
@@ -28,6 +27,7 @@ interface Props {
   onShow: (s: Show) => void;
   open: string[];
   onOpen: (id: string) => void;
+  onOrder: (order: Order) => void;
   onChanged: () => void;
 }
 
@@ -66,10 +66,9 @@ export function MoveButtons({ up, down, label, s }: { up: Move; down: Move; labe
   );
 }
 
-export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen, onChanged }: Props) {
-  const [order, setOrder] = useState<Order>(view.order);
+export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, open, onOpen, onOrder, onChanged }: Props) {
+  const { order } = view;
   const [reordering, setReordering] = useState(false);
-  useEffect(() => setOrder(view.order), [view.order]);
 
   const costed = view.holdings.flatMap((h) => (h.cost.kind === 'cash' ? [] : [h.value[ccy] - h.cost.basis[ccy]]));
   const unrealized = costed.reduce((sum, gain) => sum + gain, 0);
@@ -84,16 +83,10 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
     (c) => c,
   );
   const inClass = (c: ClassId) => ordered(view.holdings.filter((h) => h.cls === c), order.holdings, (h) => h.id);
-  const save = (next: Order) => {
-    setOrder(next);
-    if (!view.sample) {
-      void api.setOrder(next);
-    }
-  };
-  const moveClass = (c: ClassId, by: -1 | 1) => save({ ...order, classes: moved(classes, c, by) });
+  const moveClass = (c: ClassId, by: -1 | 1) => onOrder({ ...order, classes: moved(classes, c, by) });
   // Saving every class's list together keeps the stored order complete whichever row moved.
   const moveHolding = (c: ClassId, id: string, by: -1 | 1) =>
-    save({ ...order, holdings: classes.flatMap((x) => (x === c ? moved(inClass(x).map((h) => h.id), id, by) : inClass(x).map((h) => h.id))) });
+    onOrder({ ...order, holdings: classes.flatMap((x) => (x === c ? moved(inClass(x).map((h) => h.id), id, by) : inClass(x).map((h) => h.id))) });
 
   return (
     <Card className="gap-4">

@@ -36,6 +36,8 @@ export const api = {
   setBalance: (balance: { ccy?: string; asset?: string; amount?: number; units?: number; day: string }) => call<{ entry: unknown }>('/balance', { method: 'POST', body: JSON.stringify(balance) }),
   priceOn: (asset: string, day: string) => call<{ price: number | null }>(`/price?asset=${encodeURIComponent(asset)}&day=${day}`),
   heldOn: (asset: string, day: string) => call<{ qty: number }>(`/held?asset=${encodeURIComponent(asset)}&day=${day}`),
+  sellableOn: (asset: string, day: string, without?: string) =>
+    call<{ qty: number }>(`/sellable?asset=${encodeURIComponent(asset)}&day=${day}${without ? `&without=${encodeURIComponent(without)}` : ''}`),
   setPrice: (price: { asset: string; day: string; price: number }) => call('/price', { method: 'PUT', body: JSON.stringify(price) }),
   clearPrice: (asset: string, day: string) => call(`/price?asset=${encodeURIComponent(asset)}&day=${day}`, { method: 'DELETE' }),
   setUi: (ui: Record<string, string>) => call('/ui', { method: 'PUT', body: JSON.stringify(ui) }),

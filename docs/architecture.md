@@ -6,7 +6,7 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 7,600 lines of TypeScript plus 320 unit tests and 43 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 368 unit tests and 66 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
@@ -169,13 +169,13 @@ Switching period, currency or column needs no request.
 
 ### A scheduler pass
 
-`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed (`LIVE_TTL`, 15 seconds, for US quotes, crypto and the gold ounce, whose open daily candle is the latest price), or a minute after a failure, or whenever `wants()` says the ledger needs points it doesn't have. `backUp()` then runs after every pass, and does its work on the first pass of a day that has no finished copy.
+`tick()` works out `needOf()` from the ledgers, then calls `refresh()` on every feed. A feed runs when its TTL has passed (`LIVE_TTL`, 15 seconds, for US quotes, crypto and the gold ounce, whose open daily candle is the latest price), or whenever `wants()` says the ledger needs points it doesn't have. After a failure it always waits a minute. `backUp()` then runs after every pass, and does its work on the first pass of a day that has no finished copy.
 
 ## Checking a change
 
 | Check | What it does |
 |---|---|
-| `npm test` | 320 unit tests with Vitest. |
+| `npm test` | 368 unit tests with Vitest. |
 | `npm run test:e2e` | Browser tests, driving the real app in Chromium on made-up data with fake feeds. Files run in parallel on one build from `e2e/build.ts`, and each test gets its own server from `e2e/app.ts`. |
 | `npm run verify:money` | `scripts/verify-invariants.ts` checks the money invariants on generated ledgers. A return never goes below -100%, and postings balance. |
 | `node --no-warnings scripts/verify-invariants-mutants.ts` | Breaks each guarantee in a throwaway copy of the code, and expects the check that guards it to go red. |
@@ -260,13 +260,14 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/targets` | Saves the target allocation, which must add up to 100 or be empty |
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
 | `GET`, `PUT`, `DELETE /api/v1/price` | Reads an asset's price on a day, fetching it if it isn't stored, and sets or clears the user's own price for it |
+| `GET /api/v1/sellable` | Reads the most that can be sold on a day without leaving a later sale short, which Sell all fills in |
 | `GET /api/v1/held` | Reads how much of an asset the ledger holds at the end of a day, the amount a Set balance on that day replaces |
 
 Routes sit under `/v1`, because a later installed client could meet a server of a different version.
 
 ### Web app (`web/src/`)
 
-`App.tsx` holds routing and the top bar, `Overview.tsx` the overview page, `Race.tsx` the ranked list, `Chart.tsx` the gain chart and its list of lines, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Risks.tsx` the warnings and their limits, `Targets.tsx` the target allocation card and form, `Realized.tsx` Realized P&L, `Crash.tsx` the error boundary, `bits.tsx` the small parts several screens share, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/prefs.ts` holds the table of saved choices and `pick()`, which reads one from the address, this device or the server, `lib/useSave.ts` gives every form one way to save and show an error, `lib/price.ts` looks up a day's price for a form, `lib/returns.ts` picks returns and yardsticks by currency, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio.
+`App.tsx` holds routing and the top bar, `Overview.tsx` the overview page, `Race.tsx` the ranked list, `Chart.tsx` the gain chart and its list of lines, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Risks.tsx` the warnings and their limits, `Targets.tsx` the target allocation card and form, `Realized.tsx` Realized P&L, `Crash.tsx` the error boundary, `bits.tsx` the small parts several screens share, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/prefs.ts` holds the table of saved choices and `pick()`, which reads one from the address, this device or the server, `lib/useOrder.ts` shows a new order on every page at once, `lib/useSave.ts` gives every form one way to save and show an error, `lib/price.ts` looks up a day's price for a form, `lib/returns.ts` picks returns and yardsticks by currency, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio.
 
 Theme, language, period, column and currency are kept in `localStorage` so they show at once, and on the server so they follow the owner between devices. Chart lines stay in `localStorage` only, so each device keeps its own. The address can override the shared choices with `?theme=`, `?lang=`, `?period=`, `?show=` or `?ccy=`.
 

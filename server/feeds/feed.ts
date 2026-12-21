@@ -121,7 +121,8 @@ export async function fetchOk(fetchFn: typeof fetch, url: string, init: RequestI
 export async function refresh(feed: Feed, p: Pull, now: number) {
   const row = p.store.source(feed.id);
   const wait = row.error ? RETRY_AFTER : feed.ttl;
-  if (row.attemptedAt !== null && now - row.attemptedAt < wait && !feed.wants?.(p)) {
+  // Missing points cut a good fetch's wait short, never a failure's: a source that is down is missing points too.
+  if (row.attemptedAt !== null && now - row.attemptedAt < wait && (row.error || !feed.wants?.(p))) {
     return;
   }
   try {

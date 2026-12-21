@@ -15,6 +15,7 @@ import { api, type LoginStart } from './lib/api.ts';
 import { formatter } from './lib/format.ts';
 import { STRINGS } from './lib/i18n.ts';
 import { pick, usePrefs, storage } from './lib/prefs.ts';
+import { useOrder } from './lib/useOrder.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { Overview } from './Overview.tsx';
 import { Investments } from './Investments.tsx';
@@ -41,8 +42,9 @@ function usePage() {
 const istanbulToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
 
 export function App() {
-  const { view, down, savedAt, now, reload } = useView();
-  const { lang, period, show, figure, theme, chosen, set, setCcy } = usePrefs(view);
+  const { view: served, down, savedAt, now, reload } = useView();
+  const { lang, period, show, figure, theme, chosen, set, setCcy } = usePrefs(served);
+  const [view, saveOrder] = useOrder(served, reload);
   const [open, setOpen] = useState<string[]>(() => new URLSearchParams(location.search).getAll('open'));
   const s = STRINGS[lang];
   const [masked, setMasked] = useState(() => storage.get('masked') === 'yes');
@@ -154,10 +156,10 @@ export function App() {
         )
       ) : page === '/investments' && view ? (
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
-          <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} />
+          <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} onOrder={saveOrder} />
         </main>
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}

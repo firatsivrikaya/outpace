@@ -7,7 +7,7 @@ import { Labelled, Problem } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
-import { usePriceOn } from '../lib/price.ts';
+import { usePriceOn, useSellableOn } from '../lib/price.ts';
 import { useSave } from '../lib/useSave.ts';
 
 type Kind = EntryView['kind'];
@@ -100,7 +100,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
     top.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [editing]);
   const fields = FIELDS[kind];
-  const holding = held.find((h) => h.id === asset?.id);
+  const sellable = useSellableOn(kind === 'sell' && asset ? asset.id : null, day, editing?.id);
   // The day's price goes in by itself until the user types their own.
   const suggested = usePriceOn(!editing && (kind === 'buy' || kind === 'sell') && asset ? asset.id : null, day);
   const lastSuggested = useRef('');
@@ -203,8 +203,8 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
             ) : (
               <Labelled key={k} label={s.tx.fields[k]}>
                 <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
-                {k === 'qty' && kind === 'sell' && holding && (
-                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(holding.qty + (editing?.kind === 'sell' && editing.asset === holding.id ? editing.qty : 0)))}>
+                {k === 'qty' && !!sellable && (
+                  <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(sellable))}>
                     {s.tx.sellAll}
                   </button>
                 )}

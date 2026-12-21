@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Ccy } from '../../../shared/view.ts';
 import { api } from './api.ts';
 import type { Format } from './format.ts';
@@ -31,6 +31,11 @@ const heldOn = (asset: string, day: string) => api.heldOn(asset, day).then((r) =
 
 export const usePriceOn = (asset: string | null, day: string) => useOn(asset, day, priceOn);
 export const useHeldOn = (asset: string | null, day: string, again = 0) => useOn(asset, day, heldOn, again);
+
+export function useSellableOn(asset: string | null, day: string, without?: string) {
+  const ask = useCallback((id: string, on: string) => api.sellableOn(id, on, without).then((r) => r.qty), [without]);
+  return useOn(asset, day, ask);
+}
 
 // What saving a balance replaces: cash as money, a fund as units and their worth that day.
 export function heldText(f: Format, s: Strings, ccy: Ccy, held: number | null | undefined, price: number | null | undefined, isFund: boolean) {

@@ -67,6 +67,17 @@ describe('transactions', () => {
     expect(await app.holding(FUND)).toBeUndefined();
   });
 
+  it('sells what was held on the chosen day with Sell all, not what is held today', async () => {
+    await app.post('/entries', buyFund(50, '2026-06-01'));
+    await pick('sell');
+    await entry().getByLabel('Date').fill('2026-03-02');
+    await entry().getByRole('button', { name: 'Sell all' }).click();
+    expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
+    await entry().getByRole('button', { name: 'Save' }).click();
+    await entry().getByRole('status').waitFor();
+    expect((await app.holding(FUND))?.qty).toBe(50);
+  });
+
   it('edits an entry, and Cancel leaves nothing behind in the form', async () => {
     await open('/transactions');
     await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();

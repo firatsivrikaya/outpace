@@ -61,6 +61,42 @@ describe('the investments page', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 
+  it('keeps a new order when the page is left and opened again straight away', async () => {
+    await page.goto(`${app.url}/investments?lang=en`);
+    await page.getByRole('region').first().waitFor();
+    const names = () => page.getByRole('region').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+    const [first, second] = await names();
+    await page.getByRole('button', { name: 'Reorder' }).click();
+    await page.getByRole('button', { name: `Move ${second} up` }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    const nav = page.getByRole('navigation');
+    await nav.getByRole('button', { name: 'Overview' }).click();
+    await nav.getByRole('button', { name: 'Investments' }).click();
+    await page.getByRole('region').first().waitFor();
+    expect(await names()).toEqual([second, first]);
+    // Folding a card saves the order with it, which must be the new one.
+    await page.getByRole('region', { name: second! }).getByRole('button', { name: second!, expanded: true }).click();
+    const saved = async () => ((await (await fetch(`${app.url}/api/v1/view`)).json()) as { order: { sections: string[]; folded: string[] } }).order;
+    await expect.poll(async () => (await saved()).folded.length).toBe(1);
+    expect((await saved()).sections[0]).toBe((await saved()).folded[0]);
+  });
+
+  it('goes back to the saved order when a new one can\'t be saved', async () => {
+    await page.goto(`${app.url}/investments?lang=en`);
+    await page.getByRole('region').first().waitFor();
+    const names = () => page.getByRole('region').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+    const before = await names();
+    let refused = 0;
+    await page.route('**/api/v1/order', (route) => {
+      refused++;
+      return route.abort();
+    });
+    await page.getByRole('button', { name: 'Reorder' }).click();
+    await page.getByRole('button', { name: `Move ${before[1]} up` }).click();
+    await expect.poll(() => refused).toBe(1);
+    await expect.poll(names).toEqual(before);
+  });
+
   it('gives every class a card of its own, in two columns on a wide screen, with US stocks first', async () => {
     const box = async (name: string) => (await page.getByRole('region', { name }).boundingBox())!;
     const top = async (name: string) => (await box(name)).y;
