@@ -1,4 +1,4 @@
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -79,13 +79,26 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
   );
   // Until the user arranges them, US stocks lead, as they're usually the longest list.
   const classes = ordered([...held.filter((c) => c === 'us'), ...held.filter((c) => c !== 'us')], sections, (c) => c);
-  const save = (next: string[]) => {
-    setSections(next);
+  const [folded, setFolded] = useState(view.order.folded);
+  useEffect(() => setFolded(view.order.folded), [view.order.folded]);
+  const store = (next: { sections: string[]; folded: string[] }) => {
     if (!view.sample) {
-      void api.setOrder({ ...view.order, sections: next });
+      void api.setOrder({ ...view.order, ...next });
     }
   };
+  const save = (next: string[]) => {
+    setSections(next);
+    store({ sections: next, folded });
+  };
   const move = (c: ClassId, by: -1 | 1) => save(moved(classes, c, by));
+  // A folded card keeps its band, which already carries the class's value, share and move.
+  const fold = (c: ClassId) => {
+    const next = folded.includes(c) ? folded.filter((x) => x !== c) : [...folded, c];
+    setFolded(next);
+    store({ sections, folded: next });
+  };
+  // A drag ends in a click on the band it began on, which mustn't also fold the card.
+  const dragged = useRef(false);
 
   // A card dragged by its header takes the place of the card under the pointer, at once, and is saved when let go.
   // Until then it is drawn as a dashed outline, which marks where it will land, and its name follows the pointer.
@@ -102,6 +115,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
   // the pointer it had captured.
   const press = (c: ClassId, x0: number, y0: number) => {
     let moving = false;
+    dragged.current = false;
     // The card it last traded places with. That card may still be under the pointer after the trade, and trading
     // again would send both back.
     let traded: string | null = null;
@@ -133,6 +147,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
       stop.current = null;
       setDrag(null);
       if (moving) {
+        dragged.current = true;
         save(now.current);
       }
     };
@@ -159,6 +174,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
 
   const section = (c: ClassId, i: number) => {
     const list = inClass(c);
+    const open = !folded.includes(c);
     const value = list.reduce((a, h) => a + h.value[ccy], 0);
     const flat = list.every((h) => isCash(h) && h.quote === ccy);
     const classMove: Move | null =
@@ -166,16 +182,30 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
     return (
       <section aria-label={s.classes[c]}>
         <div
-          className={cn('flex cursor-grab items-center gap-3 border-b bg-muted px-6 py-3 select-none active:cursor-grabbing', reordering && 'touch-none')}
+          className={cn('flex cursor-grab items-center gap-3 bg-muted px-6 py-3 select-none active:cursor-grabbing', open && 'border-b', reordering && 'touch-none')}
           onPointerDown={(e) => {
-            if ((e.pointerType !== 'mouse' && !reordering) || e.button !== 0 || (e.target as Element).closest('button')) {
+            if ((e.pointerType !== 'mouse' && !reordering) || e.button !== 0 || (e.target as Element).closest('button:not([aria-expanded])')) {
               return;
             }
             press(c, e.clientX, e.clientY);
           }}
+          // A click anywhere on the band folds the card, the title's own included. While reordering the band is for
+          // moving, so a finger that taps it doesn't fold the card by mistake.
+          onClick={() => {
+            if (dragged.current) {
+              dragged.current = false;
+            } else if (!reordering) {
+              fold(c);
+            }
+          }}
         >
           <div className="min-w-0 flex-1">
-            <h3 className="text-base font-semibold">{s.classes[c]}</h3>
+            <h3 className="text-base font-semibold">
+              <button type="button" aria-expanded={open} className="-ml-5 flex cursor-[inherit] items-center gap-1 rounded-sm text-left">
+                <ChevronRight aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
+                {s.classes[c]}
+              </button>
+            </h3>
             <div className="text-xs text-muted-foreground tabular-nums">{s.share(f.pct(value / view.value[ccy], false))}</div>
           </div>
           {reordering && <MoveButtons s={s} label={s.classes[c]} up={i > 0 ? () => move(c, -1) : undefined} down={i < classes.length - 1 ? () => move(c, 1) : undefined} />}
@@ -184,44 +214,46 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy }: 
             {classMove && moveLine(classMove, 'block text-xs')}
           </div>
         </div>
-        <ul className="divide-y">
-          {list.map((h) => {
-            const title = h.label ? h.label[lang] : h.ticker;
-            const price = h.pair ? f.num(h.pair.bid, 2) : isCash(h) || h.cls === 'deposit' ? '' : f.price(h.bid[ccy], ccy);
-            const qty = isCash(h) ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '—' : s.unit(h, f.qty(h.qty));
-            const m = figure === 'qty' ? null : moveOf(h, figure, view, ccy);
-            return (
-              <li key={h.id} className="flex items-center gap-3 py-2 pr-6 pl-10">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{title}</div>
-                  <div className="truncate text-xs text-muted-foreground tabular-nums">{price || h.names[lang]}</div>
-                </div>
-                <button type="button" aria-label={`${title}. ${label}`} onClick={next} className="shrink-0 text-right tabular-nums pointer-coarse:min-h-11">
-                  {m ? (
-                    <>
-                      <div className="text-sm">
-                        {m.gain === null ? (
-                          '—'
-                        ) : (
-                          <>
-                            <Direction value={m.gain} />
-                            <Signed value={m.gain} text={f.gain(m.gain, ccy)} />
-                          </>
-                        )}
-                      </div>
-                      <div className="text-xs">{m.ret === null ? '' : <Signed value={m.ret} text={f.pct(m.ret)} />}</div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="text-sm">{qty}</div>
-                      <div className="text-xs text-muted-foreground">{f.money(h.value[ccy], ccy)}</div>
-                    </>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {open && (
+          <ul className="divide-y">
+            {list.map((h) => {
+              const title = h.label ? h.label[lang] : h.ticker;
+              const price = h.pair ? f.num(h.pair.bid, 2) : isCash(h) || h.cls === 'deposit' ? '' : f.price(h.bid[ccy], ccy);
+              const qty = isCash(h) ? f.money(h.qty, h.quote) : h.cls === 'deposit' ? '—' : s.unit(h, f.qty(h.qty));
+              const m = figure === 'qty' ? null : moveOf(h, figure, view, ccy);
+              return (
+                <li key={h.id} className="flex items-center gap-3 py-2 pr-6 pl-10">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{title}</div>
+                    <div className="truncate text-xs text-muted-foreground tabular-nums">{price || h.names[lang]}</div>
+                  </div>
+                  <button type="button" aria-label={`${title}. ${label}`} onClick={next} className="shrink-0 text-right tabular-nums pointer-coarse:min-h-11">
+                    {m ? (
+                      <>
+                        <div className="text-sm">
+                          {m.gain === null ? (
+                            '—'
+                          ) : (
+                            <>
+                              <Direction value={m.gain} />
+                              <Signed value={m.gain} text={f.gain(m.gain, ccy)} />
+                            </>
+                          )}
+                        </div>
+                        <div className="text-xs">{m.ret === null ? '' : <Signed value={m.ret} text={f.pct(m.ret)} />}</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-sm">{qty}</div>
+                        <div className="text-xs text-muted-foreground">{f.money(h.value[ccy], ccy)}</div>
+                      </>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     );
   };

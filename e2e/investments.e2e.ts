@@ -35,6 +35,14 @@ describe('the investments page', () => {
     await page.getByRole('button', { name: 'Done' }).click();
     await page.reload();
     await expect.poll(names).toEqual([before[1], before[0], ...before.slice(2)]);
+    // A tap on a card's band folds it down to that band, and that is remembered.
+    const top = page.getByRole('region', { name: before[1]! });
+    const rows = await top.getByRole('listitem').count();
+    await top.getByRole('button', { name: before[1]!, expanded: true }).click();
+    await expect.poll(() => top.getByRole('listitem').count()).toBe(0);
+    await page.reload();
+    await top.getByRole('button', { name: before[1]!, expanded: false }).click();
+    await expect.poll(() => top.getByRole('listitem').count()).toBe(rows);
     // A drag by the header is saved too.
     const first = (await page.getByRole('region', { name: before[1]! }).boundingBox())!;
     const second = (await page.getByRole('region', { name: before[0]! }).boundingBox())!;
@@ -86,6 +94,15 @@ describe('the investments page', () => {
     await expect.poll(order).toEqual(['Crypto', ...names.filter((n) => n !== 'Crypto')]);
     await drag('US stocks', 'Crypto');
     await expect.poll(order).toEqual(['US stocks', 'Crypto', ...names.filter((n) => n !== 'US stocks' && n !== 'Crypto')]);
+    // Neither drag folded a card: a drag ends in a click on the band, which is left alone.
+    expect(await page.getByRole('region').getByRole('button', { expanded: false }).count()).toBe(0);
+    // A click anywhere on the band folds it, and the band keeps the class's value.
+    const gold = page.getByRole('region', { name: 'Gold' });
+    await gold.getByText('of portfolio').click();
+    await expect.poll(() => gold.getByRole('listitem').count()).toBe(0);
+    await gold.getByText(/^₺[\d,]+$/).waitFor();
+    await gold.getByRole('button', { name: 'Gold' }).press('Enter');
+    await expect.poll(() => gold.getByRole('listitem').count()).toBeGreaterThan(0);
     const lefts = new Set(await Promise.all(names.map(async (n) => Math.round((await box(n!)).x))));
     expect(lefts.size).toBe(2);
     expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBe(1280);

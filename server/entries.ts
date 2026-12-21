@@ -191,13 +191,14 @@ export function setUi(ledger: Ledger, body: Record<string, unknown>) {
 }
 
 function parseOrder(raw: unknown): Order {
-  const { classes, holdings, sections } = asObject(raw, 'An order');
+  const { classes, holdings, sections, folded } = asObject(raw, 'An order');
   const ids = (v: unknown) => asList(v, 'An order').map((x) => asText(x, 'An order\'s id'));
-  // An order saved before the investments page had sections has none.
-  return { classes: ids(classes), holdings: ids(holdings), sections: sections === undefined ? [] : ids(sections) };
+  // An order saved before the investments page had its own has neither of the last two.
+  const later = (v: unknown) => (v === undefined ? [] : ids(v));
+  return { classes: ids(classes), holdings: ids(holdings), sections: later(sections), folded: later(folded) };
 }
 
-export const orderOf = (ledger: Ledger) => ledger.pref('order', parseOrder, { classes: [], holdings: [], sections: [] });
+export const orderOf = (ledger: Ledger) => ledger.pref('order', parseOrder, { classes: [], holdings: [], sections: [], folded: [] });
 
 export function setOrder(ledger: Ledger, body: unknown) {
   ledger.setPref('order', parseOrder(body));

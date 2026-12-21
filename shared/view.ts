@@ -215,14 +215,15 @@ type Unbranded<T> = { [K in keyof T]: Plain<T[K]> };
 export type EntryView = Unbranded<Txn>;
 
 // How the user arranged the overview: asset classes, and holdings within them. The investments page keeps its own
-// order of classes in `sections`.
+// order of classes in `sections`, and which of them are folded shut in `folded`.
 export interface Order {
   classes: string[];
   holdings: string[];
   sections: string[];
+  folded: string[];
 }
 
-export const VIEW_VERSION = 5;
+export const VIEW_VERSION = 6;
 
 export interface View {
   version: number;
