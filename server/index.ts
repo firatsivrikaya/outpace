@@ -8,6 +8,7 @@ import { fetchPrices, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { view } from './view.ts';
 import { backUp } from './backup.ts';
+import { here, loginStart, setLoginStart } from './install.ts';
 import { checkKeys, connected, loadKeys, parseKeys, saveKeys } from './keys.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn, type AssetId, type Day } from './domain.ts';
@@ -162,6 +163,13 @@ createServer(async (req, res) => {
     }
     if (route === 'GET /api/v1/version') {
       return send(res, 200, VERSION);
+    }
+    if (route === 'GET /api/v1/login-start') {
+      return send(res, 200, loginStart(here()));
+    }
+    if (route === 'PUT /api/v1/login-start') {
+      await setLoginStart(here(), await objectBody(req));
+      return send(res, 200, loginStart(here()));
     }
     if (route === 'GET /api/v1/alpaca') {
       return send(res, 200, { connected: connected() });

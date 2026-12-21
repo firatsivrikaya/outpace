@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tabLaunch, windowLaunch } from './appWindow.ts';
+import { here, install } from './install.ts';
 import { newer, unpack } from './updates.ts';
 
 // What a downloaded copy runs. It serves the app from the user's own data folder, opens it in a window, starts the
@@ -32,6 +33,30 @@ const release = JSON.parse(await readFile(join(app, 'release.json'), 'utf8')) as
 const home = process.env.OUTPACE_HOME ?? process.cwd();
 const versions = join(home, 'versions');
 const url = `http://127.0.0.1:${Number(process.env.PORT) || 8790}`;
+// The unzipped download this runs from, found from its own Node, which is the one thing every version shares.
+const unzipped = join(dirname(process.execPath), '..');
+if (existsSync(join(unzipped, 'start.mjs'))) {
+  process.env.OUTPACE_INSTALL ??= unzipped;
+}
+const IN_MENU: Record<string, string> = {
+  win32: 'Outpace is now in your Start menu and on your desktop.',
+  darwin: 'Outpace is now in your Applications folder, so Spotlight and Launchpad find it.',
+  linux: 'Outpace is now in your app menu.',
+};
+
+function addToMenu() {
+  const s = here();
+  if (!s) {
+    return;
+  }
+  install(s, home)
+    .then((added) => {
+      if (added) {
+        console.log(IN_MENU[process.platform]);
+      }
+    })
+    .catch((err: Error) => console.log(`Could not add Outpace to your menu: ${err.message}`));
+}
 
 function openBrowser() {
   if (process.env.OUTPACE_OPEN === 'none') {
@@ -169,6 +194,7 @@ function started() {
   console.log(`Your data is in ${home}`);
   console.log('Keep this window open while you use Outpace; closing it stops Outpace.\n');
   openBrowser();
+  addToMenu();
   prune()
     .catch((err: Error) => console.log(`Could not remove old versions: ${err.message}`))
     .finally(() => setTimeout(checkForUpdates, 10_000));

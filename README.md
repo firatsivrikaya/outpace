@@ -19,8 +19,9 @@ Get Outpace for Windows, Mac or Linux from the [latest release](https://github.c
 - **Your system will warn you the first time.** Outpace isn't signed with a paid Apple or Microsoft certificate. The release page shows how to open it anyway.
 - **Windows and Linux builds are for 64-bit Intel and AMD processors.** Mac has one download for Apple silicon and one for Intel.
 - **It updates itself.** Opening Outpace fetches a new version and starts it.
+- **It behaves like an app.** The first run adds Outpace to the Start menu and desktop on Windows, the Applications folder on Mac and the app menu on Linux. A switch at the bottom of every page starts it with the computer.
 - **Your data stays in your user folder**: `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. US stocks need your own Alpaca keys, which you paste into the app.
-- **To uninstall,** delete the `outpace` folder you unzipped and the data folder above.
+- **To uninstall,** turn off the start switch, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
 
 ## Run
 
@@ -66,7 +67,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 355 unit tests.
+- `npm test` runs 363 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.

@@ -38,6 +38,7 @@ const tr = {
     proceeds: { label: 'Para nereye gitti', cash: 'Portföyde nakit olarak kaldı', external: 'Portföyden çıktı' },
   },
   assets: { placeholder: 'Sembol ya da ad' },
+  loginStart: { label: (windows: boolean): string => (windows ? 'Windows ile başlat' : 'Oturum açınca başlat'), on: 'Açık', off: 'Kapalı' },
   connect: {
     hint: 'ABD hisseleri bağlı değil.',
     open: 'ABD hisselerini bağla',
@@ -247,6 +248,7 @@ const en: typeof tr = {
     proceeds: { label: 'Where the money went', cash: 'Stayed in the portfolio as cash', external: 'Left the portfolio' },
   },
   assets: { placeholder: 'Ticker or name' },
+  loginStart: { label: (windows: boolean): string => (windows ? 'Start with Windows' : 'Start when I log in'), on: 'On', off: 'Off' },
   connect: {
     hint: 'US stocks aren’t connected.',
     open: 'Connect US stocks',

@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { api } from './lib/api.ts';
+import { api, type LoginStart } from './lib/api.ts';
 import { formatter } from './lib/format.ts';
 import { STRINGS } from './lib/i18n.ts';
 import { pick, usePrefs, storage } from './lib/prefs.ts';
@@ -60,6 +60,10 @@ export function App() {
 
   // Which release this is, for a problem report.
   const [version, setVersion] = useState('');
+  const [login, setLogin] = useState<LoginStart | null>(null);
+  useEffect(() => {
+    void api.loginStart().then(setLogin, () => undefined);
+  }, []);
   useEffect(() => {
     void api.version().then(
       (v) => setVersion([v.version, v.commit].filter(Boolean).join(' · ')),
@@ -147,8 +151,21 @@ export function App() {
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}
       {version && (
-        <footer className="mx-auto max-w-7xl px-4 pb-6 text-xs text-muted-foreground tabular-nums sm:px-6">
-          {s.brand} {version}
+        <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-6 text-xs text-muted-foreground tabular-nums sm:px-6">
+          <span>
+            {s.brand} {version}
+          </span>
+          {login?.platform && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={login.on}
+              className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={() => void api.setLoginStart(!login.on).then(setLogin, () => undefined)}
+            >
+              {s.loginStart.label(login.platform === 'win32')}: <span className="font-medium text-foreground">{login.on ? s.loginStart.on : s.loginStart.off}</span>
+            </button>
+          )}
         </footer>
       )}
     </div>

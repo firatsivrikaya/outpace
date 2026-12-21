@@ -12,7 +12,13 @@ Download the zip for your computer from **Assets** below (ignore `latest.json` a
 
 **Linux** (`outpace-linux.zip`, for 64-bit Intel and AMD): unzip it and run `outpace/outpace.sh`.
 
-Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine. Next time, double-click the same file again.
+Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine.
+
+The first time it runs, Outpace adds itself to the Start menu and the desktop on Windows, to your Applications folder on Mac, and to the app menu on Linux. Next time, open it from there like any other app.
+
+## Start with the computer
+
+At the bottom of every page there's a switch, **Start with Windows** (**Start when I log in** on Mac and Linux). Turn it on and Outpace is already running after you log in, without opening its window. It's off until you turn it on.
 
 The first start takes about a minute while Outpace loads prices. To look around before entering anything, choose **See a sample portfolio**.
 
@@ -28,7 +34,7 @@ Turkish funds and stocks, gold, currencies and crypto work right away. For US st
 
 Everything stays on your computer, in `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. Outpace keeps a daily backup beside it, in `data-backups`. Outpace talks to the price sources and to GitHub for updates. It has no account, no ads and no tracking.
 
-To uninstall, delete the `outpace` folder you unzipped and the data folder above.
+To uninstall, turn off the start switch, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
 
 ## Reporting a problem
 

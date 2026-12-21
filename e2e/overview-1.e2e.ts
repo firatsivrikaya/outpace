@@ -86,5 +86,7 @@ describe('the overview', () => {
   it('says which version it is at the bottom of the page', async () => {
     await page.goto(app.url);
     await page.getByRole('contentinfo').filter({ hasText: /^Outpace \d+\.\d+\.\d+/ }).waitFor();
+    // Only a downloaded copy can start itself at login, so one run from the code offers no switch.
+    expect(await page.getByRole('switch').count()).toBe(0);
   });
 });

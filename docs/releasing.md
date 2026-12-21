@@ -17,6 +17,22 @@ A downloaded copy keeps its ledger, backups and `keys.txt` in the user's folder 
 
 Set `OUTPACE_HOME` to move the data folder, `PORT` to change the port, and `OUTPACE_OPEN` to `tab` or `none` to change what opens.
 
+## Menu entries and starting at login
+
+`server/install.ts` works out, per platform, the files that make a copy an app, and `server/desktop.ts` writes them once a copy is serving. The code lives in `app/`, so it reaches old downloads by update. It finds the unzipped folder from its own Node (`runtime/node`), the one path every version of a copy shares.
+
+| | Menu entry, written on first run | Starts at login when this exists |
+|---|---|---|
+| Windows | `Outpace.lnk` in Start Menu\Programs and on the desktop, minimised | `Outpace.lnk` in Start Menu\Programs\Startup |
+| Mac | `~/Applications/Outpace.app`, which opens `outpace.command` | `~/Library/LaunchAgents/com.outpace.app.plist` |
+| Linux | `applications/outpace.desktop` under the XDG data folder | `autostart/outpace.desktop` under the XDG config folder |
+
+- **Written once per location.** `shortcuts.json` in the data folder notes the unzipped folder. A shortcut the user deleted stays deleted, and a copy that moved gets its entries rewritten.
+- **The switch is the file.** `GET` and `PUT /api/v1/login-start` read and write the file in the last column. There is no second record to disagree with it.
+- **Started at login, Outpace opens no window** (`OUTPACE_OPEN=none`). Opening it from the menu then finds it running and only opens the window.
+- **Windows shortcuts are written by PowerShell,** because a `.lnk` is a binary file only Windows writes.
+- **Only Linux has been run.** The Windows and Mac entries are checked by tests of the text they write, not on those systems.
+
 ## Updates
 
 A copy checks for a new release each time it's opened, and starts the new version right away. So closing Outpace and opening it again is how to update on demand. It waits 8 seconds for that at most, and a slower download is used the next time. A copy that stays open also checks every 6 hours. A version that fails to start falls back to the one before.
