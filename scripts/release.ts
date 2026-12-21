@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { homedir, tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { newer, pack } from '../server/updates.ts';
 
@@ -152,7 +153,35 @@ async function buildDownloads(version: string, commit: string, repo: string, key
     console.log(`${relative(root, zip)}: ${(statSync(zip).size / 1e6).toFixed(0)} MB`);
   }
   rmSync(join(out, 'stage'), { recursive: true, force: true });
+  await checkDownload();
   return assets;
+}
+
+// Runs the download for this computer the way a user would, in a throwaway home, so a release that can't start,
+// add itself to the menu or start at login never gets published. The other systems' downloads are not run.
+async function checkDownload() {
+  const target = TARGETS.find((t) => t.node === `${process.platform}-${process.arch}`);
+  if (!target || target.archive === 'zip') {
+    console.log('The downloads were not run: this computer is not one they are for.');
+    return;
+  }
+  const port = await new Promise<number>((resolve) => {
+    const probe = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => resolve(port));
+    });
+  });
+  const dir = mkdtempSync(join(tmpdir(), 'outpace-check-'));
+  try {
+    run('unzip', ['-q', join(out, `outpace-${target.name}.zip`), '-d', dir]);
+    const { XDG_DATA_HOME: _data, XDG_CONFIG_HOME: _config, OUTPACE_HOME: _home, ...env } = process.env;
+    execFileSync(join(dir, 'outpace', 'runtime', 'node'), [join(root, 'scripts', 'desktop', 'check.mjs'), join(dir, 'outpace')], {
+      env: { ...env, HOME: join(dir, 'home'), PORT: String(port), OUTPACE_OPEN: 'none' },
+      stdio: 'inherit',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const attempt = (command: string, args: string[]) => {

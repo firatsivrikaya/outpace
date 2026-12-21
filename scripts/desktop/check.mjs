@@ -1,11 +1,11 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // Proves an unzipped download works on the system it runs on: `runtime/node check.mjs <the outpace folder>`.
 // It starts Outpace the way a first double-click does, opens it from the menu entry it made, and starts it the
-// way the next login would. It writes to the real user folders, so it is for a throwaway machine.
+// way the next login would. It writes to the user's folders, so `npm run release` gives it a throwaway home.
 
 const dir = resolve(process.argv[2] ?? '');
 const url = `http://127.0.0.1:${Number(process.env.PORT) || 8790}`;
@@ -48,6 +48,24 @@ async function until(what, check, seconds = 120) {
   fail(`Waited ${seconds} s and it never happened: ${what}`);
 }
 
+// The starters of this copy, and no other Outpace on the machine. A launcher starts it by a relative path from
+// its own folder, and a login entry by its full path.
+function ours() {
+  const read = (command, args) => {
+    try {
+      return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      return '';
+    }
+  };
+  const folder = realpathSync(dir);
+  const cwd = (pid) => (mac ? read('lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn']).split('\n').find((line) => line.startsWith('n'))?.slice(1) : read('readlink', [`/proc/${pid}/cwd`]));
+  return read('pgrep', ['-f', 'start\\.mjs'])
+    .split('\n')
+    .filter((pid) => pid && (read('ps', ['-o', 'command=', '-p', pid]).includes(dir) || cwd(pid) === folder))
+    .map(Number);
+}
+
 async function stop() {
   if (win) {
     // Stopping one of the three would have the next one up start it again, so all three go.
@@ -55,7 +73,9 @@ async function stop() {
       "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -match 'start\\.mjs|desktop\\.ts' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
     );
   } else {
-    execFileSync('pkill', ['-f', 'start\\.mjs']);
+    for (const pid of ours()) {
+      process.kill(pid, 'SIGTERM');
+    }
   }
   await until('it stops', async () => !(await up()), 30);
 }
