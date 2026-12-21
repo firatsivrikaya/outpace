@@ -8,6 +8,11 @@ export interface LoginStart {
   on: boolean;
 }
 
+export interface Running {
+  controls: boolean;
+  update: string | null;
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/v1${path}`, init?.method ? { ...init, signal: AbortSignal.timeout(WRITE_WAIT) } : init).catch(() => null);
   // A proxy answers 502 when the app behind it is off, which is the same as no answer.
@@ -26,6 +31,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   assets: (q: string) => call<AssetView[]>(`/assets?q=${encodeURIComponent(q)}`),
   version: () => call<{ version: string | null; commit: string | null }>('/version'),
+  running: () => call<Running>('/running'),
+  quit: () => call('/quit', { method: 'POST' }),
+  restart: () => call('/restart', { method: 'POST' }),
   loginStart: () => call<LoginStart>('/login-start'),
   setLoginStart: (on: boolean) => call<LoginStart>('/login-start', { method: 'PUT', body: JSON.stringify({ on }) }),
   alpaca: () => call<{ connected: boolean }>('/alpaca'),

@@ -33,8 +33,17 @@ Set `OUTPACE_HOME` to move the data folder, `PORT` to change the port, and `OUTP
 - **Windows shortcuts are written by PowerShell,** because a `.lnk` is a binary file only Windows writes.
 - **`npm run release` runs this computer's download before it publishes.** `scripts/desktop/check.mjs` unzips it into a throwaway home and checks the first start, the menu entry, opening from it, the switch, and starting the way a login does. A failure stops the release. The Windows and Mac downloads are not run: they passed the same check once, on 0.1.4, and nothing runs them since.
 
+## Stopping and updating from the page
+
+`server/running.ts` holds what the page may do. `GET /api/v1/running` says whether the buttons show and which version is waiting. They show only in a downloaded copy, on the computer it runs on, because a copy stopped from a phone can't be started again from there.
+
+- **The server's exit code is the request.** `POST /api/v1/quit` ends it with 0, and `POST /api/v1/restart` with `RESTART`. `server/desktop.ts` started the server and reads the code: it stops too, or starts the version it fetched.
+- **The version before stays as the parent.** `start.mjs` never updates and ends with the version it started, so each restart into a new version leaves one small waiting process until Outpace is quit.
+- **A new version that can't start is dropped** and the one before it serves again.
+- **`scripts/desktop/check-update.mjs` proves it** on this computer's download before every release, with made-up versions served locally: two updates in a row, a version that can't start, a slow download, and Quit.
+
 ## Updates
 
-A copy checks for a new release each time it's opened, and starts the new version right away. So closing Outpace and opening it again is how to update on demand. It waits 8 seconds for that at most, and a slower download is used the next time. A copy that stays open also checks every 6 hours. A version that fails to start falls back to the one before.
+A copy checks for a new release each time it's opened, and starts the new version right away. So closing Outpace and opening it again is how to update on demand. It waits 8 seconds for that at most, and a slower download is used the next time. A copy that stays open also checks every 6 hours, and its page then offers **Restart to update**. A version that fails to start falls back to the one before.
 
 Updates are signed with a key created on the first build at `~/.config/outpace/release-key.pem`. A copy only accepts updates signed with it, and the release script refuses to publish without it, so keep a copy of that file. Releases also stay on one major version of Node: a copy can't update to a release built with a newer one, so the script refuses that too.

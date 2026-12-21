@@ -318,6 +318,9 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 ### Offline line
 - One full-width line under the top bar on the warning background, in the same place as the server-down line, saying when the numbers are from. It leaves by itself once the server answers.
 
+### Update line
+- One full-width muted line under the top bar, saying which version is ready, with an outline **Restart to update** button. Muted, not amber, because nothing is wrong. While Outpace restarts, and after **Quit Outpace** in the footer, a short centered message takes the page's place.
+
 ### Crash screen
 - A short centered message that the data is safe, with a filled Reload button, in place of a blank page.
 

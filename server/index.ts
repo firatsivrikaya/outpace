@@ -9,6 +9,7 @@ import { searchAssets } from './search.ts';
 import { view } from './view.ts';
 import { backUp } from './backup.ts';
 import { here, loginStart, setLoginStart } from './install.ts';
+import { RESTART, running } from './running.ts';
 import { checkKeys, connected, loadKeys, parseKeys, saveKeys } from './keys.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn, type AssetId, type Day } from './domain.ts';
@@ -83,6 +84,12 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.webmanifest': 'application/manifest+json',
 };
+
+// Answers first, so the page knows it was heard.
+function endWith(res: ServerResponse, code: number) {
+  res.on('finish', () => process.exit(code));
+  send(res, 200, {});
+}
 
 // The built web app. Any path that isn't a file is a page of the app.
 function serveWeb(path: string, res: ServerResponse) {
@@ -163,6 +170,17 @@ createServer(async (req, res) => {
     }
     if (route === 'GET /api/v1/version') {
       return send(res, 200, VERSION);
+    }
+    if (route === 'GET /api/v1/running') {
+      return send(res, 200, running(req.headers.host));
+    }
+    if (route === 'POST /api/v1/quit' || route === 'POST /api/v1/restart') {
+      const { controls, update } = running(req.headers.host);
+      const restart = route.endsWith('restart');
+      if (!controls || (restart && update === null)) {
+        throw new Error(controls ? 'There is no new version to start' : 'Outpace can only be stopped on the computer it runs on');
+      }
+      return endWith(res, restart ? RESTART : 0);
     }
     if (route === 'GET /api/v1/login-start') {
       return send(res, 200, loginStart(here()));

@@ -6,7 +6,7 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 7,600 lines of TypeScript plus 368 unit tests and 66 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 368 unit tests and 70 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
@@ -259,6 +259,7 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/limits` | Saves the warning limits |
 | `PUT /api/v1/targets` | Saves the target allocation, which must add up to 100 or be empty |
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
+| `GET /api/v1/running`, `POST /api/v1/quit`, `POST /api/v1/restart` | Stopping and updating a downloaded copy. See [releasing](releasing.md#stopping-and-updating-from-the-page) |
 | `GET`, `PUT`, `DELETE /api/v1/price` | Reads an asset's price on a day, fetching it if it isn't stored, and sets or clears the user's own price for it |
 | `GET /api/v1/sellable` | Reads the most that can be sold on a day without leaving a later sale short, which Sell all fills in |
 | `GET /api/v1/held` | Reads how much of an asset the ledger holds at the end of a day, the amount a Set balance on that day replaces |
@@ -297,4 +298,4 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 | Risk rules and target allocation | `server/risks.ts` |
 | What works offline | `web/public/sw.js` |
 | The money invariants | `scripts/verify-invariants.ts` |
-| The downloads and their updates | `scripts/release.ts`, `scripts/desktop/`, `server/desktop.ts`, `server/updates.ts` and `server/install.ts` (menu entries and starting at login). See [releasing](releasing.md) |
+| The downloads and their updates | `scripts/release.ts`, `scripts/desktop/`, `server/desktop.ts`, `server/updates.ts`, `server/running.ts` (stopping and restarting from the page) and `server/install.ts` (menu entries and starting at login). See [releasing](releasing.md) |

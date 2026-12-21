@@ -17,6 +17,8 @@ import { STRINGS } from './lib/i18n.ts';
 import { pick, usePrefs, storage } from './lib/prefs.ts';
 import { useOrder } from './lib/useOrder.ts';
 import { forceSample, useView } from './lib/useView.ts';
+import { useRunning } from './lib/useRunning.ts';
+import { Ended } from './Ended.tsx';
 import { Overview } from './Overview.tsx';
 import { Investments } from './Investments.tsx';
 import { Transactions } from './pages/Transactions.tsx';
@@ -72,6 +74,11 @@ export function App() {
       () => {},
     );
   }, []);
+
+  const { controls, update, ending, quit, restart } = useRunning(reload);
+  if (ending) {
+    return <Ended ending={ending} s={s} />;
+  }
 
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
 
@@ -138,6 +145,14 @@ export function App() {
         </div>
       </header>
 
+      {update && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b bg-muted px-4 py-2 text-sm">
+          <span role="status">{s.running.ready(update)}</span>
+          <Button variant="outline" size="sm" onClick={() => restart(update)}>
+            {s.running.restart}
+          </Button>
+        </div>
+      )}
       {down && (
         <p role="alert" className="border-b bg-warn-bg px-4 py-2 text-center text-sm">
           {s.down}
@@ -168,17 +183,24 @@ export function App() {
           <span>
             {s.brand} {version}
           </span>
-          {login?.platform && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={login.on}
-              className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              onClick={() => void api.setLoginStart(!login.on).then(setLogin, () => undefined)}
-            >
-              {s.loginStart.label(login.platform === 'win32')}: <span className="font-medium text-foreground">{login.on ? s.loginStart.on : s.loginStart.off}</span>
-            </button>
-          )}
+          <span className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            {login?.platform && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={login.on}
+                className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                onClick={() => void api.setLoginStart(!login.on).then(setLogin, () => undefined)}
+              >
+                {s.loginStart.label(login.platform === 'win32')}: <span className="font-medium text-foreground">{login.on ? s.loginStart.on : s.loginStart.off}</span>
+              </button>
+            )}
+            {controls && (
+              <button type="button" className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11" onClick={quit}>
+                {s.running.quit}
+              </button>
+            )}
+          </span>
         </footer>
       )}
     </div>

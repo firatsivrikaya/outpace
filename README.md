@@ -18,10 +18,11 @@ Get Outpace for Windows, Mac or Linux from the [latest release](https://github.c
 
 - **Your system will warn you the first time.** Outpace isn't signed with a paid Apple or Microsoft certificate. The release page shows how to open it anyway.
 - **Windows and Linux builds are for 64-bit Intel and AMD processors.** Mac has one download for Apple silicon and one for Intel.
-- **It updates itself.** Opening Outpace fetches a new version and starts it.
+- **It updates itself.** Opening Outpace fetches a new version and starts it. When one arrives while Outpace is running, the page offers **Restart to update**.
+- **Quit Outpace** at the bottom of every page stops it. It shows only on the computer Outpace runs on.
 - **It behaves like an app.** The first run adds Outpace to the Start menu and desktop on Windows, the Applications folder on Mac and the app menu on Linux. A switch at the bottom of every page starts it with the computer.
 - **Your data stays in your user folder**: `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. US stocks need your own Alpaca keys, which you paste into the app.
-- **To uninstall,** turn off the start switch, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
+- **To uninstall,** turn off the start switch, quit Outpace, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
 
 ## Run
 

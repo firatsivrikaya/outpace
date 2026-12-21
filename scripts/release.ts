@@ -158,7 +158,7 @@ async function buildDownloads(version: string, commit: string, repo: string, key
 }
 
 // Runs the download for this computer the way a user would, in a throwaway home, so a release that can't start,
-// add itself to the menu or start at login never gets published. The other systems' downloads are not run.
+// add itself to the menu, start at login or update never gets published. The other systems' downloads are not run.
 async function checkDownload() {
   const target = TARGETS.find((t) => t.node === `${process.platform}-${process.arch}`);
   if (!target || target.archive === 'zip') {
@@ -175,10 +175,12 @@ async function checkDownload() {
   try {
     run('unzip', ['-q', join(out, `outpace-${target.name}.zip`), '-d', dir]);
     const { XDG_DATA_HOME: _data, XDG_CONFIG_HOME: _config, OUTPACE_HOME: _home, ...env } = process.env;
-    execFileSync(join(dir, 'outpace', 'runtime', 'node'), [join(root, 'scripts', 'desktop', 'check.mjs'), join(dir, 'outpace')], {
-      env: { ...env, HOME: join(dir, 'home'), PORT: String(port), OUTPACE_OPEN: 'none' },
-      stdio: 'inherit',
-    });
+    for (const check of ['check.mjs', 'check-update.mjs']) {
+      execFileSync(join(dir, 'outpace', 'runtime', 'node'), [join(root, 'scripts', 'desktop', check), join(dir, 'outpace')], {
+        env: { ...env, HOME: join(dir, 'home'), PORT: String(port), OUTPACE_OPEN: 'none' },
+        stdio: 'inherit',
+      });
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

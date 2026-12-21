@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tabLaunch, windowLaunch } from './appWindow.ts';
 import { here, install } from './install.ts';
+import { RESTART } from './running.ts';
 import { newer, unpack } from './updates.ts';
 
 // What a downloaded copy runs. It serves the app from the user's own data folder, opens it in a window, starts the
@@ -124,14 +125,34 @@ async function prune() {
   }
 }
 
+// The folder of a version that was fetched and hasn't been started.
+let fetched: string | null = null;
+let server: ChildProcess | null = null;
+const tellServer = () => server?.connected && server.send({ update: fetched && basename(fetched) });
+
+let checking: Promise<void> | null = null;
+// One at a time, because two would write the same files. A slow one from the start is still the one asked about later.
 function checkForUpdates() {
-  update()
+  checking ??= update()
     .then((dir) => {
       if (dir) {
-        console.log('A new Outpace is ready: close this window and open Outpace again to use it.');
+        fetched = dir;
+        tellServer();
+        if (up) {
+          console.log('A new Outpace is ready: choose Restart to update on its page, or close this window and open Outpace again.');
+        }
       }
     })
-    .catch((err: Error) => console.log(`Could not check for a new Outpace: ${err.message}`));
+    .catch((err: Error) => console.log(`Could not check for a new Outpace: ${err.message}`))
+    .finally(() => {
+      checking = null;
+    });
+  return checking;
+}
+
+let watching: ReturnType<typeof setInterval> | undefined;
+function watchForUpdates() {
+  watching = setInterval(checkForUpdates, CHECK_EVERY).unref();
 }
 
 function serve() {
@@ -142,27 +163,31 @@ function serve() {
       stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
     });
     serving = true;
+    server = child;
     const forward = () => child.kill('SIGTERM');
     process.on('SIGTERM', forward);
     child.on('message', (message) => {
       ready ||= message === 'ready';
       if (ready) {
+        tellServer();
         started();
       }
     });
     child.on('exit', (code) => {
       serving = false;
+      server = null;
       process.off('SIGTERM', forward);
       resolve({ ready, code: code ?? 1 });
     });
   });
 }
 
-// Runs a version that was fetched a moment ago, in place of this one.
+// Runs a version that was fetched, in place of this one. A page that asked for it is open already, so then it opens
+// no window.
 function hand(dir: string) {
   return new Promise<{ ready: boolean; code: number }>((resolve) => {
     let ready = false;
-    const child = spawn(process.execPath, [join(dir, 'server', 'desktop.ts')], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+    const child = spawn(process.execPath, [join(dir, 'server', 'desktop.ts')], { env: { ...process.env, ...(up ? { OUTPACE_OPEN: 'none' } : {}) }, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
     serving = true;
     const forward = () => child.kill('SIGTERM');
     process.on('SIGTERM', forward);
@@ -198,7 +223,7 @@ function started() {
   prune()
     .catch((err: Error) => console.log(`Could not remove old versions: ${err.message}`))
     .finally(() => setTimeout(checkForUpdates, 10_000));
-  setInterval(checkForUpdates, CHECK_EVERY).unref();
+  watchForUpdates();
 }
 
 if (process.env.OUTPACE_SERVER === '1') {
@@ -227,18 +252,30 @@ if (process.env.OUTPACE_SERVER === '1') {
   process.on('SIGTERM', quit);
   // Opening Outpace is also how to update it: a copy that is behind starts the new version now, not next time.
   const slow = new Promise<null>((resolve) => setTimeout(resolve, WAIT_AT_START, null).unref());
-  const fresh = await Promise.race([update().catch(() => null), slow]);
-  if (fresh) {
-    const { ready, code } = await hand(fresh);
-    if (ready || code === 0) {
-      process.exit(code);
-    }
-    console.log(`The new Outpace stopped before it started; staying on ${release.version}.`);
-  }
+  await Promise.race([checkForUpdates(), slow]);
+  let startFetched = fetched !== null;
   let delay = 500;
   for (;;) {
+    if (startFetched && fetched) {
+      // The new version looks for the one after it.
+      clearInterval(watching);
+      const { ready, code } = await hand(fetched);
+      if (ready || code === 0) {
+        process.exit(code);
+      }
+      console.log(`The new Outpace stopped before it started; staying on ${release.version}.`);
+      startFetched = false;
+      fetched = null;
+      if (up) {
+        watchForUpdates();
+      }
+    }
     const since = Date.now();
     const { ready, code } = await serve();
+    if (code === RESTART) {
+      startFetched = true;
+      continue;
+    }
     if (code === 0 || !up || !ready) {
       process.exit(code);
     }

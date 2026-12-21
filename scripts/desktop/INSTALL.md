@@ -12,7 +12,7 @@ Download the zip for your computer from **Assets** below (ignore `latest.json` a
 
 **Linux** (`outpace-linux.zip`, for 64-bit Intel and AMD): unzip it and run `outpace/outpace.sh`.
 
-Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine.
+Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine. **Quit Outpace** at the bottom of every page stops it too.
 
 The first time it runs, Outpace adds itself to the Start menu and the desktop on Windows, to your Applications folder on Mac, and to the app menu on Linux. Next time, open it from there like any other app.
 
@@ -24,7 +24,7 @@ The first start takes about a minute while Outpace loads prices. To look around 
 
 ## Updates
 
-Outpace updates itself. To get a new version right away, close Outpace and open it again: it fetches the new version and starts it. While it stays open it also checks every few hours. Your entries and settings are kept.
+Outpace updates itself. To get a new version right away, close Outpace and open it again: it fetches the new version and starts it. While it runs it also checks every few hours, and the page offers **Restart to update** when a new version is ready. Your entries and settings are kept.
 
 ## US stocks
 
@@ -34,7 +34,7 @@ Turkish funds and stocks, gold, currencies and crypto work right away. For US st
 
 Everything stays on your computer, in `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. Outpace keeps a daily backup beside it, in `data-backups`. Outpace talks to the price sources and to GitHub for updates. It has no account, no ads and no tracking.
 
-To uninstall, turn off the start switch, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
+To uninstall, turn off the start switch, quit Outpace, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
 
 ## Reporting a problem
 
