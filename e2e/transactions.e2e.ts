@@ -100,3 +100,31 @@ describe('transactions', () => {
     expect(await app.entries()).toHaveLength(3);
   });
 });
+
+describe('US stocks without keys', () => {
+  it('says so under the search, refuses wrong keys, and finds stocks once connected', async () => {
+    await open('/transactions');
+    await openEntry();
+    await entry().getByPlaceholder('Ticker or name').fill('ZZZT');
+    await entry().getByText('US stocks aren’t connected.').waitFor();
+    expect(await entry().getByText('Made-up Test Company').count()).toBe(0);
+
+    await entry().getByRole('button', { name: 'Connect US stocks' }).click();
+    const panel = entry().getByRole('group', { name: 'Connect US stocks' });
+    await panel.getByLabel('Key', { exact: true }).fill('WRONGKEY1');
+    await panel.getByLabel('Secret').fill('madeUpSecret22');
+    await panel.getByRole('button', { name: 'Connect' }).click();
+    await panel.getByText('Alpaca did not accept those keys').waitFor();
+    expect(await (await fetch(`${app.url}/api/v1/alpaca`)).json()).toEqual({ connected: false });
+
+    await panel.getByLabel('Key', { exact: true }).fill('GOODKEY1');
+    await panel.getByRole('button', { name: 'Connect' }).click();
+    await entry().getByText('Made-up Test Company').waitFor();
+    expect(await entry().getByText('US stocks aren’t connected.').count()).toBe(0);
+
+    await page.reload();
+    await openEntry();
+    await entry().getByPlaceholder('Ticker or name').waitFor();
+    expect(await entry().getByText('US stocks aren’t connected.').count()).toBe(0);
+  });
+});

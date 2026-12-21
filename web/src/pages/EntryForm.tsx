@@ -253,6 +253,14 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
 function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value: AssetView | null; onPick: (a: AssetView | null) => void }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<AssetView[]>([]);
+  // US stocks need the person's own Alpaca keys. Without them a US ticker finds nothing, so the search says why.
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [searches, setSearches] = useState(0);
+
+  useEffect(() => {
+    void api.alpaca().then((a) => setLinked(a.connected), () => setLinked(null));
+  }, []);
 
   useEffect(() => {
     if (q.trim() === '') {
@@ -261,12 +269,21 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
     }
     const id = setTimeout(() => void api.assets(q).then(setFound).catch(() => setFound([])), 150);
     return () => clearTimeout(id);
-  }, [q]);
+  }, [q, searches]);
 
   const code = q.trim().toUpperCase();
   const typed = (market: string, en: string, tr: string, shape: RegExp): AssetView[] =>
     shape.test(code) && !found.some((a) => a.id === `${market}:${code}`) ? [{ id: `${market}:${code}`, market, symbol: code, quote: 'TRY', names: { en, tr } }] : [];
   const options = [...found.slice(0, 8), ...typed('TEFAS', 'TEFAS fund', 'TEFAS fonu', /^[A-Z0-9]{3}$/), ...typed('BIST', 'BIST stock', 'BIST hissesi', /^[A-Z0-9]{3,6}$/)];
+
+  const hint = (
+    <>
+      {s.connect.hint}{' '}
+      <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setConnecting(true)}>
+        {s.connect.open}
+      </button>
+    </>
+  );
 
   return (
     <div className="relative">
@@ -278,7 +295,7 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
         }}
         placeholder={s.assets.placeholder}
       />
-      {!value && options.length > 0 && (
+      {!value && options.length > 0 && !connecting && (
         <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover text-sm text-popover-foreground shadow-md">
           {options.map((a) => (
             <li key={a.id}>
@@ -296,8 +313,64 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
               </button>
             </li>
           ))}
+          {linked === false && <li className="border-t px-3 py-2 text-xs text-muted-foreground">{hint}</li>}
         </ul>
       )}
+      {!value && connecting && (
+        <ConnectStocks
+          s={s}
+          onDone={() => {
+            setLinked(true);
+            setConnecting(false);
+            // The stock list arrives a moment after the keys are accepted.
+            for (const wait of [2000, 6000]) {
+              setTimeout(() => setSearches((n) => n + 1), wait);
+            }
+          }}
+        />
+      )}
+      {!value && !connecting && linked === false && options.length === 0 && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+// Takes the two keys, and keeps them only once Alpaca has accepted them.
+function ConnectStocks({ s, onDone }: { s: Strings; onDone: () => void }) {
+  const [id, setId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function connect() {
+    setBusy(true);
+    setError('');
+    try {
+      await api.connectAlpaca({ id, secret });
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div role="group" aria-label={s.connect.open} className="mt-2 flex flex-col gap-2 rounded-md border p-3">
+      <p className="text-xs text-muted-foreground">
+        {s.connect.how}{' '}
+        <a href="https://alpaca.markets" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">
+          {s.connect.site}
+        </a>
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input aria-label={s.connect.id} placeholder={s.connect.id} value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" spellCheck={false} />
+        <Input aria-label={s.connect.secret} placeholder={s.connect.secret} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
+      </div>
+      {error && <Problem className="text-xs">{error}</Problem>}
+      <div>
+        <Button type="button" size="sm" disabled={busy || id.trim() === '' || secret.trim() === ''} onClick={() => void connect()}>
+          {busy ? s.connect.busy : s.connect.go}
+        </Button>
+      </div>
     </div>
   );
 }

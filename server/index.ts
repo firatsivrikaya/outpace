@@ -8,6 +8,7 @@ import { fetchPrices, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
 import { view } from './view.ts';
 import { backUp } from './backup.ts';
+import { checkKeys, connected, loadKeys, parseKeys, saveKeys } from './keys.ts';
 import { openLedger, openMarket } from './db.ts';
 import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn, type AssetId, type Day } from './domain.ts';
 
@@ -22,11 +23,16 @@ const PORT = Number(process.env.PORT ?? 8790);
 const HOST = process.env.OUTPACE_HOST ?? '127.0.0.1';
 const DATA = process.env.OUTPACE_DATA ?? 'data';
 const BACKUPS = process.env.OUTPACE_BACKUPS ?? `${resolve(DATA)}-backups`;
-const WEB = join(import.meta.dirname, '..', 'dist');
+// Beside the server by default, so the app runs from any folder.
+const WEB = process.env.OUTPACE_WEB ?? join(import.meta.dirname, '..', 'dist');
+// Keys entered on the screen. They stay out of the databases, so a backup never holds them.
+const KEYS = process.env.OUTPACE_KEYS ?? join(DATA, 'keys.txt');
 const BODY_LIMIT = 10 * 1024 * 1024;
 const market = openMarket(join(DATA, 'market.db'));
 // Single user for now; a user's ledger is its own file.
 const ledger = openLedger(join(DATA, 'users', 'default.db'));
+
+loadKeys(KEYS);
 
 const passes = scheduler(async () => {
   await tick(market, [ledger]);
@@ -147,6 +153,18 @@ createServer(async (req, res) => {
       const t = setBalance(market, ledger, body, `manual:${randomUUID()}`);
       void passes.now();
       return send(res, 200, { entry: t });
+    }
+    if (route === 'GET /api/v1/alpaca') {
+      return send(res, 200, { connected: connected() });
+    }
+    if (route === 'PUT /api/v1/alpaca') {
+      const keys = parseKeys(await objectBody(req));
+      await checkKeys(keys);
+      saveKeys(KEYS, keys);
+      // The sources that failed for want of keys are tried again now, not after their wait.
+      market.retrySources();
+      void passes.now();
+      return send(res, 200, { connected: true });
     }
     if (route === 'GET /api/v1/price') {
       const asset = parseAssetId(url.searchParams.get('asset') ?? '');

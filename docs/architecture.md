@@ -149,7 +149,7 @@ External input is parsed at the edge, with `parseTxn`, `parseDay` and `parseCcy`
 
 A built app keeps the last view and entries in its browser storage, so those figures sit on the device under its own lock, whether it's installed or not.
 
-Keys live in `.env.local`, which is gitignored, along with `data/`. Real ledger data never goes into fixtures, commits or screenshots. Tests use made-up rows.
+Keys live in `.env.local`, which is gitignored, along with `data/`. Keys entered on the screen go to `keys.txt` in the data folder, readable by its owner only, after Alpaca has accepted them. The page can send keys and ask whether they're set, but never reads them back, and they stay out of the databases and their backups. Real ledger data never goes into fixtures, commits or screenshots. Tests use made-up rows.
 
 ## Key flows
 
@@ -292,6 +292,7 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 | A saved screen choice | `PREFS` in `web/src/lib/prefs.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |
+| Alpaca keys entered on the screen | `server/keys.ts`, and `ConnectStocks` in `web/src/pages/EntryForm.tsx` |
 | Risk rules and target allocation | `server/risks.ts` |
 | What works offline | `web/public/sw.js` |
 | The money invariants | `scripts/verify-invariants.ts` |

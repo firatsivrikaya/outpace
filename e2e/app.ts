@@ -41,7 +41,7 @@ export async function startApp(web = (built ||= buildWeb())): Promise<App> {
   const port = await freePort();
   const server = spawn('node', ['--import', join(ROOT, 'e2e/fake-fetch.ts'), join(ROOT, 'server/index.ts')], {
     cwd: web,
-    env: { ...process.env, PORT: String(port), OUTPACE_DATA: join(data, 'data'), OUTPACE_BACKUPS: join(data, 'backups') },
+    env: { ...process.env, PORT: String(port), OUTPACE_WEB: join(web, 'dist'), OUTPACE_DATA: join(data, 'data'), OUTPACE_BACKUPS: join(data, 'backups') },
     stdio: 'ignore',
   });
   let exited = false;

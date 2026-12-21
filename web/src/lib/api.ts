@@ -20,6 +20,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   assets: (q: string) => call<AssetView[]>(`/assets?q=${encodeURIComponent(q)}`),
+  alpaca: () => call<{ connected: boolean }>('/alpaca'),
+  connectAlpaca: (keys: { id: string; secret: string }) => call<{ connected: boolean }>('/alpaca', { method: 'PUT', body: JSON.stringify(keys) }),
   entries: () => call<EntryView[]>('/entries'),
   addEntry: (entry: Record<string, unknown>) => call('/entries', { method: 'POST', body: JSON.stringify(entry) }),
   editEntry: (id: string, entry: Record<string, unknown>) => call(`/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(entry) }),

@@ -164,6 +164,10 @@ export function openMarket(path: string) {
       };
     },
 
+    retrySources() {
+      db.prepare('UPDATE sources SET attempted_at = NULL WHERE error IS NOT NULL').run();
+    },
+
     // A failure keeps the last good fetch time and as-of day; only a success moves them.
     recordSource(id: string, at: number, outcome: { asOf: Day | null } | { error: string }) {
       const prev = this.source(id);

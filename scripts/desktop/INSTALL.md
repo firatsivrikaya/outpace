@@ -18,11 +18,11 @@ The first start takes about a minute while Outpace loads prices. To look around 
 
 ## Updates
 
-Outpace checks for new versions by itself and downloads them in the background; a new version starts the next time you open Outpace. Your entries and settings are kept.
+Outpace updates itself. To get a new version right away, close Outpace and open it again: it fetches the new version and starts it. While it stays open it also checks every few hours. Your entries and settings are kept.
 
 ## US stocks
 
-Turkish funds and stocks, gold, currencies and crypto work right away. For US stocks, and the S&P 500 and Nasdaq 100 comparisons, create a free account at [alpaca.markets](https://alpaca.markets) and generate API keys (paper-trading keys work). Open `keys.txt` in the data folder below, paste the two keys after the `=` signs, save, and start Outpace again.
+Turkish funds and stocks, gold, currencies and crypto work right away. For US stocks, and the S&P 500 and Nasdaq 100 comparisons, create a free account at [alpaca.markets](https://alpaca.markets) and generate API keys (paper-trading keys work). In Outpace, choose **Add a transaction**, click the asset search, choose **Connect US stocks**, and paste both keys.
 
 ## Your data
 

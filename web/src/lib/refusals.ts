@@ -12,6 +12,9 @@ export const TURKISH_REFUSALS: [RegExp, string][] = [
   [/^A price is above zero$/, 'Fiyat sıfırdan büyük olmalı'],
   [/^Only funds and cash take a balance$/, 'Bakiye yalnızca fon ve nakit için girilir'],
   [/^Cash and deposits have no price to set$/, 'Nakit ve mevduatın ayarlanacak fiyatı yok'],
+  [/^Those do not look like Alpaca keys$/, 'Bunlar Alpaca anahtarına benzemiyor'],
+  [/^Alpaca did not accept those keys$/, 'Alpaca bu anahtarları kabul etmedi'],
+  [/^Alpaca could not be reached$/, 'Alpaca’ya ulaşılamadı'],
 ];
 
 export function refusal(message: string) {

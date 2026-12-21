@@ -51,5 +51,12 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
   if (url.includes('isyatirim')) {
     return json({ value: [] });
   }
+  if (url.includes('paper-api.alpaca.markets/v2/assets')) {
+    if (new Headers(init?.headers).get('APCA-API-KEY-ID') !== 'GOODKEY1') {
+      return text('', 401);
+    }
+    const spy = { symbol: 'SPY', name: 'A Made-up Index Fund', exchange: 'ARCA', class: 'us_equity' };
+    return json(url.endsWith('/SPY') ? spy : [spy, { symbol: 'ZZZT', name: 'Made-up Test Company', exchange: 'NASDAQ', class: 'us_equity' }]);
+  }
   return text('blocked by fake-fetch', 500);
 }) as typeof fetch;

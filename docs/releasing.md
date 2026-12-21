@@ -19,6 +19,6 @@ Set `OUTPACE_HOME` to move the data folder, `PORT` to change the port, and `OUTP
 
 ## Updates
 
-Installed copies check for a new release every 6 hours and start it the next time they're opened. A version that fails to start falls back to the one before.
+A copy checks for a new release each time it's opened, and starts the new version right away. So closing Outpace and opening it again is how to update on demand. It waits 8 seconds for that at most, and a slower download is used the next time. A copy that stays open also checks every 6 hours. A version that fails to start falls back to the one before.
 
 Updates are signed with a key created on the first build at `~/.config/outpace/release-key.pem`. A copy only accepts updates signed with it, and the release script refuses to publish without it, so keep a copy of that file. Releases also stay on one major version of Node: a copy can't update to a release built with a newer one, so the script refuses that too.

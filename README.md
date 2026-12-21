@@ -18,8 +18,8 @@ Get Outpace for Windows, Mac or Linux from the [latest release](https://github.c
 
 - **Your system will warn you the first time.** Outpace isn't signed with a paid Apple or Microsoft certificate. The release page shows how to open it anyway.
 - **Windows and Linux builds are for 64-bit Intel and AMD processors.** Mac has one download for Apple silicon and one for Intel.
-- **It updates itself.** A new version downloads in the background and starts the next time you open Outpace.
-- **Your data stays in your user folder**: `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. US stocks need your own Alpaca keys, which go in `keys.txt` there.
+- **It updates itself.** Opening Outpace fetches a new version and starts it.
+- **Your data stays in your user folder**: `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. US stocks need your own Alpaca keys, which you paste into the app.
 - **To uninstall,** delete the `outpace` folder you unzipped and the data folder above.
 
 ## Run
@@ -53,7 +53,7 @@ To open it on your phone, share it with your own devices through [Tailscale](htt
 
 The built app keeps the last numbers it saw on that device, in any browser and whether it's installed or not. The device's own lock protects them. When the computer can't be reached, the app still opens and shows them, with a line saying when they're from. Nothing can be saved until the computer is back.
 
-US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out. Put the keys in `.env.local`:
+US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out. In the app, choose **Add a transaction**, click the asset search and choose **Connect US stocks**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. Or put them in `.env.local` yourself:
 
 ```sh
 ALPACA_KEY_ID=...
@@ -66,7 +66,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 346 unit tests.
+- `npm test` runs 354 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.
