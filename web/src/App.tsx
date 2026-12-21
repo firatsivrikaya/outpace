@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun, X } from 'lucide-react';
+import { Eye, EyeOff, Monitor, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -102,6 +102,17 @@ export function App() {
                 </a>
               </Badge>
             )}
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8 pointer-coarse:size-11"
+              aria-pressed={masked}
+              aria-label={masked ? s.mask.show : s.mask.hide}
+              title={masked ? s.mask.show : s.mask.hide}
+              onClick={() => mask(!masked)}
+            >
+              {masked ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </Button>
             <ToggleGroup type="single" size="sm" variant="outline" value={lang} onValueChange={(v) => v && set('lang', pick(() => v).lang)} aria-label="Language">
               <ToggleGroupItem value="en">EN</ToggleGroupItem>
               <ToggleGroupItem value="tr">TR</ToggleGroupItem>
@@ -146,7 +157,7 @@ export function App() {
           <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} />
         </main>
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} f={f} masked={masked} onMask={mask} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
       )}

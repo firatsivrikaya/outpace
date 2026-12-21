@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FUND, open, entry, openEntry, browser, app, page } from './harness.ts';
 
 describe('the overview', () => {
-  it('hides every amount with one click, on every page, and remembers it on this device', async () => {
+  it('hides every amount with one click from any page, and remembers it on this device', async () => {
     const amounts = async () => (await page.locator('body').innerText()).match(/[₺$€]\s?[0-9]|[0-9]{1,3}([.,][0-9]{3})+/g) ?? [];
     await open('/');
     await page.getByText('AAA').first().waitFor();
@@ -16,7 +16,11 @@ describe('the overview', () => {
     await page.reload();
     await page.getByRole('heading', { level: 1, name: 'Transactions' }).waitFor();
     expect(await amounts()).toEqual([]);
-    await page.getByRole('button', { name: 'Overview' }).first().click();
+    await page.getByRole('button', { name: 'Show amounts' }).click();
+    await expect.poll(async () => (await amounts()).length).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Investments' }).first().click();
+    await page.getByRole('button', { name: 'Hide amounts' }).click();
+    await expect.poll(amounts).toEqual([]);
     await page.getByRole('button', { name: 'Show amounts' }).click();
     await expect.poll(async () => (await amounts()).length).toBeGreaterThan(0);
   });

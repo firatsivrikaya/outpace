@@ -1,4 +1,3 @@
-import { Eye, EyeOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -83,15 +82,13 @@ interface OverviewProps {
   show: Show;
   setShow: (s: Show) => void;
   f: Format;
-  masked: boolean;
-  onMask: (on: boolean) => void;
   open: string[];
   setOpen: (ids: string[]) => void;
   go: (to: string) => void;
   onChanged: () => void;
 }
 
-export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onChanged }: OverviewProps) {
+export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onChanged }: OverviewProps) {
   const s = STRINGS[lang];
   const tot = view.periods[period];
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
@@ -124,22 +121,9 @@ export function Overview({ view, now, lang, f, masked, onMask, chosen, setCcy, p
       <h1 className="sr-only">{s.title}</h1>
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="flex items-center gap-1">
-            <p className="text-sm text-muted-foreground">
-              {s.total} · {s.asOf(f.date(view.today))}
-            </p>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="-my-2 size-8 text-muted-foreground pointer-coarse:size-11"
-              aria-pressed={masked}
-              aria-label={masked ? s.mask.show : s.mask.hide}
-              title={masked ? s.mask.show : s.mask.hide}
-              onClick={() => onMask(!masked)}
-            >
-              {masked ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </Button>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            {s.total} · {s.asOf(f.date(view.today))}
+          </p>
           <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-6xl">{f.money(view.value[ccy], ccy)}</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {other && `${f.money(view.value[other], other)} · `}
