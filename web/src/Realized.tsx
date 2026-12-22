@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import type { Ccy, SaleView, TradeView, View } from '../../shared/view.ts';
 import { Signed } from './bits.tsx';
+import { inAddress, setAddress } from './lib/address.ts';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 
@@ -64,7 +65,12 @@ function More({ total, all, setAll, s }: { total: number; all: boolean; setAll: 
   }
   return (
     <div className="px-6">
-      <Button variant="outline" size="sm" onClick={() => setAll(!all)}>
+      <Button variant="outline" size="sm" onClick={(e) => {
+          setAll(!all);
+          if (all) {
+            e.currentTarget.parentElement?.previousElementSibling?.scrollIntoView({ block: 'start' });
+          }
+        }}>
         {all ? s.realized.showFewer : s.realized.showAll(total)}
       </Button>
     </div>
@@ -323,9 +329,10 @@ function useFocusFollowsView(only: string | null) {
 }
 
 export function Realized({ realized, ccy, lang, s, f }: Props) {
-  const [only, setOnly] = useState<string | null>(null);
-  const [year, setYear] = useState<string | null>(null);
-  const { heading, trigger } = useFocusFollowsView(only);
+  const [only, setOnly] = useState(() => inAddress('sold'));
+  const [year, setYear] = useState(() => inAddress('year'));
+  useEffect(() => setAddress({ sold: only, year }), [only, year]);
+  const { heading, trigger } = useFocusFollowsView(realized.assets.some((a) => a.id === only) ? only : null);
 
   if (realized.assets.length === 0) {
     return null;

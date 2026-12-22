@@ -188,12 +188,12 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy, on
           }}
         >
           <div className="min-w-0 flex-1">
-            <h3 className="text-base font-semibold">
+            <h2 className="text-base font-semibold">
               <button type="button" aria-expanded={open} className="-ml-5 flex cursor-[inherit] items-center gap-1 rounded-sm text-left">
                 <ChevronRight aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
                 {s.classes[c]}
               </button>
-            </h3>
+            </h2>
             <div className="text-xs text-muted-foreground tabular-nums">{s.share(f.pct(value / view.value[ccy], false))}</div>
           </div>
           {reordering && <MoveButtons s={s} label={s.classes[c]} up={i > 0 ? () => move(c, -1) : undefined} down={i < classes.length - 1 ? () => move(c, 1) : undefined} />}
@@ -212,7 +212,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy, on
               return (
                 <li key={h.id} className="flex items-center gap-3 py-2 pr-6 pl-10">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{title}</div>
+                    <div className="truncate text-sm font-medium" translate="no">{title}</div>
                     <div className="truncate text-xs text-muted-foreground tabular-nums">{price || h.names[lang]}</div>
                   </div>
                   <button type="button" aria-label={`${title}. ${label}`} onClick={next} className="shrink-0 text-right tabular-nums pointer-coarse:min-h-11 pointer-coarse:min-w-11">
@@ -248,6 +248,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy, on
 
   return (
     <div className="space-y-6">
+      <h1 className="sr-only">{s.nav[2]}</h1>
       <div className="flex items-start justify-between gap-3">
         <div>
           {/* A tap on the total moves to the next currency, and the arrows beside the label say it can. */}

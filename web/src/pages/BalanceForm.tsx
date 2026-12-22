@@ -7,7 +7,8 @@ import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Strings } from '../lib/i18n.ts';
 import { heldText, holdPreview, useHeldOn, usePriceOn, type Enter } from '../lib/price.ts';
-import { useSave } from '../lib/useSave.ts';
+import { useUnsaved } from '../lib/unsaved.ts';
+import { FieldError, useSave } from '../lib/useSave.ts';
 
 const NEW_FUND = 'new';
 
@@ -17,7 +18,8 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
   const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
-  const { saving, error, done, run, reset } = useSave();
+  const { form, field, saving, error, wrong, done, run, reset } = useSave();
+  useUnsaved(amount.trim() !== '');
   const [saves, setSaves] = useState(0);
 
   const isNew = what === NEW_FUND;
@@ -32,8 +34,20 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
+      if (what === '') {
+        throw new FieldError('what', s.tx.balance.choose);
+      }
+      if (isNew && !asset) {
+        throw new FieldError('code', s.tx.balance.badCode);
+      }
       if (typed === null) {
-        throw new Error(s.update.badNumber);
+        throw new FieldError('amount', s.update.badNumber);
+      }
+      if (!day) {
+        throw new FieldError('day', s.update.pickDay);
+      }
+      if (isFund && price === null) {
+        throw new FieldError('day', s.update.noPrice);
       }
       const held = asset ? { asset } : isFund ? {} : { ccy: what };
       const { entry } = await api.setBalance({ ...held, day, [isFund ? by : 'amount']: typed });
@@ -51,9 +65,9 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
         <CardDescription>{s.tx.balance.note}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} onChange={reset} className={`grid grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-          <Labelled label={s.tx.fields.asset}>
-            <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)} required>
+        <form ref={form} noValidate onSubmit={submit} onChange={reset} className={`grid items-start grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+          <Labelled label={s.tx.fields.asset} wrong={wrong} of="what">
+            <NativeSelect {...field('what')} value={what} onChange={(e) => setWhat(e.target.value)} required>
               <option value="" disabled>
                 {s.tx.balance.pick}
               </option>
@@ -69,19 +83,19 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
             </NativeSelect>
           </Labelled>
           {isNew && (
-            <Labelled label={s.tx.balance.code}>
-              <Input value={code} maxLength={3} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} required />
+            <Labelled label={s.tx.balance.code} wrong={wrong} of="code">
+              <Input {...field('code')} autoComplete="off" spellCheck={false} value={code} maxLength={3} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} required />
             </Labelled>
           )}
           {isFund && <EnterBy s={s} value={by} onChange={setBy} />}
-          <Labelled label={s.tx.balance.amount}>
-            <Input inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          <Labelled label={s.tx.balance.amount} wrong={wrong} of="amount">
+            <Input {...field('amount')} inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           </Labelled>
-          <Labelled label={s.detail.tradeCols.day}>
-            <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
+          <Labelled label={s.detail.tradeCols.day} wrong={wrong} of="day">
+            <Input {...field('day')} type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
           </Labelled>
-          <div className="flex items-end">
-            <Submit saving={saving} s={s} disabled={isFund && !price}>
+          <div className="pt-5">
+            <Submit saving={saving} s={s} disabled={asset !== null && price === undefined}>
               {s.tx.balance.save}
             </Submit>
           </div>

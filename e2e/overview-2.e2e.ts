@@ -122,7 +122,7 @@ describe('the overview', () => {
     await page.getByRole('columnheader', { name: 'P&L · Today', exact: true }).waitFor();
     await page.getByRole('columnheader', { name: 'Return · Today', exact: true }).waitFor();
     expect(await page.getByRole('columnheader', { name: /^After inflation/ }).count()).toBe(0);
-    await page.locator('tr[aria-expanded]').first().click();
+    await page.locator('tr[data-open]').first().click();
     const details = page.getByRole('region', { name: 'Since purchase' });
     await details.getByText('Unrealized P&L').waitFor();
     await details.getByRole('columnheader', { name: 'Held after' }).waitFor();

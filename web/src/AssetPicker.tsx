@@ -3,20 +3,22 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { AssetView } from '../../shared/view.ts';
 import { ConnectStocks, useKeys } from './ConnectStocks.tsx';
+import { FieldProblem } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
+import type { Wrong } from './lib/useSave.ts';
 
 interface Props {
   lang: Lang;
   s: Strings;
   value: AssetView | null;
-  invalid: boolean;
+  wrong: Wrong | null;
   onPick: (a: AssetView | null) => void;
 }
 
 // Pick-from-search: entries always carry a real id. Neither TEFAS nor BIST has a list here, so a code that could be
 // either is offered as both.
-export function AssetPicker({ lang, s, value, invalid, onPick }: Props) {
+export function AssetPicker({ lang, s, value, wrong, onPick }: Props) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -87,7 +89,7 @@ export function AssetPicker({ lang, s, value, invalid, onPick }: Props) {
 
   return (
     <div className="space-y-1 text-xs text-muted-foreground">
-      <label htmlFor={id}>{s.tx.fields.asset}</label>
+      <label htmlFor={id} className="block">{s.tx.fields.asset}</label>
       <div className="relative">
         <Input
           id={id}
@@ -97,7 +99,8 @@ export function AssetPicker({ lang, s, value, invalid, onPick }: Props) {
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
           aria-activedescendant={shown ? `${id}-${at}` : undefined}
-          aria-invalid={invalid || undefined}
+          aria-invalid={wrong?.field === 'asset' || undefined}
+          aria-describedby={wrong?.field === 'asset' ? 'asset-error' : undefined}
           autoComplete="off"
           spellCheck={false}
           value={value ? `${value.symbol} · ${value.names[lang]}` : q}
@@ -130,7 +133,7 @@ export function AssetPicker({ lang, s, value, invalid, onPick }: Props) {
                   onMouseMove={() => setActive(i)}
                   onClick={() => pick(a)}
                 >
-                  <span className="font-medium">{a.symbol}</span>
+                  <span className="font-medium" translate="no">{a.symbol}</span>
                   <span className="truncate text-xs text-muted-foreground">{a.names[lang]}</span>
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground">{a.market}</span>
                 </li>
@@ -141,6 +144,7 @@ export function AssetPicker({ lang, s, value, invalid, onPick }: Props) {
           </div>
         )}
       </div>
+      <FieldProblem wrong={wrong} of="asset" />
       {nothing && <p role="status">{s.assets.none(q.trim())}</p>}
       {connecting && !value ? (
         <ConnectStocks

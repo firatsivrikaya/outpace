@@ -55,7 +55,7 @@ describe('transactions', () => {
     await pick('sell');
     await entry().getByLabel('Quantity').fill('500');
     await entry().getByRole('button', { name: 'Save' }).click();
-    await entry().getByText("so you can't sell 500").waitFor();
+    await entry().getByText("so you can’t sell 500").waitFor();
     expect(await app.entries()).toHaveLength(2);
   });
 

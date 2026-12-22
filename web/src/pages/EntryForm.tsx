@@ -9,7 +9,8 @@ import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
 import { usePriceOn, useSellableOn } from '../lib/price.ts';
-import { useSave } from '../lib/useSave.ts';
+import { useUnsaved } from '../lib/unsaved.ts';
+import { FieldError, useSave } from '../lib/useSave.ts';
 
 type Kind = EntryView['kind'];
 type Field = 'asset' | 'qty' | 'price' | 'fee' | 'funding' | 'amount' | 'from' | 'sold' | 'bought' | 'gross' | 'tax' | 'rate' | 'matures';
@@ -72,23 +73,18 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
   const [ccy, setCcy] = useState<Ccy>('TRY');
   const [values, setValues] = useState<Partial<Record<Field, string>>>({ funding: 'cash', from: 'USD', fee: '0', tax: '0' });
   const [asset, setAsset] = useState<AssetView | null>(null);
-  const { saving, error, done, run, reset } = useSave();
+  const { form, field, saving, error, wrong, done, run, reset } = useSave();
   const top = useRef<HTMLDivElement>(null);
-  // The field the last try to save stopped at.
-  const [wrong, setWrong] = useState<Field | null>(null);
-  const form = useRef<HTMLFormElement>(null);
+  // Whether anything was typed that leaving would lose.
+  const [typed, setTyped] = useState(false);
+  useUnsaved(typed && (editing !== null || asset !== null || NUMBERS.some((k) => !['', '0'].includes(values[k] ?? ''))));
   const touched = () => {
-    setWrong(null);
+    setTyped(true);
     reset();
   };
   const set = (k: Field, v: string) => {
     touched();
     setValues((x) => ({ ...x, [k]: v }));
-  };
-  const stopAt = (k: Field, message: string) => {
-    setWrong(k);
-    form.current?.querySelector<HTMLElement>(`[name="${k}"]`)?.focus();
-    return new Error(message);
   };
   const blank = () => {
     setValues((x) => ({ funding: x.funding ?? 'cash', from: x.from ?? 'USD', fee: '0', tax: '0' }));
@@ -97,6 +93,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
 
   // Before paint, so an edit never shows its title over the blank form.
   useLayoutEffect(() => {
+    setTyped(false);
     if (!editing) {
       // Leaving an edit must not carry its date or settings into the next entry.
       setKind('buy');
@@ -115,7 +112,6 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
     const [market, symbol] = id.split(':');
     const h = held.find((x) => x.id === id);
     setAsset(id ? { id, market, symbol, quote: editing.ccy, names: h?.names ?? { en: symbol, tr: symbol } } : null);
-    setWrong(null);
     top.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   }, [editing]);
   const fields = FIELDS[kind];
@@ -136,22 +132,27 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setWrong(null);
     void run(async () => {
+      if (!day) {
+        throw new FieldError('day', s.update.pickDay);
+      }
       const body: Record<string, unknown> = { kind, day, ccy };
       for (const k of fields) {
         if (k === 'asset') {
           if (!asset) {
-            throw stopAt('asset', s.assets.choose);
+            throw new FieldError('asset', s.assets.choose);
           }
           body.asset = asset.id;
         } else if (NUMBERS.includes(k)) {
           const n = f.parse(values[k] ?? '');
           if (n === null) {
-            throw stopAt(k, s.update.badNumber);
+            throw new FieldError(k, s.update.badNumber);
           }
           body[k] = n;
         } else {
+          if (!values[k]) {
+            throw new FieldError(k, s.update.pickDay);
+          }
           body[k] = values[k];
         }
       }
@@ -165,10 +166,12 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
       }
       if (editing) {
         const { id } = await api.editEntry(editing.id, body);
+        setTyped(false);
         onEdited(id);
         return '';
       }
       await api.addEntry(body);
+      setTyped(false);
       blank();
       onAdded();
       return s.tx.saved;
@@ -181,9 +184,9 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
         <CardTitle>{editing ? s.tx.editTitle : s.tx.add}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form ref={form} onSubmit={submit} className="grid items-start grid-cols-2 gap-3 md:grid-cols-4">
+        <form ref={form} noValidate onSubmit={submit} className="grid items-start grid-cols-2 gap-3 md:grid-cols-4">
           <Labelled label={s.detail.tradeCols.kind}>
-            <NativeSelect value={kind} onChange={(e) => {
+            <NativeSelect name="kind" value={kind} onChange={(e) => {
                 touched();
                 setKind(KINDS.find((k) => k === e.target.value) ?? kind);
               }}>
@@ -194,8 +197,11 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
               ))}
             </NativeSelect>
           </Labelled>
-          <Labelled label={s.detail.tradeCols.day}>
-            <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
+          <Labelled label={s.detail.tradeCols.day} wrong={wrong} of="day">
+            <Input {...field('day')} type="date" value={day} max={today} onChange={(e) => {
+                touched();
+                setDay(e.target.value);
+              }} required />
           </Labelled>
           {fields.map((k) =>
             k === 'asset' ? (
@@ -204,7 +210,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
                   lang={lang}
                   s={s}
                   value={asset}
-                  invalid={wrong === 'asset'}
+                  wrong={wrong}
                   onPick={(a) => {
                     touched();
                     setAsset(a);
@@ -216,26 +222,26 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
               </div>
             ) : k === 'funding' ? (
               <Labelled key={k} label={kind === 'sell' ? s.tx.proceeds.label : s.tx.fields.funding} className="col-span-2">
-                <NativeSelect value={values.funding} onChange={(e) => set('funding', e.target.value)}>
+                <NativeSelect name={k} value={values.funding} onChange={(e) => set('funding', e.target.value)}>
                   <option value="cash">{kind === 'sell' ? s.tx.proceeds.cash : s.tx.funding.cash}</option>
                   <option value="external">{kind === 'sell' ? s.tx.proceeds.external : s.tx.funding.external}</option>
                 </NativeSelect>
               </Labelled>
             ) : k === 'matures' ? (
-              <Labelled key={k} label={s.tx.fields.matures}>
-                <Input type="date" min={day} value={values.matures ?? ''} onChange={(e) => set('matures', e.target.value)} required />
+              <Labelled key={k} label={s.tx.fields.matures} wrong={wrong} of={k}>
+                <Input {...field(k)} type="date" min={day} value={values.matures ?? ''} onChange={(e) => set('matures', e.target.value)} required />
               </Labelled>
             ) : k === 'from' ? (
               <Labelled key={k} label={s.tx.fields.from}>
-                <NativeSelect value={values.from} onChange={(e) => set('from', e.target.value)}>
+                <NativeSelect name={k} value={values.from} onChange={(e) => set('from', e.target.value)}>
                   {CCYS.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
                 </NativeSelect>
               </Labelled>
             ) : (
-              <Labelled key={k} label={s.tx.fields[k]}>
-                <Input name={k} inputMode="decimal" autoComplete="off" aria-invalid={wrong === k || undefined} value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
+              <Labelled key={k} label={s.tx.fields[k]} wrong={wrong} of={k}>
+                <Input {...field(k)} inputMode="decimal" autoComplete="off" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
                 {k === 'qty' && !!sellable && (
                   <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(sellable))}>
                     {s.tx.sellAll}
@@ -245,7 +251,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded,
             ),
           )}
           <Labelled label={s.tx.fields.ccy}>
-            <NativeSelect value={ccy} onChange={(e) => setCcy(asCcy(e.target.value) ?? ccy)}>
+            <NativeSelect name="ccy" value={ccy} onChange={(e) => setCcy(asCcy(e.target.value) ?? ccy)}>
               {CCYS.map((c) => (
                 <option key={c}>{c}</option>
               ))}

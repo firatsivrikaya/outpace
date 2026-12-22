@@ -29,12 +29,12 @@ const tr = {
   noPrice: (list: string) => `Fiyatı henüz gelmediği için toplama katılmayanlar: ${list}.`,
   tx: {
     title: 'İşlemler',
-    balance: { title: 'Bakiyeyi ayarla', note: 'Elinizdeki nakit veya fon tutarını yazın. Aradaki fark, o tarihte giren ya da çıkan para olarak kaydedilir.', amount: 'Elinizdeki tutar', pick: 'Seçin', newFund: 'Başka bir fon', code: 'Fon kodu', by: 'Giriş türü', save: 'Bakiyeyi ayarla', done: 'Bakiye ayarlandı.', same: 'Bakiye zaten bu tutardaydı.' },
+    balance: { title: 'Bakiyeyi ayarla', note: 'Elinizdeki nakit veya fon tutarını yazın. Aradaki fark, o tarihte giren ya da çıkan para olarak kaydedilir.', amount: 'Elinizdeki tutar', pick: 'Seçin', newFund: 'Başka bir fon', code: 'Fon kodu', by: 'Giriş türü', save: 'Bakiyeyi ayarla', done: 'Bakiye ayarlandı.', same: 'Bakiye zaten bu tutardaydı.', choose: 'Nakit veya bir fon seçin.', badCode: 'Fon kodu üç harf veya rakamdan oluşur, örneğin TTE.' },
     add: 'İşlem ekle',
     all: 'Tüm işlemler',
     count: (n: number) => `${n} işlem`,
     found: (n: number, all: number) => `${all} işlemden ${n} tanesi`,
-    search: 'Sembol, ad veya tarihle ara',
+    search: 'Sembol, ad veya tarihle ara…',
     anyKind: 'Tüm türler',
     noneFound: 'Uygun işlem bulunamadı.',
     removed: 'Silindi.',
@@ -62,7 +62,8 @@ const tr = {
     proceeds: { label: 'Para nereye gitti', cash: 'Portföyde nakit olarak kaldı', external: 'Portföyden çıktı' },
   },
   skip: 'İçeriğe geç',
-  assets: { placeholder: 'Sembol ya da ad', choose: 'Listeden bir varlık seçin.', none: (q: string) => `“${q}” için sonuç yok. Kodu veya adı kontrol edin.` },
+  unsaved: { text: 'Yazdıklarınızı henüz kaydetmediniz.', stay: 'Düzenlemeye dön', leave: 'Kaydetmeden çık' },
+  assets: { placeholder: 'Sembol ya da ad, örneğin THYAO…', choose: 'Listeden bir varlık seçin.', none: (q: string) => `“${q}” için sonuç yok. Kodu veya adı kontrol edin.` },
   running: {
     ready: (version: string) => `Outpace ${version} hazır.`,
     restart: 'Güncellemek için yeniden başlat',
@@ -87,6 +88,7 @@ const tr = {
     secret: 'Gizli anahtar (Secret)',
     go: 'Bağla',
     busy: 'Kontrol ediliyor…',
+    paste: 'Bu anahtarı da yapıştırın.',
   },
   keys: {
     title: 'Alpaca anahtarları',
@@ -223,14 +225,16 @@ const tr = {
     min < 1 ? 'az önce' : min < 60 ? `${Math.round(min)} dk önce` : min < 1440 ? `${Math.round(min / 60)} sa önce` : `${Math.round(min / 1440)} gün önce`,
   priceOf: (date: string) => `${date} fiyatı`,
   // One line per source that is not live, naming what it means for the prices shown.
-  notice: (state: Freshness, name: string, _ago: string, date: string) =>
-    state === 'failed'
+  notice: (state: Freshness, name: string, _ago: string, date: string | null) =>
+    date === null
+      ? `${name} henüz yanıt vermedi. Bildiğimiz son fiyat kullanılıyor.`
+      : state === 'failed'
       ? `${name} yanıt vermiyor. Fiyatlar ${date} tarihli.`
       : state === 'stale'
         ? `${name} fiyatları ${date} tarihli.`
         : `${name} bugünkü fiyatı henüz yayımlamadı. ${date} fiyatı kullanılıyor.`,
   // A count reads bare, as a broker lists it. Gold sold by weight keeps its grams so they don't read as coins.
-  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : h.unit === 'oz' ? `${qty} ons` : qty),
+  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty}\u00a0g` : h.unit === 'oz' ? `${qty}\u00a0ons` : qty),
   detail: {
     spread: 'Makas',
     cost: 'Ortalama maliyet',
@@ -258,6 +262,7 @@ const tr = {
     recorded: (day: string, what: string) => `${day} kaydı: ${what}`,
     unitsWorth: (units: string, amount: string) => `${units} adet, ${amount}`,
     noteHold: 'Aradaki fark kâr ya da zarar sayılmaz, o tarihte giren veya çıkan para olarak kaydedilir.',
+    pickDay: 'Bir tarih seçin.',
     badNumber: 'Geçerli bir sayı girin. Örnek: 1.234,56',
     corrected: 'Fiyat düzeltildi.',
     undone: 'Düzeltme geri alındı.',
@@ -289,12 +294,12 @@ const en: typeof tr = {
   noPrice: (list: string) => `No price yet, so not in the totals: ${list}.`,
   tx: {
     title: 'Transactions',
-    balance: { title: 'Set balance', note: 'Type what you hold in cash or a fund. The difference is recorded as money in or out on that date.', amount: 'You hold', pick: 'Choose', newFund: 'Another fund', code: 'Fund code', by: 'Enter as', save: 'Set balance', done: 'Balance set.', same: 'The balance was already this amount.' },
+    balance: { title: 'Set balance', note: 'Type what you hold in cash or a fund. The difference is recorded as money in or out on that date.', amount: 'You hold', pick: 'Choose', newFund: 'Another fund', code: 'Fund code', by: 'Enter as', save: 'Set balance', done: 'Balance set.', same: 'The balance was already this amount.', choose: 'Choose cash or a fund.', badCode: 'A fund code is three letters or digits, such as TTE.' },
     add: 'Add a transaction',
     all: 'All transactions',
     count: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`,
     found: (n: number, all: number) => `${n} of ${all} entries`,
-    search: 'Search ticker, name or date',
+    search: 'Search ticker, name or date…',
     anyKind: 'All types',
     noneFound: 'No matching transactions.',
     removed: 'Removed.',
@@ -322,7 +327,8 @@ const en: typeof tr = {
     proceeds: { label: 'Where the money went', cash: 'Stayed in the portfolio as cash', external: 'Left the portfolio' },
   },
   skip: 'Skip to content',
-  assets: { placeholder: 'Ticker or name', choose: 'Choose an asset from the list.', none: (q: string) => `Nothing found for “${q}”. Check the code or the name.` },
+  unsaved: { text: 'You haven’t saved what you typed.', stay: 'Keep editing', leave: 'Leave without saving' },
+  assets: { placeholder: 'Ticker or name, such as THYAO…', choose: 'Choose an asset from the list.', none: (q: string) => `Nothing found for “${q}”. Check the code or the name.` },
   running: {
     ready: (version: string) => `Outpace ${version} is ready.`,
     restart: 'Restart to update',
@@ -347,6 +353,7 @@ const en: typeof tr = {
     secret: 'Secret',
     go: 'Connect',
     busy: 'Checking…',
+    paste: 'Paste this key too.',
   },
   keys: {
     title: 'Alpaca keys',
@@ -374,7 +381,7 @@ const en: typeof tr = {
   paidTotal: (v: string) => `Money put in ${v}`,
   oldPrices: (n: number, date: string) => (n === 1 ? `1 price from ${date}` : `${n} prices from ${date}`),
   allSources: 'All price sources',
-  suspect: (name: string, price: string, kept: string) => `${name}'s new price of ${price} looks wrong. Using ${kept} until later prices confirm it.`,
+  suspect: (name: string, price: string, kept: string) => `${name}’s new price of ${price} looks wrong. Using ${kept} until later prices confirm it.`,
   inflation: (dollars: boolean, p: string) => `${dollars ? 'US inflation' : 'Inflation'} ${p}`,
   periods: { d: 'Today', w: '1W', m: '1M', ytd: 'YTD', y: '1Y', all: 'Since purchase' },
   periodsShort: { d: 'Today', w: '1W', m: '1M', ytd: 'YTD', y: '1Y', all: 'All' },
@@ -393,7 +400,7 @@ const en: typeof tr = {
   },
   targets: {
     title: 'Target allocation',
-    note: "At today's values, before fees.",
+    note: 'At today’s values, before fees.',
     cls: 'Class',
     now: 'Now',
     target: 'Target',
@@ -480,13 +487,15 @@ const en: typeof tr = {
   ago: (min: number) =>
     min < 1 ? 'just now' : min < 60 ? `${Math.round(min)} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} d ago`,
   priceOf: (date: string) => `${date} price`,
-  notice: (state: Freshness, name: string, _ago: string, date: string) =>
-    state === 'failed'
+  notice: (state: Freshness, name: string, _ago: string, date: string | null) =>
+    date === null
+      ? `${name} has not answered yet. Using the last known price.`
+      : state === 'failed'
       ? `${name} is not answering. Prices are from ${date}.`
       : state === 'stale'
         ? `${name} prices are from ${date}.`
         : `${name} has not published today’s price yet. Using the ${date} price.`,
-  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty} g` : h.unit === 'oz' ? `${qty} oz` : qty),
+  unit: (h: Pick<HoldingView, 'unit'>, qty: string) => (h.unit === 'g' ? `${qty}\u00a0g` : h.unit === 'oz' ? `${qty}\u00a0oz` : qty),
   detail: {
     spread: 'Spread',
     cost: 'Average cost',
@@ -505,16 +514,17 @@ const en: typeof tr = {
     price: 'Price',
     newPrice: 'Your price',
     yours: 'your price',
-    note: "Your price is used from that day until the source's next price.",
+    note: 'Your price is used from that day until the source’s next price.',
     previewUnits: (qty: string, price: string, total: string) => `${qty} × ${price} = ${total}`,
     previewAmount: (amount: string, price: string, units: string) => `${amount} at ${price} is ${units} units`,
     previewPrice: (day: string, from: string, to: string) => `${day}: ${from} becomes ${to}`,
     noPrice: 'No price for this date.',
-    firstPrice: "There's no price for this date, so yours will be used.",
+    firstPrice: 'There’s no price for this date, so yours will be used.',
     recorded: (day: string, what: string) => `Recorded for ${day}: ${what}`,
     unitsWorth: (units: string, amount: string) => `${units} units, ${amount}`,
     noteHold: 'The difference is recorded as money in or out on that date, not as a gain or loss.',
-    badNumber: 'That isn\'t a number. For example: 1,234.56',
+    pickDay: 'Choose a date.',
+    badNumber: 'Enter a number, such as 1,234.56.',
     corrected: 'Price corrected.',
     undone: 'Correction undone.',
     corrections: 'Your price corrections',

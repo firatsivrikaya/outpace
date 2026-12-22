@@ -57,7 +57,7 @@ describe('a form that can’t be saved yet', () => {
     expect(await entry().getByText('Choose an asset from the list.').count()).toBe(0);
     await entry().getByLabel('Unit price').fill('two');
     await entry().getByRole('button', { name: 'Save' }).click();
-    await entry().getByText('That isn\'t a number.').waitFor();
+    await entry().getByText('Enter a number').waitFor();
     expect(await focused()).toBe('price');
     expect(await app.entries()).toHaveLength(2);
   });

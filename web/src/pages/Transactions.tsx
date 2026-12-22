@@ -10,10 +10,14 @@ import { Problem } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import { BalanceForm } from './BalanceForm.tsx';
 import { EntryForm, KINDS } from './EntryForm.tsx';
+import { inAddress, setAddress } from '../lib/address.ts';
 import { find, type Wanted } from '../lib/find.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
+import { useGuard } from '../lib/unsaved.ts';
 import { messageOf } from '../lib/useSave.ts';
+
+const PART = 50;
 
 interface Props {
   lang: Lang;
@@ -30,7 +34,15 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   const [entries, setEntries] = useState<EntryView[] | null>(null);
   const [unread, setUnread] = useState(false);
   const [editing, setEditing] = useState<EntryView | null>(null);
-  const [wanted, setWanted] = useState<Wanted>({ text: '', kind: '' });
+  const guard = useGuard();
+  const [wanted, setWanted] = useState<Wanted>(() => ({ text: inAddress('q') ?? '', kind: KINDS.find((k) => k === inAddress('type')) ?? '' }));
+  // A long list is drawn a screen or two ahead of the reader, not all at once.
+  const [drawn, setDrawn] = useState(PART);
+  const more = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setAddress({ q: wanted.text.trim(), type: wanted.kind });
+    setDrawn(PART);
+  }, [wanted]);
   // Entries removed on this visit. They stay in their places, each with its Undo, until the list is read again.
   const [gone, setGone] = useState<string[]>([]);
   // The one being removed or brought back, and what happened to the last one touched, said on its own row.
@@ -55,14 +67,21 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   );
   useEffect(() => void load(), [load]);
 
+  // What the last render showed, for finding a row that isn't drawn yet.
+  const order = useRef<string[]>([]);
   useEffect(() => {
+    const place = back ? order.current.indexOf(back) : -1;
+    if (place >= drawn) {
+      setDrawn(place + PART);
+      return;
+    }
     const row = back && table.current?.querySelector(`[data-entry="${CSS.escape(back)}"]`);
     if (row) {
       row.scrollIntoView({ block: 'center' });
       row.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
       setBack(null);
     }
-  }, [back, entries]);
+  }, [back, entries, drawn]);
 
   // A new ledger has nothing to read yet, so the first thing to do is add something.
   const shownForm = form ?? (entries?.length === 0 ? 'entry' : null);
@@ -113,6 +132,16 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   const kept = listed.filter((e) => !gone.includes(e.id));
   const names = new Map(held.map((h) => [h.id, h.names[lang]]));
   const shown = find(listed, wanted, names, s, f);
+  order.current = shown.map((e) => e.id);
+  const rest = shown.length > drawn;
+  useEffect(() => {
+    if (!rest || !more.current) {
+      return;
+    }
+    const watch = new IntersectionObserver(([seen]) => seen.isIntersecting && setDrawn((n) => n + PART), { rootMargin: '1200px' });
+    watch.observe(more.current);
+    return () => watch.disconnect();
+  }, [rest, drawn]);
   const searching = wanted.text.trim() !== '' || wanted.kind !== '';
   const kinds = KINDS.filter((k) => k === wanted.kind || listed.some((e) => e.kind === k));
 
@@ -120,10 +149,13 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{s.tx.title}</h1>
       <div className="flex flex-wrap gap-2">
-        <Button variant={form === 'balance' ? 'secondary' : 'outline'} aria-expanded={form === 'balance'} onClick={() => setForm(form === 'balance' ? null : 'balance')}>
+        <Button variant={form === 'balance' ? 'secondary' : 'outline'} aria-expanded={form === 'balance'} onClick={() => guard(() => setForm(form === 'balance' ? null : 'balance'))}>
           {s.tx.balance.title}
         </Button>
-        <Button variant={shownForm === 'entry' ? 'secondary' : 'outline'} aria-expanded={shownForm === 'entry'} onClick={() => setForm(shownForm === 'entry' ? null : 'entry')}>
+        <Button variant={shownForm === 'entry' ? 'secondary' : 'outline'} aria-expanded={shownForm === 'entry'} onClick={() => guard(() => {
+            setEditing(null);
+            setForm(shownForm === 'entry' ? null : 'entry');
+          })}>
           {s.tx.add}
         </Button>
       </div>
@@ -139,8 +171,8 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
           {!entries && !unread && <p className="px-6 text-sm text-muted-foreground">{s.tx.loading}</p>}
           {listed.length > 0 && (
             <div className="flex flex-wrap gap-2 px-6 pb-4">
-              <Input type="search" className="min-w-48 flex-1 sm:max-w-xs" value={wanted.text} onChange={(e) => setWanted({ ...wanted, text: e.target.value })} placeholder={s.tx.search} aria-label={s.tx.search} />
-              <NativeSelect className="w-auto" value={wanted.kind} onChange={(e) => setWanted({ ...wanted, kind: KINDS.find((k) => k === e.target.value) ?? '' })} aria-label={s.detail.tradeCols.kind}>
+              <Input type="search" name="q" autoComplete="off" spellCheck={false} className="min-w-48 flex-1 sm:max-w-xs" value={wanted.text} onChange={(e) => setWanted({ ...wanted, text: e.target.value })} placeholder={s.tx.search} aria-label={s.tx.search} />
+              <NativeSelect name="type" className="w-auto" value={wanted.kind} onChange={(e) => setWanted({ ...wanted, kind: KINDS.find((k) => k === e.target.value) ?? '' })} aria-label={s.detail.tradeCols.kind}>
                 <option value="">{s.tx.anyKind}</option>
                 {kinds.map((k) => (
                   <option key={k} value={k}>
@@ -175,14 +207,15 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {shown.map((e) => {
+                  {shown.slice(0, drawn).map((e) => {
                     const removed = gone.includes(e.id);
                     const said = note?.id === e.id ? note : null;
                     return (
                       <Fragment key={e.id}>
                         <TableRow data-entry={e.id} className={cn(said && 'border-b-0', removed && 'text-muted-foreground [&>td:not(:last-child)]:line-through')}>
                           <TableCell className="pl-6 whitespace-normal sm:whitespace-nowrap">
-                            {f.date(e.day)}
+                            <span className="sm:hidden">{f.dayShort(e.day)}</span>
+                            <span className="max-sm:hidden">{f.date(e.day)}</span>
                             <div className="text-xs text-muted-foreground sm:hidden">
                               {s.tx.kinds[e.kind]}
                               {describe(e, f, s) && ` · ${describe(e, f, s)}`}
@@ -206,9 +239,11 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                             ) : (
                               <>
                                 <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.edit} title={s.tx.edit} onClick={() => {
-                                    setNote(null);
-                                    setEditing(e);
-                                    setForm('entry');
+                                    guard(() => {
+                                      setNote(null);
+                                      setEditing(e);
+                                      setForm('entry');
+                                    });
                                   }}>
                                   <Pencil className="size-4 text-muted-foreground" />
                                 </Button>
@@ -237,6 +272,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                   })}
                 </TableBody>
               </Table>
+              {rest && <div ref={more} aria-hidden className="h-px" />}
             </div>
           )}
         </CardContent>

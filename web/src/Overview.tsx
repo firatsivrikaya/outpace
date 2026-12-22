@@ -199,7 +199,7 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
                   </PageLink>
                 </>
               ) : (
-                s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')
+                s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : null)
               )}{' '}
               {view.holdings.filter((h) => h.source === x.id).map((h) => h.ticker).join(', ')}
             </p>

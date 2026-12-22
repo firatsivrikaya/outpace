@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Input } from '@/components/ui/input';
 import type { Limits, RiskView } from '../../shared/view.ts';
-import { Problem, Submit } from './bits.tsx';
+import { Labelled, Problem, Submit } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
-import { useSave } from './lib/useSave.ts';
+import { useUnsaved } from './lib/unsaved.ts';
+import { FieldError, useSave } from './lib/useSave.ts';
 
 const FIELDS: (keyof Limits)[] = ['holding', 'cls', 'currency'];
 
@@ -36,30 +37,40 @@ export function Risks({ risks, s, f }: { risks: RiskView[]; s: Strings; f: Forma
 
 export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strings; f: Format; onSaved: () => void }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((k) => [k, f.editable(Math.round(limits[k] * 100))])) as Record<keyof Limits, string>);
-  const { saving, error, done, run, reset } = useSave<true>();
+  const { form, field, saving, error, wrong, done, run, reset } = useSave<true>();
+  const [typed, setTyped] = useState(false);
+  useUnsaved(typed);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
       const share = (k: keyof Limits) => {
         const n = f.parse(values[k]);
         if (n === null) {
-          throw new Error(s.update.badNumber);
+          throw new FieldError(k, s.update.badNumber);
         }
         return n / 100;
       };
       await api.setLimits({ holding: share('holding'), cls: share('cls'), currency: share('currency') });
+      setTyped(false);
       onSaved();
       return true;
     });
   };
   return (
-    <form onSubmit={submit} onChange={reset} className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <form
+      ref={form}
+      noValidate
+      onSubmit={submit}
+      onChange={() => {
+        setTyped(true);
+        reset();
+      }}
+      className="space-y-3">
+      <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
         {FIELDS.map((k) => (
-          <label key={k} className="block space-y-1 text-xs text-muted-foreground">
-            <span>{s.risk.fields[k]}</span>
-            <Input inputMode="decimal" autoComplete="off" className="h-8 text-foreground" value={values[k]} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} required />
-          </label>
+          <Labelled key={k} label={s.risk.fields[k]} wrong={wrong} of={k}>
+            <Input {...field(k)} inputMode="decimal" autoComplete="off" className="h-8" value={values[k]} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} required />
+          </Labelled>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3">

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Problem } from './bits.tsx';
+import { Labelled, Problem } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Strings } from './lib/i18n.ts';
-import { useSave } from './lib/useSave.ts';
+import { useUnsaved } from './lib/unsaved.ts';
+import { FieldError, useSave } from './lib/useSave.ts';
 import type { KeysView } from '../../shared/view.ts';
 
 // The state of this copy's keys. Null until the server says, or when it can't.
@@ -127,6 +128,7 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
               <ConnectStocks
                 s={s}
                 go={keys.state === 'none' ? s.connect.go : s.keys.replace}
+                onCancel={step === 'replacing' ? () => go('idle') : undefined}
                 onDone={(now) =>
                   void run(async () => {
                     changed(now);
@@ -145,11 +147,6 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
                 {s.keys.remove}
               </Button>
             </div>
-          )}
-          {step === 'replacing' && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => go('idle')}>
-              {s.tx.cancel}
-            </Button>
           )}
           {step === 'removing' && (
             <>
@@ -173,40 +170,62 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
 }
 
 // Takes the two keys, and keeps them only once Alpaca has accepted them.
-export function ConnectStocks({ s, go = s.connect.go, onDone }: { s: Strings; go?: string; onDone: (keys: KeysView) => void }) {
+export function ConnectStocks({ s, go = s.connect.go, onCancel, onDone }: { s: Strings; go?: string; onCancel?: (() => void) | undefined; onDone: (keys: KeysView) => void }) {
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { form, field, saving, error, wrong, run, reset } = useSave<void>();
+  useUnsaved(id.trim() !== '' || secret.trim() !== '');
 
-  async function connect() {
-    setBusy(true);
-    setError('');
-    try {
+  const connect = () =>
+    void run(async () => {
+      if (id.trim() === '') {
+        throw new FieldError('key-id', s.connect.paste);
+      }
+      if (secret.trim() === '') {
+        throw new FieldError('key-secret', s.connect.paste);
+      }
       onDone(await api.connectAlpaca({ id, secret }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
-    }
-  }
+    });
 
   return (
-    <div role="group" aria-label={s.connect.open} className="mt-2 flex flex-col gap-2 rounded-md border p-3">
+    <div
+      ref={form}
+      role="group"
+      aria-label={s.connect.open}
+      className="mt-2 flex flex-col gap-3 rounded-md border p-3"
+      onChange={reset}
+      // It can sit inside another form, which Enter would otherwise save.
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          connect();
+        }
+      }}
+    >
       <p className="text-xs text-muted-foreground">
         {s.connect.how}{' '}
         <a href="https://alpaca.markets" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">
           {s.connect.site}
         </a>
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Input aria-label={s.connect.id} placeholder={s.connect.id} value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" spellCheck={false} />
-        <Input aria-label={s.connect.secret} placeholder={s.connect.secret} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <Labelled label={s.connect.id} wrong={wrong} of="key-id">
+          <Input {...field('key-id')} value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" spellCheck={false} />
+        </Labelled>
+        <Labelled label={s.connect.secret} wrong={wrong} of="key-secret">
+          <Input {...field('key-secret')} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
+        </Labelled>
       </div>
       {error && <Problem className="text-xs">{error}</Problem>}
-      <div>
-        <Button type="button" size="sm" disabled={busy || id.trim() === '' || secret.trim() === ''} onClick={() => void connect()}>
-          {busy ? s.connect.busy : go}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" disabled={saving} aria-busy={saving} onClick={connect}>
+          {saving ? s.connect.busy : go}
         </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            {s.tx.cancel}
+          </Button>
+        )}
       </div>
     </div>
   );

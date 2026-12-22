@@ -44,7 +44,7 @@ export function parseKeys(raw: unknown) {
   const { id, secret } = asObject(raw, 'Keys');
   const [keyId, secretKey] = [id, secret].map((v) => (typeof v === 'string' ? v.trim() : ''));
   if (!SHAPE.test(keyId) || !SHAPE.test(secretKey)) {
-    throw new Error('Those do not look like Alpaca keys');
+    throw new Error('Those do not look like Alpaca keys. Copy both from your Alpaca account.');
   }
   return { id: keyId, secret: secretKey };
 }
@@ -54,7 +54,7 @@ export function parseKeys(raw: unknown) {
 export async function checkKeys({ id, secret }: { id: string; secret: string }, fetchFn: typeof fetch = fetch) {
   const headers = { 'APCA-API-KEY-ID': id, 'APCA-API-SECRET-KEY': secret };
   await fetchOk(fetchFn, 'https://paper-api.alpaca.markets/v2/assets/SPY', { headers }).catch((e: Error) => {
-    throw new Error(/answered 40[13]$/.test(e.message) ? 'Alpaca did not accept those keys' : 'Alpaca could not be reached');
+    throw new Error(/answered 40[13]$/.test(e.message) ? 'Alpaca did not accept those keys. Copy both again and paste them here.' : 'Alpaca could not be reached. Try again in a minute.');
   });
 }
 

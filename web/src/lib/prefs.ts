@@ -47,7 +47,12 @@ export function pick(...sources: Source[]): Prefs {
 function useDarkClass(theme: Theme) {
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && media.matches);
+      document.documentElement.classList.toggle('dark', dark);
+      // The browser's own bar follows the page, not the device, once a theme is chosen here.
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', dark ? '#0a0a0a' : '#ffffff'));
+    };
     apply();
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);

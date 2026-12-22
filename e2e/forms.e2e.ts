@@ -18,7 +18,7 @@ describe('typing numbers', () => {
     await balance().locator('select').first().selectOption('TRY');
     await balance().locator('input').first().fill('   ');
     await balance().getByRole('button').click();
-    await balance().getByText("That isn't a number").waitFor();
+    await balance().getByText("Enter a number").waitFor();
     expect(await app.entries()).toHaveLength(2);
   });
 
@@ -68,7 +68,7 @@ describe('what a save replaces', () => {
     await balance().locator('select').first().selectOption('TRY');
     await balance().locator('input').first().fill('abc');
     await balance().getByRole('button').click();
-    expect(await balance().getByRole('alert').innerText()).toMatch(/isn.t a number/);
+    expect(await balance().getByRole('alert').innerText()).toMatch(/Enter a number/);
   });
 
   it('shows a fund holding in units and money, and its price when correcting it', async () => {
@@ -113,7 +113,7 @@ describe('the Update panel', () => {
     await page.getByRole('radio', { name: 'Price' }).click();
     await page.getByLabel('Your price').fill('abc');
     await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByText("That isn't a number").waitFor();
+    await page.getByText("Enter a number").waitFor();
     expect((await app.holding(FUND))?.priceEdits).toEqual([{ day: '2026-03-02', price: 3.5 }]);
   });
 });

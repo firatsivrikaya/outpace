@@ -93,7 +93,8 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
       <CardHeader>
         <CardTitle className="max-[380px]:sr-only">{s.holdings}</CardTitle>
         <CardAction className="flex items-center gap-2">
-          {shows.length > 1 && (
+          {/* Its column is hidden while reordering. */}
+          {shows.length > 1 && !reordering && (
             <ToggleGroup type="single" size="sm" variant="outline" value={shown} onValueChange={(v) => v && onShow(pick(() => v).show)} aria-label={s.show} className="md:hidden">
               {shows.map((k) => (
                 <ToggleGroupItem key={k} value={k} className="px-2">
@@ -125,7 +126,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
               <TableHead className={cn('text-right', reordering && 'pr-6 md:pr-2')}>{s.cols.value}</TableHead>
               <TableHead className="hidden text-right md:table-cell">{during(s.realized.gain)}</TableHead>
               {shows.map((k) => (
-                <TableHead key={k} className={retClass(k, shown, shows, reordering)}>
+                <TableHead key={k} className={cn(retClass(k, shown, shows, reordering), 'max-md:whitespace-normal')}>
                   {k === 'ret' && period === 'all' ? s.cols.retTotal : during(s.cols[k])}
                 </TableHead>
               ))}
@@ -153,7 +154,7 @@ export function Holdings({ view, now, lang, ccy, s, f, period, show, onShow, ope
                     </TableCell>
                     <TableCell className={cn('py-3 text-right', reordering && 'pr-6 md:pr-2')}>
                       <span className="flex items-center justify-end gap-2">
-                        <span className="font-semibold">{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
+                        <span className={cn('font-semibold', reordering && 'max-md:hidden')}>{f.money(list.reduce((a, h) => a + h.value[ccy], 0), ccy)}</span>
                         {reordering && (
                           <MoveButtons
                             s={s}
@@ -264,27 +265,32 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
   return (
     <>
       <TableRow
-        tabIndex={0}
-        aria-expanded={isOpen}
-        className="cursor-pointer aria-expanded:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        data-open={isOpen}
+        className="cursor-pointer data-[open=true]:bg-muted/50"
+        // The whole row opens under a mouse or a finger. The button in it is what a keyboard reaches.
         onClick={() => onOpen(h.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpen(h.id);
-          }
-        }}
       >
-        <TableCell className="pl-6 whitespace-normal">
-          <div className="flex items-start gap-2">
+        <TableCell className={cn('pl-6 whitespace-normal', reorder && 'max-md:pl-2')}>
+          <div className={cn('flex gap-2', reorder ? 'items-center' : 'items-start')}>
             {reorder ? (
               <MoveButtons s={s} label={title} up={reorder.up} down={reorder.down} />
             ) : (
               <ChevronRight className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')} />
             )}
             <div className="min-w-0">
-              <div className="font-medium">{title}</div>
-              {h.names[lang] && h.names[lang] !== title && <div className="text-xs text-muted-foreground">{h.names[lang]}</div>}
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                translate="no"
+                className="rounded-sm text-left font-medium pointer-coarse:-my-3 pointer-coarse:min-w-11 pointer-coarse:py-3"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpen(h.id);
+                }}
+              >
+                {title}
+              </button>
+              {h.names[lang] && h.names[lang] !== title && <div className={cn('text-xs text-muted-foreground', reorder && 'max-md:hidden')}>{h.names[lang]}</div>}
               {src && (src.state === 'stale' || src.state === 'failed') && <Freshness state={src.state} label={ageLabel} className="mt-0.5" />}
             </div>
           </div>

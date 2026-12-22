@@ -128,7 +128,7 @@ export function editEntry(market: MarketDb, ledger: Ledger, oldId: string, body:
   const txns = ledger.transactions();
   const old = txns.find((x) => x.id === oldId);
   if (!old) {
-    throw new Error('That entry no longer exists');
+    throw new Error('That entry no longer exists. Reload the page to see the list as it is now.');
   }
   const t = parseTxn({ ...body, id, broker: old.broker });
   const others = txns.filter((x) => x.id !== oldId);
@@ -143,7 +143,7 @@ export function removeEntry(market: MarketDb, ledger: Ledger, id: string) {
   const txns = ledger.transactions();
   const old = txns.find((x) => x.id === id);
   if (!old) {
-    throw new Error('That entry no longer exists');
+    throw new Error('That entry no longer exists. Reload the page to see the list as it is now.');
   }
   checkHoldings(market, txns.filter((x) => x.id !== id), [assetOf(old)]);
   ledger.remove(id);
@@ -153,7 +153,7 @@ export function removeEntry(market: MarketDb, ledger: Ledger, id: string) {
 export function restoreEntry(market: MarketDb, ledger: Ledger, id: string) {
   const t = ledger.removed(id);
   if (!t) {
-    throw new Error('That entry no longer exists');
+    throw new Error('That entry no longer exists. Reload the page to see the list as it is now.');
   }
   checkEntry(market, t, ledger.transactions());
   ledger.restore(id);

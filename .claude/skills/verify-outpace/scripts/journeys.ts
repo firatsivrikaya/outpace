@@ -280,7 +280,7 @@ async function holdings(c: Ctx) {
   });
   if (screen === 'desktop') {
     await c.step('a-row-opens-by-keyboard', async () => {
-      await row(/AAA/).focus();
+      await row(/AAA/).getByRole('button').first().focus();
       await page.keyboard.press('Enter');
       await page.getByRole('columnheader', { name: s.realized.heldAfter }).first().waitFor();
       await page.keyboard.press('Enter');
@@ -587,7 +587,9 @@ async function entryForms(c: Ctx) {
   });
   await c.step('edit-changes-the-entry', async () => {
     const row = page.getByRole('row', { name: new RegExp(f.money(1234.5, 'TRY', 2).replace(/[.]/g, '\\.')) });
+    // The step before left a word in the form, so the page asks before it goes.
     await c.hit(row.getByRole('button', { name: s.tx.edit }));
+    await c.hit(page.getByRole('alertdialog').getByRole('button', { name: s.unsaved.leave }));
     await page.getByText(s.tx.editTitle).waitFor();
     await until(() => c.field(form(), s.tx.fields.amount).inputValue(), (v) => v === (lang === 'tr' ? '1234,5' : '1234.5'), 'the amount being edited');
     await number(s.tx.fields.amount, '1,300');
@@ -793,7 +795,7 @@ async function language(c: Ctx) {
   });
   await c.step('dates-and-money-read-locally', async () => {
     await c.open('/transactions');
-    await page.getByRole('cell', { name: new RegExp(c.f.date('2025-10-06')) }).first().waitFor();
+    await page.getByRole('cell', { name: new RegExp(c.screen === 'desktop' ? c.f.date('2025-10-06') : c.f.dayShort('2025-10-06')) }).first().waitFor();
     await page.getByRole('cell', { name: c.f.money(500_000, 'TRY', 2), exact: true }).waitFor();
   });
 }
