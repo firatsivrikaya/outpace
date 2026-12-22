@@ -5,7 +5,7 @@ describe('the overview', () => {
   it('sets a target allocation and says what to buy and sell', async () => {
     const form = () => page.getByRole('region', { name: 'Target allocation' });
     const save = () => form().getByRole('button', { name: 'Save' }).click();
-    const tab = (name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+    const tab = (name: string) => page.getByRole('navigation').getByRole('link', { name }).click();
     await open('/settings');
     await page.getByLabel('TEFAS funds (%)').fill('40');
     await save();
@@ -36,7 +36,7 @@ describe('the overview', () => {
     await page.reload();
     await page.getByText('AAA').first().waitFor();
     await page.getByText(/^Offline\. Numbers are from/).waitFor();
-    await page.getByRole('button', { name: 'Transactions' }).first().click();
+    await page.getByRole('link', { name: 'Transactions' }).first().click();
     await openEntry();
     await entry().getByLabel('Type').selectOption('deposit');
     await entry().getByLabel('Amount').fill('100');

@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { CCYS } from '../../../shared/view.ts';
-import { EnterBy, Labelled, Problem } from '../bits.tsx';
+import { EnterBy, Labelled, Problem, Submit } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Strings } from '../lib/i18n.ts';
@@ -18,7 +17,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
   const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(today);
-  const { saving, error, done, run } = useSave();
+  const { saving, error, done, run, reset } = useSave();
   const [saves, setSaves] = useState(0);
 
   const isNew = what === NEW_FUND;
@@ -52,7 +51,7 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
         <CardDescription>{s.tx.balance.note}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className={`grid grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+        <form onSubmit={submit} onChange={reset} className={`grid grid-cols-2 gap-3 ${isNew ? 'md:grid-cols-6' : isFund ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           <Labelled label={s.tx.fields.asset}>
             <NativeSelect value={what} onChange={(e) => setWhat(e.target.value)} required>
               <option value="" disabled>
@@ -76,15 +75,15 @@ export function BalanceForm({ s, f, today, funds, onSet }: { s: Strings; f: Form
           )}
           {isFund && <EnterBy s={s} value={by} onChange={setBy} />}
           <Labelled label={s.tx.balance.amount}>
-            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <Input inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           </Labelled>
           <Labelled label={s.detail.tradeCols.day}>
             <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
           </Labelled>
           <div className="flex items-end">
-            <Button type="submit" variant="outline" disabled={saving || (isFund && !price)}>
+            <Submit saving={saving} s={s} disabled={isFund && !price}>
               {s.tx.balance.save}
-            </Button>
+            </Submit>
           </div>
           {recorded && <p className="col-span-full text-sm tabular-nums">{s.update.recorded(f.date(day), recorded)}</p>}
           {isFund && typed !== null && typed > 0 && price !== undefined && (

@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { NativeSelect } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,42 @@ export function Problem({ children, className }: { children: ReactNode; classNam
     <p role="alert" className={cn('text-loss', className)}>
       {children}
     </p>
+  );
+}
+
+// A page of the app as a real link, so it opens in a new tab the way any link does.
+export function PageLink({ to, go, ...props }: { to: string; go: (to: string) => void } & ComponentProps<'a'>) {
+  return (
+    <a
+      {...props}
+      href={to + location.search}
+      onClick={(e) => {
+        if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          go(to);
+        }
+      }}
+    />
+  );
+}
+
+const NOTICEABLE = 300;
+
+// A form's one filled button. It can't be pressed twice, and says it is saving once that takes long enough to notice.
+export function Submit({ saving, s, disabled, children, ...props }: { saving: boolean; s: Strings } & ComponentProps<typeof Button>) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!saving) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), NOTICEABLE);
+    return () => clearTimeout(timer);
+  }, [saving]);
+  return (
+    <Button type="submit" disabled={saving || disabled} aria-busy={saving} {...props}>
+      {slow ? s.tx.saving : children}
+    </Button>
   );
 }
 

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { HoldingView } from '../../shared/view.ts';
-import { EnterBy, Labelled, Problem } from './bits.tsx';
+import { EnterBy, Labelled, Problem, Submit } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -70,7 +70,14 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
   const recorded = mode === 'price' ? (typeof price === 'number' ? f.price(price, ccy) : '') : heldText(f, s, ccy, held, price, isFund);
 
   return (
-    <div className="mt-4 space-y-3 border-t pt-4">
+    <div
+      className="mt-4 space-y-3 border-t pt-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          onCancel();
+        }
+      }}
+    >
       {isFund && (
         <ToggleGroup
           type="single"
@@ -101,7 +108,7 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
           </Labelled>
           {isFund && mode === 'hold' && <EnterBy s={s} value={by} onChange={setBy} />}
           <Labelled label={mode === 'price' ? s.update.newPrice : s.tx.balance.amount} className="col-span-2 sm:col-span-1">
-            <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
+            <Input inputMode="decimal" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
           </Labelled>
         </div>
         <p className="min-h-5 text-sm tabular-nums">{recorded && s.update.recorded(f.date(day), recorded)}</p>
@@ -111,9 +118,9 @@ export function UpdatePanel({ h, today, s, f, onDone, onCancel }: Props) {
         <p className="text-xs text-muted-foreground">{mode === 'price' ? s.update.note : s.update.noteHold}</p>
         {error && <Problem className="text-sm">{error}</Problem>}
         <div className="flex gap-2">
-          <Button type="submit" size="sm" disabled={saving || (isFund && mode === 'hold' && price === null)}>
+          <Submit saving={saving} s={s} size="sm" disabled={isFund && mode === 'hold' && price === null}>
             {s.tx.save}
-          </Button>
+          </Submit>
           <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             {s.update.cancel}
           </Button>

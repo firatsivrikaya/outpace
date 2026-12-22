@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { asCcy, CCYS, type AssetView, type Ccy, type EntryView, type HoldingView } from '../../../shared/view.ts';
-import { Labelled, Problem } from '../bits.tsx';
-import { ConnectStocks, useKeys } from '../ConnectStocks.tsx';
+import { AssetPicker } from '../AssetPicker.tsx';
+import { Labelled, Problem, Submit } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
@@ -38,6 +38,8 @@ interface EntryFormProps {
   editing: EntryView | null;
   onCancel: () => void;
   onAdded: () => void;
+  // The edited entry's new id: an edit replaces the entry.
+  onEdited: (id: string) => void;
 }
 
 const assetOf = (e: EntryView | null) => (e && 'asset' in e ? e.asset : null);
@@ -64,7 +66,7 @@ function valuesOf(e: EntryView, f: Format): Partial<Record<Field, string>> {
   }
 }
 
-export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded }: EntryFormProps) {
+export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded, onEdited }: EntryFormProps) {
   const [kind, setKind] = useState<Kind>('buy');
   const [day, setDay] = useState(today);
   const [ccy, setCcy] = useState<Ccy>('TRY');
@@ -72,7 +74,22 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
   const [asset, setAsset] = useState<AssetView | null>(null);
   const { saving, error, done, run, reset } = useSave();
   const top = useRef<HTMLDivElement>(null);
-  const set = (k: Field, v: string) => setValues((x) => ({ ...x, [k]: v }));
+  // The field the last try to save stopped at.
+  const [wrong, setWrong] = useState<Field | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const touched = () => {
+    setWrong(null);
+    reset();
+  };
+  const set = (k: Field, v: string) => {
+    touched();
+    setValues((x) => ({ ...x, [k]: v }));
+  };
+  const stopAt = (k: Field, message: string) => {
+    setWrong(k);
+    form.current?.querySelector<HTMLElement>(`[name="${k}"]`)?.focus();
+    return new Error(message);
+  };
   const blank = () => {
     setValues((x) => ({ funding: x.funding ?? 'cash', from: x.from ?? 'USD', fee: '0', tax: '0' }));
     setAsset(null);
@@ -98,7 +115,8 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
     const [market, symbol] = id.split(':');
     const h = held.find((x) => x.id === id);
     setAsset(id ? { id, market, symbol, quote: editing.ccy, names: h?.names ?? { en: symbol, tr: symbol } } : null);
-    top.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setWrong(null);
+    top.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   }, [editing]);
   const fields = FIELDS[kind];
   const sellable = useSellableOn(kind === 'sell' && asset ? asset.id : null, day, editing?.id);
@@ -118,15 +136,19 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setWrong(null);
     void run(async () => {
       const body: Record<string, unknown> = { kind, day, ccy };
       for (const k of fields) {
         if (k === 'asset') {
-          body.asset = asset?.id;
+          if (!asset) {
+            throw stopAt('asset', s.assets.choose);
+          }
+          body.asset = asset.id;
         } else if (NUMBERS.includes(k)) {
           const n = f.parse(values[k] ?? '');
           if (n === null) {
-            throw new Error(s.update.badNumber);
+            throw stopAt(k, s.update.badNumber);
           }
           body[k] = n;
         } else {
@@ -141,10 +163,15 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
       if (kind === 'fee') {
         body.asset = assetOf(editing);
       }
-      await (editing ? api.editEntry(editing.id, body) : api.addEntry(body));
+      if (editing) {
+        const { id } = await api.editEntry(editing.id, body);
+        onEdited(id);
+        return '';
+      }
+      await api.addEntry(body);
       blank();
       onAdded();
-      return editing ? s.tx.changed : s.tx.saved;
+      return s.tx.saved;
     });
   };
 
@@ -154,9 +181,12 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
         <CardTitle>{editing ? s.tx.editTitle : s.tx.add}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <form ref={form} onSubmit={submit} className="grid items-start grid-cols-2 gap-3 md:grid-cols-4">
           <Labelled label={s.detail.tradeCols.kind}>
-            <NativeSelect value={kind} onChange={(e) => setKind(KINDS.find((k) => k === e.target.value) ?? kind)}>
+            <NativeSelect value={kind} onChange={(e) => {
+                touched();
+                setKind(KINDS.find((k) => k === e.target.value) ?? kind);
+              }}>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
                   {s.tx.kinds[k]}
@@ -169,19 +199,21 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
           </Labelled>
           {fields.map((k) =>
             k === 'asset' ? (
-              <Labelled key={k} label={s.tx.fields.asset} className="col-span-2">
+              <div key={k} className="col-span-2">
                 <AssetPicker
                   lang={lang}
                   s={s}
                   value={asset}
+                  invalid={wrong === 'asset'}
                   onPick={(a) => {
+                    touched();
                     setAsset(a);
                     if (a) {
                       setCcy(a.quote);
                     }
                   }}
                 />
-              </Labelled>
+              </div>
             ) : k === 'funding' ? (
               <Labelled key={k} label={kind === 'sell' ? s.tx.proceeds.label : s.tx.fields.funding} className="col-span-2">
                 <NativeSelect value={values.funding} onChange={(e) => set('funding', e.target.value)}>
@@ -203,7 +235,7 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               </Labelled>
             ) : (
               <Labelled key={k} label={s.tx.fields[k]}>
-                <Input inputMode="decimal" value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
+                <Input name={k} inputMode="decimal" autoComplete="off" aria-invalid={wrong === k || undefined} value={values[k] ?? ''} onChange={(e) => set(k, e.target.value)} required />
                 {k === 'qty' && !!sellable && (
                   <button type="button" className="text-xs text-foreground underline underline-offset-2" onClick={() => set('qty', f.editable(sellable))}>
                     {s.tx.sellAll}
@@ -219,10 +251,10 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
               ))}
             </NativeSelect>
           </Labelled>
-          <div className="col-span-2 flex items-center gap-3 md:col-span-4">
-            <Button type="submit" disabled={saving || (fields.includes('asset') && !asset)}>
+          <div className="col-span-2 flex flex-wrap items-center gap-3 md:col-span-4">
+            <Submit saving={saving} s={s}>
               {s.tx.save}
-            </Button>
+            </Submit>
             {editing && (
               <Button
                 type="button"
@@ -246,88 +278,5 @@ export function EntryForm({ lang, s, f, today, held, editing, onCancel, onAdded 
         </form>
       </CardContent>
     </Card>
-  );
-}
-
-// Pick-from-search: entries always carry a real id. Neither TEFAS nor BIST has a list here, so a code that could be
-// either is offered as both.
-function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value: AssetView | null; onPick: (a: AssetView | null) => void }) {
-  const [q, setQ] = useState('');
-  const [found, setFound] = useState<AssetView[]>([]);
-  // US stocks need the person's own Alpaca keys. Without them a US ticker finds nothing, so the search says why.
-  const [keys, setKeys] = useKeys();
-  const linked = keys && keys.state !== 'none';
-  const [connecting, setConnecting] = useState(false);
-  const [searches, setSearches] = useState(0);
-
-  useEffect(() => {
-    if (q.trim() === '') {
-      setFound([]);
-      return;
-    }
-    const id = setTimeout(() => void api.assets(q).then(setFound).catch(() => setFound([])), 150);
-    return () => clearTimeout(id);
-  }, [q, searches]);
-
-  const code = q.trim().toUpperCase();
-  const typed = (market: string, en: string, tr: string, shape: RegExp): AssetView[] =>
-    shape.test(code) && !found.some((a) => a.id === `${market}:${code}`) ? [{ id: `${market}:${code}`, market, symbol: code, quote: 'TRY', names: { en, tr } }] : [];
-  const options = [...found.slice(0, 8), ...typed('TEFAS', 'TEFAS fund', 'TEFAS fonu', /^[A-Z0-9]{3}$/), ...typed('BIST', 'BIST stock', 'BIST hissesi', /^[A-Z0-9]{3,6}$/)];
-
-  const hint = (
-    <>
-      {s.connect.hint}{' '}
-      <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setConnecting(true)}>
-        {s.connect.open}
-      </button>
-    </>
-  );
-
-  return (
-    <div className="relative">
-      <Input
-        value={value ? `${value.symbol} · ${value.names[lang]}` : q}
-        onChange={(e) => {
-          onPick(null);
-          setQ(value ? '' : e.target.value);
-        }}
-        placeholder={s.assets.placeholder}
-      />
-      {!value && options.length > 0 && !connecting && (
-        <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover text-sm text-popover-foreground shadow-md">
-          {options.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left hover:bg-accent"
-                onClick={() => {
-                  onPick(a);
-                  setQ('');
-                }}
-              >
-                <span className="font-medium">{a.symbol}</span>
-                <span className="truncate text-xs text-muted-foreground">{a.names[lang]}</span>
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">{a.market}</span>
-              </button>
-            </li>
-          ))}
-          {linked === false && <li className="border-t px-3 py-2 text-xs text-muted-foreground">{hint}</li>}
-        </ul>
-      )}
-      {!value && connecting && (
-        <ConnectStocks
-          s={s}
-          onDone={(now) => {
-            setKeys(now);
-            setConnecting(false);
-            // The stock list arrives a moment after the keys are accepted.
-            for (const wait of [2000, 6000]) {
-              setTimeout(() => setSearches((n) => n + 1), wait);
-            }
-          }}
-        />
-      )}
-      {!value && !connecting && linked === false && options.length === 0 && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
-    </div>
   );
 }

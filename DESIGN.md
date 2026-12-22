@@ -311,8 +311,15 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 ### Transaction forms
 - Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date, and shows what the ledger records for that date before you save. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline, with a muted status line on success and loss-colored text on an error.
 
+### Forms
+- A form has one filled button, and it works from the start. Pressed too early, it names what is missing, outlines that field in red and moves the focus there. It says Saving… only when that takes long enough to notice, and it can't be pressed twice. A message such as Saved. goes away at the next change.
+- Typed values are in the foreground color and only placeholders are muted, so a filled field never looks empty. On a touch screen fields are 44px tall with 16px text, because an iPhone zooms the page into anything smaller.
+- The asset search is a combobox: arrows move, Enter picks, Escape or a click elsewhere closes it, and it says when nothing matches.
+- A panel that takes a button's place gives the focus back when it closes, and Escape cancels it.
+- The browser's own dialogs are never used. What can be undone is done at once with an Undo, and what can't is asked in place.
+
 ### Transaction list
-- A search box and a type menu sit over the list, and the count above them reads "12 of 310 entries" while either is in use. A removed entry stays in its place, muted and struck through, with an outline **Undo** where its buttons were, until something else changes.
+- A search box and a type menu sit over the list, and the count above them reads "12 of 310 entries" while either is in use. A removed entry goes at once, with no question, and stays in its place, muted and struck through, with an outline **Undo** where its buttons were, until an entry is added or changed. Several can wait at the same time. What happened to an entry, a refusal included, is said on its own row, and leaving an edit goes back to that row.
 
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.

@@ -7,7 +7,7 @@ describe('transactions', () => {
     await openEntry();
     await entry().getByLabel('Type').selectOption(kind);
     await entry().getByPlaceholder('Ticker or name').fill('AAA');
-    await entry().getByRole('button', { name: /AAA.*TEFAS/ }).first().click();
+    await entry().getByRole('option', { name: /AAA.*TEFAS/ }).first().click();
   };
 
   it('fills in a held price, shows the total, and adds the entry', async () => {
@@ -25,7 +25,7 @@ describe('transactions', () => {
     await openEntry();
     await entry().getByLabel('Date').fill('2026-03-02');
     await entry().getByPlaceholder('Ticker or name').fill('BBB');
-    await entry().getByRole('button', { name: /BBB.*TEFAS/ }).first().click();
+    await entry().getByRole('option', { name: /BBB.*TEFAS/ }).first().click();
     await expect.poll(() => entry().getByLabel('Unit price').inputValue()).not.toBe('');
     const march = await entry().getByLabel('Unit price').inputValue();
     await entry().getByLabel('Date').fill('2026-10-01');
@@ -47,7 +47,7 @@ describe('transactions', () => {
     await page.getByRole('row', { name: /1,234/ }).getByRole('button', { name: 'Düzenle' }).click();
     await expect.poll(() => entry().getByLabel('Miktar').inputValue()).toBe('1,234');
     await entry().getByRole('button', { name: 'Kaydet' }).click();
-    await entry().getByText('Değişiklik kaydedildi.').waitFor();
+    await page.getByText('Değişiklik kaydedildi.').waitFor();
     expect((await app.holding(FUND))?.qty).toBeCloseTo(101.234, 6);
   });
 
@@ -90,7 +90,7 @@ describe('transactions', () => {
     await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Edit' }).click();
     await entry().getByLabel('Quantity').fill('120');
     await entry().getByRole('button', { name: 'Save' }).click();
-    await entry().getByText('Changes saved.').waitFor();
+    await page.getByText('Changes saved.').waitFor();
     expect((await app.holding(FUND))?.qty).toBe(120);
   });
 
@@ -105,7 +105,6 @@ describe('transactions', () => {
   it('takes back a removal with Undo, in its old place', async () => {
     await app.post('/entries', buyFund(7, '2026-02-02'));
     await open('/transactions');
-    page.on('dialog', (d) => void d.accept());
     const rows = () => page.getByRole('row').allInnerTexts();
     await page.getByRole('row', { name: /7 ×/ }).waitFor();
     const before = await rows();
@@ -138,7 +137,6 @@ describe('transactions', () => {
   it('refuses to delete a buy a sale depends on', async () => {
     await app.post('/entries', { ...buyFund(50, '2026-02-02'), kind: 'sell' });
     await open('/transactions');
-    page.on('dialog', (d) => void d.accept());
     await page.getByRole('row', { name: /Buy/ }).getByRole('button', { name: 'Remove' }).click();
     await page.getByText('too little').waitFor();
     expect(await app.entries()).toHaveLength(3);

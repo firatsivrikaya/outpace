@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Limits, RiskView } from '../../shared/view.ts';
-import { Problem } from './bits.tsx';
+import { Problem, Submit } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -37,7 +36,7 @@ export function Risks({ risks, s, f }: { risks: RiskView[]; s: Strings; f: Forma
 
 export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strings; f: Format; onSaved: () => void }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((k) => [k, f.editable(Math.round(limits[k] * 100))])) as Record<keyof Limits, string>);
-  const { error, done, run } = useSave<true>();
+  const { saving, error, done, run, reset } = useSave<true>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
@@ -54,19 +53,19 @@ export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strin
     });
   };
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} onChange={reset} className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {FIELDS.map((k) => (
           <label key={k} className="block space-y-1 text-xs text-muted-foreground">
             <span>{s.risk.fields[k]}</span>
-            <Input inputMode="decimal" className="h-8 text-foreground" value={values[k]} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} required />
+            <Input inputMode="decimal" autoComplete="off" className="h-8 text-foreground" value={values[k]} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} required />
           </label>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="outline" size="sm">
+        <Submit saving={saving} s={s} size="sm">
           {s.tx.save}
-        </Button>
+        </Submit>
         {done && <span role="status" className="text-sm text-muted-foreground">{s.risk.saved}</span>}
         {error && <Problem className="text-sm">{error}</Problem>}
       </div>

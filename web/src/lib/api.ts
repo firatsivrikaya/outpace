@@ -41,7 +41,7 @@ export const api = {
   connectAlpaca: (keys: { id: string; secret: string }) => call<KeysView>('/alpaca', { method: 'PUT', body: JSON.stringify(keys) }),
   entries: () => call<EntryView[]>('/entries'),
   addEntry: (entry: Record<string, unknown>) => call('/entries', { method: 'POST', body: JSON.stringify(entry) }),
-  editEntry: (id: string, entry: Record<string, unknown>) => call(`/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(entry) }),
+  editEntry: (id: string, entry: Record<string, unknown>) => call<{ id: string }>(`/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(entry) }),
   setBalance: (balance: { ccy?: string; asset?: string; amount?: number; units?: number; day: string }) => call<{ entry: unknown }>('/balance', { method: 'POST', body: JSON.stringify(balance) }),
   priceOn: (asset: string, day: string) => call<{ price: number | null }>(`/price?asset=${encodeURIComponent(asset)}&day=${day}`),
   heldOn: (asset: string, day: string) => call<{ qty: number }>(`/held?asset=${encodeURIComponent(asset)}&day=${day}`),

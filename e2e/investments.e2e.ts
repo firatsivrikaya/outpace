@@ -55,8 +55,8 @@ describe('the investments page', () => {
     await expect.poll(names).toEqual(before);
     expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBe(390);
     // The menu reaches it from any page.
-    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click();
-    await page.getByRole('navigation').getByRole('button', { name: 'Investments' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Overview' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Investments' }).click();
     await expect.poll(() => new URL(page.url()).pathname).toBe('/investments');
     await page.setViewportSize({ width: 1280, height: 800 });
   });
@@ -70,8 +70,8 @@ describe('the investments page', () => {
     await page.getByRole('button', { name: `Move ${second} up` }).click();
     await page.getByRole('button', { name: 'Done' }).click();
     const nav = page.getByRole('navigation');
-    await nav.getByRole('button', { name: 'Overview' }).click();
-    await nav.getByRole('button', { name: 'Investments' }).click();
+    await nav.getByRole('link', { name: 'Overview' }).click();
+    await nav.getByRole('link', { name: 'Investments' }).click();
     await page.getByRole('region').first().waitFor();
     expect(await names()).toEqual([second, first]);
     // Folding a card saves the order with it, which must be the new one.

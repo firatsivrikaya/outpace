@@ -120,6 +120,16 @@
     font-feature-settings: 'tnum';
   }
 
+  /* Whatever can be pressed says so under the mouse, and a finger gets no double-tap delay or gray flash. */
+  button:not(:disabled),
+  a[href],
+  summary,
+  select {
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   ::selection {
     @apply bg-primary text-primary-foreground;
   }

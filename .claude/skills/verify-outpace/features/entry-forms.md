@@ -11,7 +11,7 @@ The transactions page adds any of nine kinds of entry, sets a balance, and edits
 - `sell-all-empties-the-position` fills in the quantity and sells out.
 - `a-word-is-not-a-number` refuses text.
 - `edit-changes-the-entry` puts the entry back in the form and saves a change.
-- `remove-asks-then-goes` confirms, then removes.
+- `remove-goes-at-once` removes without a question, because Undo takes its place.
 - `undo-brings-it-back` restores the entry just removed.
 - `search-narrows-the-list` shows only the entries that match.
 - `remove-refused-when-a-sale-depends-on-it` keeps a buy that a sale needs, and explains why in the page's language.
@@ -30,7 +30,7 @@ Preconditions: seed `ledger`.
 - **A kind.** Choose it under `Type`, fill the fields, and choose `Save`. Run `$V run --only entry-forms`. The new entry on the server has the typed values and the form says `Added.`.
 - **Turkish numbers.** The same step types `1.234,5`, and the server stores 1234.5.
 - **Refusal.** Pick `Sell`, `AAA`, quantity 500, and save. The server stores nothing, and the message on the page must not be English on a Turkish page.
-- **Remove.** Choose the bin and accept. The confirm text matches `confirmRemove`, and the entry goes.
+- **Remove.** Choose the bin. The entry goes at once, and its row keeps an `Undo`.
 
 ## Gotchas
 

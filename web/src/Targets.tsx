@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CLASSES, type AllocationView, type Ccy, type ClassId, type Targets as Saved } from '../../shared/view.ts';
-import { Problem } from './bits.tsx';
+import { Problem, Submit } from './bits.tsx';
 import { api } from './lib/api.ts';
 import type { Format } from './lib/format.ts';
 import type { Strings } from './lib/i18n.ts';
@@ -73,7 +72,7 @@ interface FormProps {
 
 export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
   const [values, setValues] = useState(() => Object.fromEntries(CLASSES.map((c) => [c, targets[c] ? f.editable(Math.round(targets[c] * 1000) / 10) : ''])) as Record<ClassId, string>);
-  const { error, done, run } = useSave<true>();
+  const { saving, error, done, run, reset } = useSave<true>();
   const parsed = CLASSES.map((c) => (values[c].trim() === '' ? 0 : f.parse(values[c])));
   const total = parsed.reduce<number>((sum, n) => sum + (n ?? 0), 0);
   const submit = (e: FormEvent) => {
@@ -91,13 +90,14 @@ export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
     });
   };
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} onChange={reset} className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {CLASSES.map((c) => (
           <label key={c} className="block space-y-1 text-xs text-muted-foreground">
             <span>{s.targets.field(s.classes[c])}</span>
             <Input
               inputMode="decimal"
+              autoComplete="off"
               className="h-8 text-foreground"
               placeholder={s.targets.today(f.pct(allocation.find((a) => a.cls === c)?.share ?? 0, false))}
               value={values[c]}
@@ -107,9 +107,9 @@ export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="outline" size="sm">
+        <Submit saving={saving} s={s} size="sm">
           {s.tx.save}
-        </Button>
+        </Submit>
         <span className="text-xs text-muted-foreground tabular-nums">{s.targets.total(f.pct(total / 100, false))}</span>
         {done && <span role="status" className="text-sm text-muted-foreground">{s.targets.saved}</span>}
         {error && <Problem className="text-sm">{error}</Problem>}

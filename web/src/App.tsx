@@ -21,6 +21,7 @@ import { useRunning } from './lib/useRunning.ts';
 import { Ended } from './Ended.tsx';
 import { Overview } from './Overview.tsx';
 import { Investments } from './Investments.tsx';
+import { PageLink } from './bits.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { Transactions } from './pages/Transactions.tsx';
 
@@ -60,8 +61,8 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = `${s.brand} · ${s.title}`;
-  }, [lang, s]);
+    document.title = `${s.brand} · ${s.nav[Math.max(0, PAGES.indexOf(page))]}`;
+  }, [lang, s, page]);
 
   const { controls, update, ending, quit, restart } = useRunning(reload);
   if (ending) {
@@ -72,6 +73,9 @@ export function App() {
 
   return (
     <div className="min-h-dvh pb-20 md:pb-0">
+      <a href="#content" className="sr-only z-30 rounded-md border bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
+        {s.skip}
+      </a>
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
           {/* Below a wide screen the sample's badge needs the room. */}
@@ -83,10 +87,11 @@ export function App() {
                 variant={PAGES[i] === page ? 'secondary' : 'ghost'}
                 size="sm"
                 className="h-11 flex-1 px-1 text-xs md:h-8 md:flex-none md:px-3 md:text-sm"
-                aria-current={PAGES[i] === page ? 'page' : undefined}
-                onClick={() => go(PAGES[i])}
+                asChild
               >
-                {n}
+                <PageLink to={PAGES[i]} go={go} aria-current={PAGES[i] === page ? 'page' : undefined}>
+                  {n}
+                </PageLink>
               </Button>
             ))}
           </nav>
@@ -152,23 +157,25 @@ export function App() {
           {s.offline(f.moment(savedAt))}
         </p>
       )}
-      {page === '/transactions' ? (
-        forceSample ? (
-          <p className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-muted-foreground sm:px-6">{s.tx.sampleOnly}</p>
+      <div id="content" tabIndex={-1} className="scroll-mt-14 outline-none">
+        {page === '/transactions' ? (
+          forceSample ? (
+            <p className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-muted-foreground sm:px-6">{s.tx.sampleOnly}</p>
+          ) : (
+            <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
+          )
+        ) : page === '/settings' ? (
+          <Settings view={view} s={s} f={f} onQuit={controls ? quit : null} onChanged={() => void reload()} />
+        ) : page === '/investments' && view ? (
+          <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+            <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} onOrder={saveOrder} />
+          </main>
+        ) : view ? (
+          <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onChanged={() => void reload()} />
         ) : (
-          <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
-        )
-      ) : page === '/settings' ? (
-        <Settings view={view} s={s} f={f} onQuit={controls ? quit : null} onChanged={() => void reload()} />
-      ) : page === '/investments' && view ? (
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
-          <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} onOrder={saveOrder} />
-        </main>
-      ) : view ? (
-        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onKeys={() => go('/settings')} onChanged={() => void reload()} />
-      ) : (
-        <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
-      )}
+          <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
+        )}
+      </div>
     </div>
   );
 }

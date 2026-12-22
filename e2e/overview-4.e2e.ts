@@ -10,7 +10,7 @@ describe('the overview', () => {
     await page.getByRole('button', { name: 'Hide amounts' }).click();
     await page.getByRole('row', { name: /AAA/ }).first().click();
     expect(await amounts()).toEqual([]);
-    await page.getByRole('button', { name: 'Transactions' }).first().click();
+    await page.getByRole('link', { name: 'Transactions' }).first().click();
     await page.getByRole('heading', { level: 1, name: 'Transactions' }).waitFor();
     expect(await amounts()).toEqual([]);
     await page.reload();
@@ -18,7 +18,7 @@ describe('the overview', () => {
     expect(await amounts()).toEqual([]);
     await page.getByRole('button', { name: 'Show amounts' }).click();
     await expect.poll(async () => (await amounts()).length).toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'Investments' }).first().click();
+    await page.getByRole('link', { name: 'Investments' }).first().click();
     await page.getByRole('button', { name: 'Hide amounts' }).click();
     await expect.poll(amounts).toEqual([]);
     await page.getByRole('button', { name: 'Show amounts' }).click();
@@ -96,7 +96,7 @@ describe('the overview', () => {
     await openEntry();
     await entry().getByLabel('Type').selectOption('buy');
     await entry().getByPlaceholder('Ticker or name').fill('AAA');
-    await page.getByRole('button', { name: /AAA/ }).first().click();
+    await page.getByRole('option', { name: /AAA/ }).first().click();
     const price = entry().getByLabel('Unit price');
     await expect.poll(() => price.inputValue()).not.toBe('');
     await entry().getByLabel('Date').fill('2020-01-06');

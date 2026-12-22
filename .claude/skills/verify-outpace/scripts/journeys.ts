@@ -26,7 +26,7 @@ const amount = (text: string) => Number(text.replace(/[^0-9]/g, '')) * (/[−-]/
 // A decimal as the owner would type it in this language.
 const typed = (c: Ctx, en: string) => (c.lang === 'tr' ? en.replace(/[.,]/g, (m) => (m === '.' ? ',' : '.')) : en);
 const card = (c: Ctx, title: string) => c.page.locator('[data-slot=card]', { hasText: title });
-const nav = (c: Ctx, index: 0 | 1) => c.page.getByRole('button', { name: c.s.nav[index], exact: true }).first();
+const nav = (c: Ctx, index: 0 | 1) => c.page.getByRole('link', { name: c.s.nav[index], exact: true }).first();
 const period = (c: Ctx, p: Period) => c.page.getByRole('radio', { name: c.s.periods[p], exact: true });
 const dollars = (c: Ctx) => c.page.getByRole('radio', { name: /USD/ });
 
@@ -488,7 +488,7 @@ async function entryForms(c: Ctx) {
   };
   const asset = async (symbol: string) => {
     await form().getByPlaceholder(s.assets.placeholder).fill(symbol);
-    await c.hit(form().getByRole('button', { name: new RegExp(`${symbol}.*TEFAS`) }).first());
+    await c.hit(form().getByRole('option', { name: new RegExp(`${symbol}.*TEFAS`) }).first());
   };
   const submit = () => c.hit(form().locator('button[type=submit]'));
   const plain = (text: string) => {
@@ -592,15 +592,15 @@ async function entryForms(c: Ctx) {
     await until(() => c.field(form(), s.tx.fields.amount).inputValue(), (v) => v === (lang === 'tr' ? '1234,5' : '1234.5'), 'the amount being edited');
     await number(s.tx.fields.amount, '1,300');
     await submit();
-    await form().getByRole('status').filter({ hasText: s.tx.changed }).waitFor();
+    await page.getByRole('status').filter({ hasText: s.tx.changed }).waitFor();
     assert.ok((await c.app.entries()).some((e) => e.amount === 1300));
   });
-  await c.step('remove-asks-then-goes', async () => {
+  await c.step('remove-goes-at-once', async () => {
     const before = (await c.app.entries()).length;
     const row = page.getByRole('row', { name: new RegExp(f.money(1300, 'TRY', 2).replace(/[.]/g, '\\.')) });
     await c.hit(row.getByRole('button', { name: s.tx.remove }));
     await until(async () => (await c.app.entries()).length, (n) => n === before - 1, 'the entry gone');
-    assert.deepEqual(c.dialogs, [s.tx.confirmRemove]);
+    assert.deepEqual(c.dialogs, []);
   });
   await c.step('undo-brings-it-back', async () => {
     const before = (await c.app.entries()).length;
@@ -678,7 +678,7 @@ async function offline(c: Ctx) {
   await c.step('sleeping-server-opens-from-the-device', async () => {
     const started = Date.now();
     await page.reload({ waitUntil: 'commit', timeout: SLOW });
-    await page.getByRole('button', { name: s.nav[0], exact: true }).first().waitFor({ timeout: SLOW });
+    await page.getByRole('link', { name: s.nav[0], exact: true }).first().waitFor({ timeout: SLOW });
     c.note(`page ${Date.now() - started}ms`);
     await banner().waitFor({ timeout: SLOW });
     c.note(`numbers ${Date.now() - started}ms`);
@@ -832,7 +832,7 @@ async function layout(c: Ctx) {
     const box = (await nav.boundingBox())!;
     if (c.screen === 'phone') {
       assert.ok(Math.abs(box.y + box.height - 844) <= 1, `nav ends at ${box.y + box.height}`);
-      const button = (await nav.getByRole('button').first().boundingBox())!;
+      const button = (await nav.getByRole('link').first().boundingBox())!;
       assert.ok(button.height >= 44, `tap target ${button.height}px`);
     } else {
       assert.ok(box.y < 56, `nav at ${box.y}`);

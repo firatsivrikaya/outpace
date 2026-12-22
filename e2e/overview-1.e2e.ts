@@ -74,14 +74,14 @@ describe('the overview', () => {
   it('says when too much is in one place, and lets the limit change', async () => {
     await page.goto(app.url);
     await page.getByText(/of your money is in lira/).waitFor();
-    await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
     const form = page.getByRole('region', { name: 'Warning limits' });
     await page.getByLabel('One currency (%)').fill('100');
     await page.getByLabel('One class (%)').fill('100');
     await page.getByLabel('One holding (%)').fill('100');
     await form.getByRole('button', { name: 'Save' }).click();
     await form.getByRole('status').waitFor();
-    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Overview' }).click();
     await page.getByRole('row', { name: /AAA/ }).first().waitFor();
     await expect.poll(() => page.getByText(/of your money is in lira/).count()).toBe(0);
   });

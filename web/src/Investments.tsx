@@ -215,7 +215,7 @@ export function Investments({ view, lang, ccy, s, f, figure, onFigure, onCcy, on
                     <div className="truncate text-sm font-medium">{title}</div>
                     <div className="truncate text-xs text-muted-foreground tabular-nums">{price || h.names[lang]}</div>
                   </div>
-                  <button type="button" aria-label={`${title}. ${label}`} onClick={next} className="shrink-0 text-right tabular-nums pointer-coarse:min-h-11">
+                  <button type="button" aria-label={`${title}. ${label}`} onClick={next} className="shrink-0 text-right tabular-nums pointer-coarse:min-h-11 pointer-coarse:min-w-11">
                     {m ? (
                       <>
                         <div className="text-sm">

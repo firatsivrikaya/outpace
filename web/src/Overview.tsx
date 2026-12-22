@@ -8,7 +8,7 @@ import { Race } from './Race.tsx';
 import { Realized } from './Realized.tsx';
 import { Risks } from './Risks.tsx';
 import { Targets } from './Targets.tsx';
-import { Freshness, Signed, Warning } from './bits.tsx';
+import { Freshness, PageLink, Signed, Warning } from './bits.tsx';
 import type { Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
 import { pick, type Show } from './lib/prefs.ts';
@@ -86,11 +86,10 @@ interface OverviewProps {
   setOpen: (ids: string[]) => void;
   go: (to: string) => void;
   onOrder: (order: Order) => void;
-  onKeys: () => void;
-  onChanged: () => void;
+    onChanged: () => void;
 }
 
-export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onOrder, onKeys, onChanged }: OverviewProps) {
+export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onOrder, onChanged }: OverviewProps) {
   const s = STRINGS[lang];
   const tot = view.periods[period];
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
@@ -195,9 +194,9 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
               {x.id === 'quotes' && wantsKeys ? (
                 <>
                   {view.keys?.state === 'rejected' ? s.keys.pricesRejected : s.keys.pricesStopped}{' '}
-                  <button type="button" className="font-medium underline underline-offset-2 pointer-coarse:min-h-11" onClick={onKeys}>
+                  <PageLink to="/settings" go={go} className="font-medium underline underline-offset-2">
                     {s.keys.title}
-                  </button>
+                  </PageLink>
                 </>
               ) : (
                 s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')
@@ -219,7 +218,7 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
       <footer className="space-y-2 text-xs text-muted-foreground">
         <Sources sources={late} lang={lang} now={now} s={s} f={f} />
         <details>
-          <summary className="cursor-pointer">{s.allSources}</summary>
+          <summary className="w-fit rounded-sm py-1 pointer-coarse:py-3.5">{s.allSources}</summary>
           <div className="mt-2">
             <Sources sources={reporting} lang={lang} now={now} s={s} f={f} />
           </div>

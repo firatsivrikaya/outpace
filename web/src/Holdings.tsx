@@ -231,6 +231,8 @@ type RowProps = Pick<Props, 'now' | 'lang' | 'ccy' | 's' | 'f' | 'show' | 'onOpe
 function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, isOpen, now, lang, ccy, s, f, show, shows, onOpen, onChanged, today, sample }: RowProps) {
   const [updating, setUpdating] = useState(false);
   const [notice, setNotice] = useState('');
+  // The panel takes the button's place, so closing it gives the button the focus back.
+  const [closed, setClosed] = useState(false);
   const cash = isCash(h);
   // Foreign cash shows its pair rate; lira cash and deposits have no price to show.
   const [bid, ask] = h.pair
@@ -346,6 +348,7 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
                   <Button
                     variant="outline"
                     size="sm"
+                    autoFocus={closed}
                     onClick={() => {
                       setNotice('');
                       setUpdating(true);
@@ -366,8 +369,12 @@ function Row({ h, src, returns: r, sincePurchase, sales, period, home, reorder, 
                   today={today}
                   s={s}
                   f={f}
-                  onCancel={() => setUpdating(false)}
+                  onCancel={() => {
+                    setClosed(true);
+                    setUpdating(false);
+                  }}
                   onDone={(message) => {
+                    setClosed(true);
                     setUpdating(false);
                     setNotice(message);
                     onChanged();
