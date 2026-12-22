@@ -1,6 +1,6 @@
 {
   "name": "outpace",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "license": "MIT",
   "description": "A portfolio tracker that shows whether your money beat inflation and the market, with Turkish markets built in",
