@@ -68,7 +68,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 382 unit tests.
+- `npm test` runs 383 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.

@@ -450,7 +450,7 @@ async function targets(c: Ctx) {
     await plan().waitFor({ state: 'detached' });
   });
   await c.step('warning-limits-quiet-the-note', async () => {
-    const words = c.lang === 'tr' ? `${s.risk.moves.TRY}:` : 'of your money is in';
+    const words = c.lang === 'tr' ? `${s.risk.moves.TRY} oluşturuyor` : 'of your money is in';
     await page.getByText(words).first().waitFor();
     await c.hit(page.locator('summary', { hasText: s.risk.limits }));
     await page.getByLabel(s.risk.fields.currency).fill('100');

@@ -6,7 +6,7 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 7,600 lines of TypeScript plus 382 unit tests and 76 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 383 unit tests and 76 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
@@ -175,7 +175,7 @@ Switching period, currency or column needs no request.
 
 | Check | What it does |
 |---|---|
-| `npm test` | 382 unit tests with Vitest. |
+| `npm test` | 383 unit tests with Vitest. |
 | `npm run test:e2e` | Browser tests, driving the real app in Chromium on made-up data with fake feeds. Files run in parallel on one build from `e2e/build.ts`, and each test gets its own server from `e2e/app.ts`. |
 | `npm run verify:money` | `scripts/verify-invariants.ts` checks the money invariants on generated ledgers. A return never goes below -100%, and postings balance. |
 | `node --no-warnings scripts/verify-invariants-mutants.ts` | Breaks each guarantee in a throwaway copy of the code, and expects the check that guards it to go red. |
