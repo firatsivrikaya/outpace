@@ -77,6 +77,17 @@ describe('the Alpaca keys', () => {
     }
   });
 
+  it('promises no prices for money older than the indices’ history', async () => {
+    await fetch(`${app.url}/api/v1/alpaca`, { method: 'PUT', body: JSON.stringify({ id: 'GOODKEY1', secret: 'madeUpSecret22' }) });
+    await app.post('/entries', { kind: 'deposit', day: '2012-01-05', ccy: 'TRY', amount: 10 });
+    type Seen = { keys: { state: string }; periods: { all: { benchmarks: { id: string; worth: Record<string, number | null> }[] } } };
+    const spx = async () => ((await (await fetch(`${app.url}/api/v1/view`)).json()) as Seen).periods?.all.benchmarks.find((b) => b.id === 'spx')?.worth.TRY;
+    await expect.poll(spx).toBeNull();
+    await open('/');
+    await page.getByRole('row', { name: /^Dollars/ }).waitFor();
+    expect(await page.getByText('They show here once their prices arrive').count()).toBe(0);
+  });
+
   it('refuses another site that tries to change them', async () => {
     for (const method of ['PUT', 'DELETE']) {
       const res = await fetch(`${app.url}/api/v1/alpaca`, { method, headers: { Origin: 'https://example.com' } });

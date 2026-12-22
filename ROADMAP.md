@@ -23,7 +23,6 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - **Bank gold's spread.** The owner chose market value, so the bank's discount isn't applied.
 - **Bank gold as its own row.** It adds a row and changes no answer.
 - **Dealer prices for gold.** Nadir and Kapalıçarşı have no public feed. A field for typing a price would be the clean way if the gaps start to matter.
-- **Automatic start at boot without Docker.** The owner runs the app by hand. Under Docker it restarts by itself.
 - **Importing a broker's export.** Dropped in favour of adding entries directly, so a one-off import doesn't become a feature to maintain.
 
 ## Done
@@ -60,3 +59,7 @@ From looking at other trackers on 2026-10-31. None is agreed yet. Each needs a d
 - [x] Your own price for any holding on any day, and trades from before a source's history valued at what you paid.
 - [x] A first screen that says what the app does and opens the made-up portfolio, which now has every source up to date.
 - [x] An error boundary, and a saved offline copy that carries `VIEW_VERSION`.
+- [x] Downloads for Windows, Mac and Linux that need nothing installed, add themselves to the app menu, start with the computer when asked, and update or quit from their own page.
+- [x] Alpaca keys entered, replaced and removed in the app, with a plain word when they are missing or refused.
+- [x] Search and type filter on Transactions, and Undo after removing an entry.
+- [x] A Settings page for the keys, the target allocation, the warning limits and the copy itself.

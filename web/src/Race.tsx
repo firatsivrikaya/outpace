@@ -55,7 +55,7 @@ export function Race({ benchmarks, value, ccy, period, lang, s, f, keys, onChang
           })}
         </TableBody>
       </Table>
-      {keys && <IndicesNote s={s} state={keys.state} listed={others.some((b) => b.id === 'spx')} onChanged={onChanged} />}
+      {keys && <IndicesNote s={s} state={keys.state} listed={benchmarks.some((b) => b.id === 'spx')} onChanged={onChanged} />}
     </section>
   );
 }

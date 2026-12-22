@@ -99,6 +99,10 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
     setStep(next);
   };
 
+  // Unknown while the server can't be reached, and then there is nothing to offer.
+  if (!keys) {
+    return null;
+  }
   return (
     <section aria-label={s.keys.title}>
       <Card className="gap-2">
@@ -109,7 +113,7 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           {done && <p role="status">{done}</p>}
-          {keys && step !== 'removing' && (
+          {step !== 'removing' && (
             <>
               {keys.state === 'none' && !done && <p className="text-muted-foreground">{s.connect.hint}</p>}
               {keys.state === 'ok' && <p className="text-muted-foreground">{s.keys.saved}</p>}
@@ -117,7 +121,7 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
               {keys.byHand && <p className="text-muted-foreground">{keys.state === 'none' ? s.keys.ignored : s.keys.byHand}</p>}
             </>
           )}
-          {keys && (keys.state === 'none' || step === 'replacing') && (
+          {(keys.state === 'none' || step === 'replacing') && (
             <>
               {step === 'replacing' && keys.state === 'ok' && <p className="text-muted-foreground">{s.keys.untilAccepted}</p>}
               <ConnectStocks
@@ -132,7 +136,7 @@ export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }
               />
             </>
           )}
-          {keys && keys.state !== 'none' && step === 'idle' && (
+          {keys.state !== 'none' && step === 'idle' && (
             <div className="flex gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => go('replacing')}>
                 {s.keys.replace}
