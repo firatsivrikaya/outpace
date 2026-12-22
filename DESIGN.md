@@ -228,7 +228,7 @@ The order on the page, top to bottom:
 The return row stays two across at every width.
 
 ### Named Rules
-**The Spoken Verdict Rule.** The race opens with one muted sentence that says what the table shows: how many options you're ahead of, and the names of those ahead of you, in the table's order. Its heading names when the money would have gone in (a month ago, at the start of the year). Today has no race, because one day's moves would rank the options by noise.
+**The Spoken Verdict Rule.** The race opens with one muted sentence that says what the table shows: how many options you're ahead of, and the names of those ahead of you, in the table's order. Its heading names when the money would have gone in (a month ago, at the start of the year). Today has no race, because one day's moves would rank the options by noise. Without Alpaca keys, one muted sentence under the table says why the US indices are missing, with **Connect US stocks** beside it.
 
 **The Verdict First Rule.** The returns and the ranked list sit directly under the total, above everything else, at every width.
 

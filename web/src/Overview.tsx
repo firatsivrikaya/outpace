@@ -160,7 +160,7 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
         )}
       </section>
 
-      {period !== 'd' && <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id) && (measurable || b.id !== inflationId))} value={view.value[ccy]} ccy={ccy} period={period} lang={lang} s={s} f={f} />}
+      {period !== 'd' && <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id) && (measurable || b.id !== inflationId))} value={view.value[ccy]} ccy={ccy} period={period} lang={lang} s={s} f={f} onConnected={onChanged} />}
 
       {period !== 'all' && moves.length > 0 && (
         <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">

@@ -55,7 +55,7 @@ To open it on your phone, share it with your own devices through [Tailscale](htt
 
 The built app keeps the last numbers it saw on that device, in any browser and whether it's installed or not. The device's own lock protects them. When the computer can't be reached, the app still opens and shows them, with a line saying when they're from. Nothing can be saved until the computer is back.
 
-US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out. In the app, choose **Add a transaction**, click the asset search and choose **Connect US stocks**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. Or put them in `.env.local` yourself:
+US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out, and the ranked list says so. In the app, choose **Connect US stocks** under that list, or in the asset search of **Add a transaction**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. Or put them in `.env.local` yourself:
 
 ```sh
 ALPACA_KEY_ID=...

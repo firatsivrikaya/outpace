@@ -6,7 +6,7 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 7,600 lines of TypeScript plus 368 unit tests and 70 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 368 unit tests and 74 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
@@ -294,7 +294,7 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 | A saved screen choice | `PREFS` in `web/src/lib/prefs.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |
-| Alpaca keys entered on the screen | `server/keys.ts`, and `ConnectStocks` in `web/src/pages/EntryForm.tsx` |
+| Alpaca keys entered on the screen | `server/keys.ts`, and `web/src/ConnectStocks.tsx`, which the asset search and the ranked list both open |
 | Risk rules and target allocation | `server/risks.ts` |
 | What works offline | `web/public/sw.js` |
 | The money invariants | `scripts/verify-invariants.ts` |

@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
 import { api, type LoginStart } from './lib/api.ts';
 import { formatter } from './lib/format.ts';
 import { STRINGS } from './lib/i18n.ts';
@@ -86,7 +87,8 @@ export function App() {
     <div className="min-h-dvh pb-20 md:pb-0">
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-          <span className="font-semibold tracking-tight">{s.brand}</span>
+          {/* On a phone the sample's badge needs the room. */}
+          <span className={cn('font-semibold tracking-tight', view?.sample && 'max-sm:sr-only')}>{s.brand}</span>
           <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t bg-background px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:static md:justify-start md:gap-1 md:border-0 md:bg-transparent md:p-0">
             {s.nav.map((n, i) => (
               <Button

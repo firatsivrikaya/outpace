@@ -58,5 +58,12 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
     const spy = { symbol: 'SPY', name: 'A Made-up Index Fund', exchange: 'ARCA', class: 'us_equity' };
     return json(url.endsWith('/SPY') ? spy : [spy, { symbol: 'ZZZT', name: 'Made-up Test Company', exchange: 'NASDAQ', class: 'us_equity' }]);
   }
+  if (url.includes('data.alpaca.markets/v2/stocks/bars')) {
+    const bars = Array.from({ length: 420 }, (_, i) => ({ t: new Date(Date.now() - (420 - i) * 864e5).toISOString(), c: 400 + i }));
+    return json({ bars: { SPY: bars, QQQ: bars }, next_page_token: null });
+  }
+  if (url.includes('data.alpaca.markets/v1/corporate-actions')) {
+    return json({ corporate_actions: {}, next_page_token: null });
+  }
   return text('blocked by fake-fetch', 500);
 }) as typeof fetch;

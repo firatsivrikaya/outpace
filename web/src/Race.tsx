@@ -1,6 +1,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { BenchmarkView, Ccy, Period } from '../../shared/view.ts';
 import { Signed } from './bits.tsx';
+import { MissingIndices } from './ConnectStocks.tsx';
 import type { Format } from './lib/format.ts';
 import type { Lang, Strings } from './lib/i18n.ts';
 
@@ -12,9 +13,10 @@ interface Props {
   lang: Lang;
   s: Strings;
   f: Format;
+  onConnected: () => void;
 }
 
-export function Race({ benchmarks, value, ccy, period, lang, s, f }: Props) {
+export function Race({ benchmarks, value, ccy, period, lang, s, f, onConnected }: Props) {
   const others = benchmarks.flatMap((b) => {
     const worth = b.worth[ccy];
     return worth === null ? [] : [{ id: b.id, name: b.names[lang], worth }];
@@ -52,6 +54,7 @@ export function Race({ benchmarks, value, ccy, period, lang, s, f }: Props) {
           })}
         </TableBody>
       </Table>
+      {!benchmarks.some((b) => b.id === 'spx') && <MissingIndices s={s} onConnected={onConnected} />}
     </section>
   );
 }

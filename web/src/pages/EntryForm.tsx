@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { asCcy, CCYS, type AssetView, type Ccy, type EntryView, type HoldingView } from '../../../shared/view.ts';
 import { Labelled, Problem } from '../bits.tsx';
+import { ConnectStocks, useConnected } from '../ConnectStocks.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
@@ -254,13 +255,9 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
   const [q, setQ] = useState('');
   const [found, setFound] = useState<AssetView[]>([]);
   // US stocks need the person's own Alpaca keys. Without them a US ticker finds nothing, so the search says why.
-  const [linked, setLinked] = useState<boolean | null>(null);
+  const [linked, setLinked] = useConnected();
   const [connecting, setConnecting] = useState(false);
   const [searches, setSearches] = useState(0);
-
-  useEffect(() => {
-    void api.alpaca().then((a) => setLinked(a.connected), () => setLinked(null));
-  }, []);
 
   useEffect(() => {
     if (q.trim() === '') {
@@ -330,47 +327,6 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
         />
       )}
       {!value && !connecting && linked === false && options.length === 0 && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-// Takes the two keys, and keeps them only once Alpaca has accepted them.
-function ConnectStocks({ s, onDone }: { s: Strings; onDone: () => void }) {
-  const [id, setId] = useState('');
-  const [secret, setSecret] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function connect() {
-    setBusy(true);
-    setError('');
-    try {
-      await api.connectAlpaca({ id, secret });
-      onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div role="group" aria-label={s.connect.open} className="mt-2 flex flex-col gap-2 rounded-md border p-3">
-      <p className="text-xs text-muted-foreground">
-        {s.connect.how}{' '}
-        <a href="https://alpaca.markets" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">
-          {s.connect.site}
-        </a>
-      </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Input aria-label={s.connect.id} placeholder={s.connect.id} value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" spellCheck={false} />
-        <Input aria-label={s.connect.secret} placeholder={s.connect.secret} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
-      </div>
-      {error && <Problem className="text-xs">{error}</Problem>}
-      <div>
-        <Button type="button" size="sm" disabled={busy || id.trim() === '' || secret.trim() === ''} onClick={() => void connect()}>
-          {busy ? s.connect.busy : s.connect.go}
-        </Button>
-      </div>
     </div>
   );
 }

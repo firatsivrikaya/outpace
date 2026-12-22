@@ -53,6 +53,8 @@ const tr = {
   loginStart: { label: (windows: boolean): string => (windows ? 'Windows ile başlat' : 'Oturum açınca başlat'), on: 'Açık', off: 'Kapalı' },
   connect: {
     hint: 'ABD hisseleri bağlı değil.',
+    missing: 'ABD hisseleri bağlı olmadığı için S&P 500 ve Nasdaq 100 burada yok.',
+    arriving: 'Bağlandı. Fiyatları gelince burada görünürler.',
     open: 'ABD hisselerini bağla',
     how: 'ABD hisseleri için ücretsiz bir Alpaca hesabı gerekir. Hesap açın, paper-trading API anahtarı oluşturun ve ikisini buraya yapıştırın. Anahtarlar bu bilgisayarda kalır.',
     site: 'alpaca.markets’i aç',
@@ -275,6 +277,8 @@ const en: typeof tr = {
   loginStart: { label: (windows: boolean): string => (windows ? 'Start with Windows' : 'Start when I log in'), on: 'On', off: 'Off' },
   connect: {
     hint: 'US stocks aren’t connected.',
+    missing: 'The S&P 500 and Nasdaq 100 are missing because US stocks aren’t connected.',
+    arriving: 'Connected. They show here once their prices arrive.',
     open: 'Connect US stocks',
     how: 'US stocks need a free Alpaca account. Create one, generate paper-trading API keys, and paste both here. The keys stay on this computer.',
     site: 'Open alpaca.markets',
