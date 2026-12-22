@@ -68,7 +68,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 368 unit tests.
+- `npm test` runs 382 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.
@@ -139,7 +139,7 @@ Assets come from search, which folds Turkish letters, so `ceyrek` finds Çeyrek,
 
 A **term deposit** is one entry with an amount, a yearly rate, withholding tax and a maturity date. Interest builds daily, and the payout lands in cash on maturity by itself.
 
-The list shows every entry. The pencil opens one in the form to change it, and the bin deletes one after asking. An edit is refused if it would leave too little for something you sold later. When you sell something you hold, **Sell all** fills in the whole quantity. Stock splits and BIST bonus issues are applied automatically, so you enter the quantities you actually traded.
+The list shows every entry. Search it by ticker, name, type or date, with as many words as you like (`thyao 2025`), or pick a type. Amounts aren't searched. The pencil opens an entry in the form to change it. The bin deletes one after asking, and **Undo** in its place brings it back until you change something else or leave the page. An edit is refused if it would leave too little for something you sold later. When you sell something you hold, **Sell all** fills in the whole quantity. Stock splits and BIST bonus issues are applied automatically, so you enter the quantities you actually traded.
 
 ## Prices
 

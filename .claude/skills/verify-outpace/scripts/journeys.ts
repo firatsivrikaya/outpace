@@ -591,6 +591,18 @@ async function entryForms(c: Ctx) {
     await until(async () => (await c.app.entries()).length, (n) => n === before - 1, 'the entry gone');
     assert.deepEqual(c.dialogs, [s.tx.confirmRemove]);
   });
+  await c.step('undo-brings-it-back', async () => {
+    const before = (await c.app.entries()).length;
+    await c.hit(page.getByRole('button', { name: s.tx.undo }));
+    await until(async () => (await c.app.entries()).length, (n) => n === before + 1, 'the entry back');
+  });
+  await c.step('search-narrows-the-list', async () => {
+    const all = (await c.app.entries()).length;
+    await page.getByRole('searchbox').fill('ccc');
+    await page.getByText(s.tx.found((await c.app.entries()).filter((e) => e.asset === 'TEFAS:CCC').length, all)).waitFor();
+    await page.getByRole('searchbox').fill('');
+    await page.getByText(s.tx.count(all)).waitFor();
+  });
   await c.step('remove-refused-when-a-sale-depends-on-it', async () => {
     const before = (await c.app.entries()).length;
     await c.open('/transactions');

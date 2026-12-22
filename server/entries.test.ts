@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntry, clearPrice, editEntry, heldOn, removeEntry, sellableOn, setBalance, setPrice } from './entries.ts';
+import { addEntry, clearPrice, editEntry, heldOn, removeEntry, restoreEntry, sellableOn, setBalance, setPrice } from './entries.ts';
 import { openLedger, openMarket } from './db.ts';
 import { priceOn } from './pricing.ts';
 import type { Asset, AssetId, Day } from './domain.ts';
@@ -39,6 +39,43 @@ describe('adding a sale', () => {
     market.putPoints(splitsOf('ABC'), [{ day: '2026-01-20' as never, bid: 10 }]);
     addEntry(market, ledger, trade('sell', '2026-02-02', 20), 'b');
     expect(ledger.transactions()).toHaveLength(2);
+  });
+});
+
+describe('taking back a removal', () => {
+  const setup = () => {
+    const market = openMarket(':memory:');
+    const ledger = openLedger(':memory:');
+    market.putAsset(stock);
+    addEntry(market, ledger, trade('buy', '2026-01-05', 2), 'a');
+    addEntry(market, ledger, trade('sell', '2026-02-02', 2), 'b');
+    addEntry(market, ledger, trade('buy', '2026-02-02', 1), 'c');
+    return { market, ledger };
+  };
+
+  it('puts the entry back where it was', () => {
+    const { market, ledger } = setup();
+    const before = ledger.transactions();
+    removeEntry(market, ledger, 'b');
+    expect(ledger.transactions()).toHaveLength(2);
+    restoreEntry(market, ledger, 'b');
+    expect(ledger.transactions()).toEqual(before);
+  });
+
+  it('refuses a sale whose shares have been sold since, and leaves it removed', () => {
+    const { market, ledger } = setup();
+    removeEntry(market, ledger, 'b');
+    addEntry(market, ledger, trade('sell', '2026-01-20', 2), 'd');
+    expect(() => restoreEntry(market, ledger, 'b')).toThrow("so you can't sell 2");
+    expect(ledger.transactions().map((t) => t.id)).toEqual(['a', 'd', 'c']);
+  });
+
+  it('refuses an entry that was edited, or was never removed', () => {
+    const { market, ledger } = setup();
+    editEntry(market, ledger, 'c', trade('buy', '2026-02-02', 3), 'c2');
+    expect(() => restoreEntry(market, ledger, 'c')).toThrow('no longer exists');
+    expect(() => restoreEntry(market, ledger, 'a')).toThrow('no longer exists');
+    expect(ledger.transactions()).toHaveLength(3);
   });
 });
 

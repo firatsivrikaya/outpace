@@ -102,6 +102,39 @@ describe('transactions', () => {
     expect(await entry().getByLabel('Quantity').inputValue()).toBe('100');
   });
 
+  it('takes back a removal with Undo, in its old place', async () => {
+    await app.post('/entries', buyFund(7, '2026-02-02'));
+    await open('/transactions');
+    page.on('dialog', (d) => void d.accept());
+    const rows = () => page.getByRole('row').allInnerTexts();
+    await page.getByRole('row', { name: /7 ×/ }).waitFor();
+    const before = await rows();
+    await page.getByRole('row', { name: /7 ×/ }).getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('button', { name: 'Undo' }).waitFor();
+    await expect.poll(() => page.getByText('2 entries').count()).toBe(1);
+    expect(await app.entries()).toHaveLength(2);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByText('3 entries').waitFor();
+    expect(await rows()).toEqual(before);
+    expect((await app.holding(FUND))?.qty).toBe(107);
+  });
+
+  it('finds entries by words and by type', async () => {
+    await app.post('/entries', buyFund(7, '2026-02-02'));
+    await open('/transactions');
+    const rows = () => page.getByRole('row', { name: /2026/ }).count();
+    await expect.poll(rows).toBe(3);
+    await page.getByRole('searchbox').fill('aaa feb');
+    await page.getByText('1 of 3 entries').waitFor();
+    expect(await rows()).toBe(1);
+    await page.getByRole('searchbox').fill('zzz');
+    await page.getByText('No matching transactions.').waitFor();
+    await page.getByRole('searchbox').fill('');
+    await page.getByLabel('Type').selectOption('deposit');
+    await page.getByText('1 of 3 entries').waitFor();
+    expect(await page.getByRole('row', { name: /Deposit/ }).count()).toBe(1);
+  });
+
   it('refuses to delete a buy a sale depends on', async () => {
     await app.post('/entries', { ...buyFund(50, '2026-02-02'), kind: 'sell' });
     await open('/transactions');

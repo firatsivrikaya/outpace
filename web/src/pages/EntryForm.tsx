@@ -26,7 +26,7 @@ const FIELDS: Record<Kind, Field[]> = {
   fee: ['amount'],
   depositOpen: ['amount', 'rate', 'tax', 'matures', 'funding'],
 };
-const KINDS = Object.keys(FIELDS) as Kind[];
+export const KINDS = Object.keys(FIELDS) as Kind[];
 const NUMBERS: Field[] = ['qty', 'price', 'fee', 'amount', 'sold', 'bought', 'gross', 'tax', 'rate'];
 
 interface EntryFormProps {

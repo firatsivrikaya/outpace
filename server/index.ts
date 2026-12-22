@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { addEntry, clearPrice, editEntry, entriesOf, heldOn, removeEntry, sellableOn, setBalance, setLimits, setOrder, setPrice, setTargets, setUi } from './entries.ts';
+import { addEntry, clearPrice, editEntry, entriesOf, heldOn, removeEntry, restoreEntry, sellableOn, setBalance, setLimits, setOrder, setPrice, setTargets, setUi } from './entries.ts';
 import { priceOn } from './pricing.ts';
 import { fetchPrices, scheduler, tick } from './schedule.ts';
 import { searchAssets } from './search.ts';
@@ -229,6 +229,12 @@ createServer(async (req, res) => {
       const t = editEntry(market, ledger, old, await objectBody(req), `manual:${randomUUID()}`);
       void passes.now();
       return send(res, 200, t);
+    }
+    const restored = /^POST \/api\/v1\/entries\/([^/]+)\/restore$/.exec(route);
+    if (restored) {
+      restoreEntry(market, ledger, decodeURIComponent(restored[1]));
+      void passes.now();
+      return send(res, 200, {});
     }
     if (req.method === 'DELETE' && url.pathname.startsWith('/api/v1/entries/')) {
       removeEntry(market, ledger, decodeURIComponent(url.pathname.slice('/api/v1/entries/'.length)));

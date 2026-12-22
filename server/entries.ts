@@ -149,6 +149,16 @@ export function removeEntry(market: MarketDb, ledger: Ledger, id: string) {
   ledger.remove(id);
 }
 
+// The ledger may have changed since the entry was removed, so it has to fit as a new one would.
+export function restoreEntry(market: MarketDb, ledger: Ledger, id: string) {
+  const t = ledger.removed(id);
+  if (!t) {
+    throw new Error('That entry no longer exists');
+  }
+  checkEntry(market, t, ledger.transactions());
+  ledger.restore(id);
+}
+
 function parseLimits(raw: unknown): Limits {
   const { holding, cls, currency } = asObject(raw, 'Limits');
   const fine = (v: unknown): v is number => typeof v === 'number' && v > 0 && v <= 1;

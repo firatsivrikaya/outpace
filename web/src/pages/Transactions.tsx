@@ -2,12 +2,15 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { EntryView, HoldingView } from '../../../shared/view.ts';
+import { cn } from '@/lib/utils';
 import { Problem } from '../bits.tsx';
 import { api } from '../lib/api.ts';
 import { BalanceForm } from './BalanceForm.tsx';
-import { EntryForm } from './EntryForm.tsx';
+import { EntryForm, KINDS } from './EntryForm.tsx';
+import { find, type Wanted } from '../lib/find.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
 import { useSave } from '../lib/useSave.ts';
@@ -28,6 +31,9 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   const [unread, setUnread] = useState(false);
   const { error, run, reset } = useSave<void>();
   const [editing, setEditing] = useState<EntryView | null>(null);
+  const [wanted, setWanted] = useState<Wanted>({ text: '', kind: '' });
+  // The entry removed last, which stays in its place in the list until something else changes.
+  const [removed, setRemoved] = useState<{ entry: EntryView; at: number } | null>(null);
   const [form, setForm] = useState<'balance' | 'entry' | null>(null);
 
   const load = useCallback(() => {
@@ -45,6 +51,7 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
   // A new ledger has nothing to read yet, so the first thing to do is add something.
   const shownForm = form ?? (entries?.length === 0 ? 'entry' : null);
   const changed = () => {
+    setRemoved(null);
     setForm(shownForm);
     load();
     onChange();
@@ -54,9 +61,21 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
       void run(async () => {
         await api.removeEntry(e.id);
         changed();
+        setRemoved({ entry: e, at: kept.indexOf(e) });
       });
     }
   };
+  const restore = (e: EntryView) =>
+    void run(async () => {
+      await api.restoreEntry(e.id);
+      changed();
+    });
+  const kept = (entries ?? []).filter((e) => e.id !== removed?.entry.id);
+  const listed = removed ? kept.toSpliced(removed.at, 0, removed.entry) : kept;
+  const names = new Map(held.map((h) => [h.id, h.names[lang]]));
+  const shown = find(listed, wanted, names, s, f);
+  const searching = wanted.text.trim() !== '' || wanted.kind !== '';
+  const kinds = KINDS.filter((k) => k === wanted.kind || listed.some((e) => e.kind === k));
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
@@ -74,12 +93,26 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
       <Card>
         <CardHeader>
           <CardTitle>{s.tx.all}</CardTitle>
-          <CardDescription>{entries ? s.tx.count(entries.length) : ''}</CardDescription>
+          <CardDescription>{entries ? (searching ? s.tx.found(shown.filter((e) => e.id !== removed?.entry.id).length, kept.length) : s.tx.count(kept.length)) : ''}</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
           {(error || unread) && <Problem className="px-6 text-sm">{error || s.down}</Problem>}
-          {entries?.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.empty}</p>}
-          {entries && entries.length > 0 && (
+          {listed.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-6 pb-4">
+              <Input type="search" className="h-9 min-w-48 flex-1 pointer-coarse:h-11 sm:max-w-xs" value={wanted.text} onChange={(e) => setWanted({ ...wanted, text: e.target.value })} placeholder={s.tx.search} aria-label={s.tx.search} />
+              <NativeSelect className="w-auto pointer-coarse:h-11" value={wanted.kind} onChange={(e) => setWanted({ ...wanted, kind: KINDS.find((k) => k === e.target.value) ?? '' })} aria-label={s.detail.tradeCols.kind}>
+                <option value="">{s.tx.anyKind}</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {s.tx.kinds[k]}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+          {listed.length > 0 && shown.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.noneFound}</p>}
+          {entries && listed.length === 0 && <p className="px-6 text-sm text-muted-foreground">{s.tx.empty}</p>}
+          {shown.length > 0 && (
             <Table className="tabular-nums">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -94,32 +127,49 @@ export function Transactions({ lang, s, f, today, held, onChange }: Props) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell className="pl-6 whitespace-normal sm:whitespace-nowrap">
-                      {f.date(e.day)}
-                      <div className="text-xs text-muted-foreground sm:hidden">
-                        {s.tx.kinds[e.kind]}
-                        {describe(e, f, s) && ` · ${describe(e, f, s)}`}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">{s.tx.kinds[e.kind]}</TableCell>
-                    <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">{describe(e, f, s)}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
-                    <TableCell className="pr-4 text-right whitespace-nowrap sm:pr-6">
-                      <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.edit} onClick={() => {
-                          setEditing(e);
-                          setForm('entry');
-                        }}>
-                        <Pencil className="size-4 text-muted-foreground" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.remove} onClick={() => remove(e)}>
-                        <Trash2 className="size-4 text-muted-foreground" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {shown.map((e) => {
+                  const gone = e.id === removed?.entry.id;
+                  return (
+                    <TableRow key={e.id} className={cn(gone && 'text-muted-foreground [&>td:not(:last-child)]:line-through')}>
+                      <TableCell className="pl-6 whitespace-normal sm:whitespace-nowrap">
+                        {f.date(e.day)}
+                        <div className="text-xs text-muted-foreground sm:hidden">
+                          {s.tx.kinds[e.kind]}
+                          {describe(e, f, s) && ` · ${describe(e, f, s)}`}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">{s.tx.kinds[e.kind]}</TableCell>
+                      <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">{describe(e, f, s)}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap tabular-nums">{f.money(amountOf(e), e.ccy, 2)}</TableCell>
+                      <TableCell className="hidden text-muted-foreground sm:table-cell">{e.broker}</TableCell>
+                      <TableCell className="pr-4 text-right whitespace-nowrap sm:pr-6">
+                        {gone ? (
+                          <>
+                            <span role="status" className="sr-only">
+                              {s.tx.removed}
+                            </span>
+                            {/* Focused, because the button that was pressed is gone. */}
+                            <Button variant="outline" size="sm" autoFocus onClick={() => restore(e)}>
+                              {s.tx.undo}
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.edit} onClick={() => {
+                                setEditing(e);
+                                setForm('entry');
+                              }}>
+                              <Pencil className="size-4 text-muted-foreground" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="size-8 pointer-coarse:size-11" aria-label={s.tx.remove} onClick={() => remove(e)}>
+                              <Trash2 className="size-4 text-muted-foreground" />
+                            </Button>
+                          </>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

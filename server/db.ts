@@ -212,7 +212,7 @@ export function openLedger(path: string) {
           throw new Error(`Entry ${t.id} already exists with other details; supersede it instead`);
         }
         // Importing a file again after undoing it brings its entries back.
-        db.prepare("DELETE FROM entries WHERE supersedes = ? AND body = 'null'").run(t.id);
+        this.restore(t.id);
         return;
       }
       db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?)').run(t.id, body, supersedes ?? null, at);
@@ -232,6 +232,17 @@ export function openLedger(path: string) {
 
     setPref(key: string, value: unknown) {
       db.prepare('INSERT OR REPLACE INTO prefs VALUES (?, ?)').run(key, JSON.stringify(value));
+    },
+
+    // An entry that was removed, or null when it wasn't.
+    removed(id: string): Txn | null {
+      const r = db.prepare("SELECT body FROM entries e WHERE id = ? AND EXISTS (SELECT 1 FROM entries s WHERE s.supersedes = e.id AND s.body = 'null')").get(id) as Row | undefined;
+      return r ? parseTxn(JSON.parse(String(r.body))) : null;
+    },
+
+    // Takes the marker away, so the entry is back in its old place.
+    restore(id: string) {
+      db.prepare("DELETE FROM entries WHERE supersedes = ? AND body = 'null'").run(id);
     },
 
     // Removing is a marker entry, not a deletion, so the ledger keeps its history.

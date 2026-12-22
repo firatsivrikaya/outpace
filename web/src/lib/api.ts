@@ -52,5 +52,6 @@ export const api = {
   setTargets: (targets: Targets) => call('/targets', { method: 'PUT', body: JSON.stringify(targets) }),
   setLimits: (limits: Limits) => call('/limits', { method: 'PUT', body: JSON.stringify(limits) }),
   setOrder: (order: Order) => call('/order', { method: 'PUT', body: JSON.stringify(order) }),
+  restoreEntry: (id: string) => call(`/entries/${encodeURIComponent(id)}/restore`, { method: 'POST' }),
   removeEntry: (id: string) => call(`/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

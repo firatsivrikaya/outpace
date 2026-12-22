@@ -1,15 +1,7 @@
 import type { MarketDb } from './db.ts';
 import { BUILT_IN_ASSETS, type Asset } from './domain.ts';
+import { fold } from '../shared/fold.ts';
 import type { AssetView } from '../shared/view.ts';
-
-const fold = (s: string) =>
-  s
-    .replace(/İ/g, 'i')
-    .replace(/I/g, 'ı')
-    .toLowerCase()
-    .replace(/ı/g, 'i')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '');
 
 export function searchAssets(store: MarketDb, q: string, limit = 50): AssetView[] {
   const needle = fold(q.trim());

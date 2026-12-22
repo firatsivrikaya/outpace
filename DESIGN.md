@@ -311,6 +311,9 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 ### Transaction forms
 - Two buttons open one form at a time, so the list of entries comes first. A new ledger opens Add a transaction by itself. **Set balance** takes a fund or currency, what you hold and a date, and shows what the ledger records for that date before you save. **Add a transaction** has fields that change by entry type and a solid Save. Both report inline, with a muted status line on success and loss-colored text on an error.
 
+### Transaction list
+- A search box and a type menu sit over the list, and the count above them reads "12 of 310 entries" while either is in use. A removed entry stays in its place, muted and struck through, with an outline **Undo** where its buttons were, until something else changes.
+
 ### Freshness dot
 - 6px circle, 6px gap, then a 12px muted label. Colors follow The One Dot Scale Rule.
 - When a source that prices something held is behind, one dot sits under the total too, saying how many held prices are old and from when (2 prices from 7 Nov). The warning further down names them.

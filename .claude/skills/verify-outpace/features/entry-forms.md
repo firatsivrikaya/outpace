@@ -12,6 +12,8 @@ The transactions page adds any of nine kinds of entry, sets a balance, and edits
 - `a-word-is-not-a-number` refuses text.
 - `edit-changes-the-entry` puts the entry back in the form and saves a change.
 - `remove-asks-then-goes` confirms, then removes.
+- `undo-brings-it-back` restores the entry just removed.
+- `search-narrows-the-list` shows only the entries that match.
 - `remove-refused-when-a-sale-depends-on-it` keeps a buy that a sale needs, and explains why in the page's language.
 - `set-balance-for-cash-and-a-new-fund` sets lira and a fund not held yet.
 - `sample-has-no-ledger` shows a sentence and no form.
