@@ -10,8 +10,9 @@ import { view } from './view.ts';
 import { backUp } from './backup.ts';
 import { here, loginStart, setLoginStart } from './install.ts';
 import { RESTART, running } from './running.ts';
-import { checkKeys, connected, loadKeys, parseKeys, saveKeys } from './keys.ts';
+import { checkKeys, keysState, loadKeys, parseKeys, removeKeys, saveKeys } from './keys.ts';
 import { openLedger, openMarket } from './db.ts';
+import { alpaca, catalog, quotes } from './feeds/alpaca.ts';
 import { DEFAULT_PROFILE, parseAssetId, parseDay, todayIn, type AssetId, type Day } from './domain.ts';
 
 // Keys such as Alpaca's live in .env.local, which never leaves the machine.
@@ -41,6 +42,13 @@ const market = openMarket(join(DATA, 'market.db'));
 const ledger = openLedger(join(DATA, 'users', 'default.db'));
 
 loadKeys(KEYS);
+const keysNow = () => keysState([alpaca, catalog, quotes].map((f) => market.source(f.id)));
+// The sources that failed for want of keys are tried again now, not after their wait.
+const keysChanged = () => {
+  market.retrySources();
+  void passes.now();
+  return keysNow();
+};
 
 const passes = scheduler(async () => {
   await tick(market, [ledger]);
@@ -143,7 +151,7 @@ createServer(async (req, res) => {
         return send(res, 503, { error: 'Prices are still loading' }, { 'Retry-After': '5' });
       }
       // The view holds only absolute times, so the same ledger and prices give the same bytes.
-      const body = JSON.stringify(view(market, ledger, DEFAULT_PROFILE));
+      const body = JSON.stringify({ ...view(market, ledger, DEFAULT_PROFILE), keys: keysNow() });
       const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, { ETag: etag });
@@ -190,16 +198,17 @@ createServer(async (req, res) => {
       return send(res, 200, loginStart(here()));
     }
     if (route === 'GET /api/v1/alpaca') {
-      return send(res, 200, { connected: connected() });
+      return send(res, 200, keysNow());
     }
     if (route === 'PUT /api/v1/alpaca') {
       const keys = parseKeys(await objectBody(req));
       await checkKeys(keys);
       saveKeys(KEYS, keys);
-      // The sources that failed for want of keys are tried again now, not after their wait.
-      market.retrySources();
-      void passes.now();
-      return send(res, 200, { connected: true });
+      return send(res, 200, keysChanged());
+    }
+    if (route === 'DELETE /api/v1/alpaca') {
+      removeKeys(KEYS);
+      return send(res, 200, keysChanged());
     }
     if (route === 'GET /api/v1/price') {
       const asset = parseAssetId(url.searchParams.get('asset') ?? '');

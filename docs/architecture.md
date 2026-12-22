@@ -6,7 +6,7 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 7,600 lines of TypeScript plus 383 unit tests and 76 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 387 unit tests and 80 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
@@ -149,7 +149,7 @@ External input is parsed at the edge, with `parseTxn`, `parseDay` and `parseCcy`
 
 A built app keeps the last view and entries in its browser storage, so those figures sit on the device under its own lock, whether it's installed or not.
 
-Keys live in `.env.local`, which is gitignored, along with `data/`. Keys entered on the screen go to `keys.txt` in the data folder, readable by its owner only, after Alpaca has accepted them. The page can send keys and ask whether they're set, but never reads them back, and they stay out of the databases and their backups. Real ledger data never goes into fixtures, commits or screenshots. Tests use made-up rows.
+Keys live in `.env.local`, which is gitignored, along with `data/`. Keys entered on the screen go to `keys.txt` in the data folder, readable by its owner only, after Alpaca has accepted them. `keys.txt` holds the last choice made on the screen, so it wins over `.env.local`, and removing keys that were given by hand leaves a `keys.txt` that says there are none. The page can send, replace and remove keys and ask what state they're in, but never reads them back, and they stay out of the databases and their backups. Real ledger data never goes into fixtures, commits or screenshots. Tests use made-up rows.
 
 ## Key flows
 
@@ -175,7 +175,7 @@ Switching period, currency or column needs no request.
 
 | Check | What it does |
 |---|---|
-| `npm test` | 383 unit tests with Vitest. |
+| `npm test` | 387 unit tests with Vitest. |
 | `npm run test:e2e` | Browser tests, driving the real app in Chromium on made-up data with fake feeds. Files run in parallel on one build from `e2e/build.ts`, and each test gets its own server from `e2e/app.ts`. |
 | `npm run verify:money` | `scripts/verify-invariants.ts` checks the money invariants on generated ledgers. A return never goes below -100%, and postings balance. |
 | `node --no-warnings scripts/verify-invariants-mutants.ts` | Breaks each guarantee in a throwaway copy of the code, and expects the check that guards it to go red. |
@@ -261,6 +261,7 @@ Switching period, currency or column needs no request.
 | `PUT /api/v1/targets` | Saves the target allocation, which must add up to 100 or be empty |
 | `PUT /api/v1/ui` | Saves screen choices so other devices pick them up |
 | `GET /api/v1/running`, `POST /api/v1/quit`, `POST /api/v1/restart` | Stopping and updating a downloaded copy. See [releasing](releasing.md#stopping-and-updating-from-the-page) |
+| `GET`, `PUT`, `DELETE /api/v1/alpaca` | Whether the Alpaca keys are missing, in use or refused, saves new ones once Alpaca accepts them, and removes them |
 | `GET`, `PUT`, `DELETE /api/v1/price` | Reads an asset's price on a day, fetching it if it isn't stored, and sets or clears the user's own price for it |
 | `GET /api/v1/sellable` | Reads the most that can be sold on a day without leaving a later sale short, which Sell all fills in |
 | `GET /api/v1/held` | Reads how much of an asset the ledger holds at the end of a day, the amount a Set balance on that day replaces |
@@ -295,7 +296,7 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 | A saved screen choice | `PREFS` in `web/src/lib/prefs.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |
-| Alpaca keys entered on the screen | `server/keys.ts`, and `web/src/ConnectStocks.tsx`, which the asset search and the ranked list both open |
+| Alpaca keys entered on the screen | `server/keys.ts`, and `web/src/ConnectStocks.tsx`, which the asset search, the ranked list and the foot of every page open |
 | Risk rules and target allocation | `server/risks.ts` |
 | What works offline | `web/public/sw.js` |
 | The money invariants | `scripts/verify-invariants.ts` |

@@ -86,10 +86,11 @@ interface OverviewProps {
   setOpen: (ids: string[]) => void;
   go: (to: string) => void;
   onOrder: (order: Order) => void;
+  onKeys: () => void;
   onChanged: () => void;
 }
 
-export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onOrder, onChanged }: OverviewProps) {
+export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod, show, setShow, open, setOpen, go, onOrder, onKeys, onChanged }: OverviewProps) {
   const s = STRINGS[lang];
   const tot = view.periods[period];
   const ccy = chosen && view.display.includes(chosen) ? chosen : view.home;
@@ -99,6 +100,8 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
   if (view.holdings.length === 0 && view.unpriced.length === 0 && view.realized.assets.length === 0) {
     return <Empty s={s} go={go} />;
   }
+  // US prices that stopped for want of keys need new keys, not patience, so they say that instead.
+  const wantsKeys = view.keys !== undefined && view.keys.state !== 'ok';
   const held = view.holdings.filter((h) => troubled.some((x) => x.id === h.source));
   const oldest = troubled.flatMap((x) => (x.asOf ? [x.asOf] : [])).sort()[0];
   const reporting = view.sources.filter((src) => src.asOf !== null || src.error);
@@ -160,7 +163,7 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
         )}
       </section>
 
-      {period !== 'd' && <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id) && (measurable || b.id !== inflationId))} value={view.value[ccy]} ccy={ccy} period={period} lang={lang} s={s} f={f} onConnected={onChanged} />}
+      {period !== 'd' && <Race benchmarks={tot.benchmarks.filter((b) => !hidden.includes(b.id) && (measurable || b.id !== inflationId))} value={view.value[ccy]} ccy={ccy} period={period} lang={lang} s={s} f={f} keys={view.keys} onChanged={onChanged} />}
 
       {period !== 'all' && moves.length > 0 && (
         <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
@@ -189,7 +192,17 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
         <Warning>
           {troubled.map((x) => (
             <p key={x.id}>
-              {s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')} {view.holdings.filter((h) => h.source === x.id).map((h) => h.ticker).join(', ')}
+              {x.id === 'quotes' && wantsKeys ? (
+                <>
+                  {view.keys?.state === 'rejected' ? s.keys.pricesRejected : s.keys.pricesStopped}{' '}
+                  <button type="button" className="font-medium underline underline-offset-2 pointer-coarse:min-h-11" onClick={onKeys}>
+                    {s.keys.title}
+                  </button>
+                </>
+              ) : (
+                s.notice(x.state, x.names[lang], s.ago(minutesSince(x.fetchedAt, now) ?? 0), x.asOf ? f.date(x.asOf) : '—')
+              )}{' '}
+              {view.holdings.filter((h) => h.source === x.id).map((h) => h.ticker).join(', ')}
             </p>
           ))}
         </Warning>

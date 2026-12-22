@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { asCcy, CCYS, type AssetView, type Ccy, type EntryView, type HoldingView } from '../../../shared/view.ts';
 import { Labelled, Problem } from '../bits.tsx';
-import { ConnectStocks, useConnected } from '../ConnectStocks.tsx';
+import { ConnectStocks, useKeys } from '../ConnectStocks.tsx';
 import { api } from '../lib/api.ts';
 import type { Format } from '../lib/format.ts';
 import type { Lang, Strings } from '../lib/i18n.ts';
@@ -255,7 +255,8 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
   const [q, setQ] = useState('');
   const [found, setFound] = useState<AssetView[]>([]);
   // US stocks need the person's own Alpaca keys. Without them a US ticker finds nothing, so the search says why.
-  const [linked, setLinked] = useConnected();
+  const [keys, setKeys] = useKeys();
+  const linked = keys && keys.state !== 'none';
   const [connecting, setConnecting] = useState(false);
   const [searches, setSearches] = useState(0);
 
@@ -316,8 +317,8 @@ function AssetPicker({ lang, s, value, onPick }: { lang: Lang; s: Strings; value
       {!value && connecting && (
         <ConnectStocks
           s={s}
-          onDone={() => {
-            setLinked(true);
+          onDone={(now) => {
+            setKeys(now);
             setConnecting(false);
             // The stock list arrives a moment after the keys are accepted.
             for (const wait of [2000, 6000]) {

@@ -52,7 +52,7 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
     return json({ value: [] });
   }
   if (url.includes('paper-api.alpaca.markets/v2/assets')) {
-    if (new Headers(init?.headers).get('APCA-API-KEY-ID') !== 'GOODKEY1') {
+    if (!/^GOODKEY\d$/.test(new Headers(init?.headers).get('APCA-API-KEY-ID') ?? '')) {
       return text('', 401);
     }
     const spy = { symbol: 'SPY', name: 'A Made-up Index Fund', exchange: 'ARCA', class: 'us_equity' };

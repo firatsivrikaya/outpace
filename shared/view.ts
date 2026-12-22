@@ -166,6 +166,12 @@ export interface AllocationView {
   toBuy: Money;
 }
 
+// The Alpaca keys: none, in use, or no longer accepted. `byHand` when some were given outside the app.
+export interface KeysView {
+  state: 'none' | 'ok' | 'rejected';
+  byHand: boolean;
+}
+
 export interface PeriodView {
   // Absent for a window too short to draw.
   chart?: ChartView;
@@ -247,4 +253,6 @@ export interface View {
   unpriced: string[];
   periods: Record<Period, PeriodView>;
   sources: SourceView[];
+  // Added by the server, so the made-up portfolio has none.
+  keys?: KeysView;
 }

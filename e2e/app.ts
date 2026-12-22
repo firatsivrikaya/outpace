@@ -36,12 +36,12 @@ export interface App {
 }
 
 // A throwaway server on its own empty data folder, with made-up prices. Each test gets its own.
-export async function startApp(web = (built ||= buildWeb())): Promise<App> {
+export async function startApp(web = (built ||= buildWeb()), env: Record<string, string> = {}): Promise<App> {
   const data = mkdtempSync(join(tmpdir(), 'outpace-data-'));
   const port = await freePort();
   const server = spawn('node', ['--import', join(ROOT, 'e2e/fake-fetch.ts'), join(ROOT, 'server/index.ts')], {
     cwd: web,
-    env: { ...process.env, PORT: String(port), OUTPACE_WEB: join(web, 'dist'), OUTPACE_DATA: join(data, 'data'), OUTPACE_BACKUPS: join(data, 'backups') },
+    env: { ...process.env, PORT: String(port), OUTPACE_WEB: join(web, 'dist'), OUTPACE_DATA: join(data, 'data'), OUTPACE_BACKUPS: join(data, 'backups'), ...env },
     stdio: 'ignore',
   });
   let exited = false;

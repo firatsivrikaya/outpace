@@ -159,7 +159,7 @@ describe('US stocks without keys', () => {
     await panel.getByLabel('Secret').fill('madeUpSecret22');
     await panel.getByRole('button', { name: 'Connect' }).click();
     await panel.getByText('Alpaca did not accept those keys').waitFor();
-    expect(await (await fetch(`${app.url}/api/v1/alpaca`)).json()).toEqual({ connected: false });
+    expect(await (await fetch(`${app.url}/api/v1/alpaca`)).json()).toEqual({ state: 'none', byHand: false });
 
     await panel.getByLabel('Key', { exact: true }).fill('GOODKEY1');
     await panel.getByRole('button', { name: 'Connect' }).click();

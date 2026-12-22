@@ -20,6 +20,7 @@ import { useOrder } from './lib/useOrder.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { useRunning } from './lib/useRunning.ts';
 import { Ended } from './Ended.tsx';
+import { KeysPanel } from './ConnectStocks.tsx';
 import { Overview } from './Overview.tsx';
 import { Investments } from './Investments.tsx';
 import { Transactions } from './pages/Transactions.tsx';
@@ -65,6 +66,7 @@ export function App() {
 
   // Which release this is, for a problem report.
   const [version, setVersion] = useState('');
+  const [keysOpen, setKeysOpen] = useState(false);
   const [login, setLogin] = useState<LoginStart | null>(null);
   useEffect(() => {
     void api.loginStart().then(setLogin, () => undefined);
@@ -176,9 +178,14 @@ export function App() {
           <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} onOrder={saveOrder} />
         </main>
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onKeys={() => setKeysOpen(true)} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
+      )}
+      {keysOpen && (
+        <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+          <KeysPanel s={s} onChanged={() => void reload()} onClose={() => setKeysOpen(false)} />
+        </div>
       )}
       {version && (
         <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-6 text-xs text-muted-foreground tabular-nums sm:px-6">
@@ -186,6 +193,14 @@ export function App() {
             {s.brand} {version}
           </span>
           <span className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <button
+              type="button"
+              aria-expanded={keysOpen}
+              className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
+              onClick={() => setKeysOpen(!keysOpen)}
+            >
+              {s.keys.title}
+            </button>
             {login?.platform && (
               <button
                 type="button"

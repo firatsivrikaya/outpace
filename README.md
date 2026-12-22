@@ -55,7 +55,7 @@ To open it on your phone, share it with your own devices through [Tailscale](htt
 
 The built app keeps the last numbers it saw on that device, in any browser and whether it's installed or not. The device's own lock protects them. When the computer can't be reached, the app still opens and shows them, with a line saying when they're from. Nothing can be saved until the computer is back.
 
-US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out, and the ranked list says so. In the app, choose **Connect US stocks** under that list, or in the asset search of **Add a transaction**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. Or put them in `.env.local` yourself:
+US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out, and the ranked list says so. In the app, choose **Connect US stocks** under that list, or in the asset search of **Add a transaction**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. **Alpaca keys** at the bottom of every page replaces or removes them at any time. Or put them in `.env.local` yourself. What you choose in the app wins over that file:
 
 ```sh
 ALPACA_KEY_ID=...
@@ -68,7 +68,7 @@ Everything else works with no keys.
 ## Work on the code
 
 - `npm run dev` runs the server on port 8790 and Vite on port 5317. Open port 5317. The web app updates as you edit it, and its `/api` calls go to the server. The API has no hot reload, so run `npm run dev` again after a server change. Run `npm start` or `npm run dev`, not both.
-- `npm test` runs 383 unit tests.
+- `npm test` runs 387 unit tests.
 - `npm run test:e2e` runs the browser tests, which drive the real app in Chromium on made-up data. Each file runs in parallel on one shared build.
 - `npm run verify:money` checks the money invariants on generated ledgers, and `node --no-warnings scripts/verify-invariants-mutants.ts` proves those checks can fail.
 - `npm run verify:app` drives every feature in a real browser, in both languages, at desktop and phone width.

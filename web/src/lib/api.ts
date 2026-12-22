@@ -1,4 +1,4 @@
-import type { AssetView, EntryView, Limits, Order, Targets } from '../../../shared/view.ts';
+import type { AssetView, EntryView, KeysView, Limits, Order, Targets } from '../../../shared/view.ts';
 import { refusal } from './refusals.ts';
 
 const WRITE_WAIT = 10_000;
@@ -36,8 +36,9 @@ export const api = {
   restart: () => call('/restart', { method: 'POST' }),
   loginStart: () => call<LoginStart>('/login-start'),
   setLoginStart: (on: boolean) => call<LoginStart>('/login-start', { method: 'PUT', body: JSON.stringify({ on }) }),
-  alpaca: () => call<{ connected: boolean }>('/alpaca'),
-  connectAlpaca: (keys: { id: string; secret: string }) => call<{ connected: boolean }>('/alpaca', { method: 'PUT', body: JSON.stringify(keys) }),
+  alpaca: () => call<KeysView>('/alpaca'),
+  removeAlpaca: () => call<KeysView>('/alpaca', { method: 'DELETE' }),
+  connectAlpaca: (keys: { id: string; secret: string }) => call<KeysView>('/alpaca', { method: 'PUT', body: JSON.stringify(keys) }),
   entries: () => call<EntryView[]>('/entries'),
   addEntry: (entry: Record<string, unknown>) => call('/entries', { method: 'POST', body: JSON.stringify(entry) }),
   editEntry: (id: string, entry: Record<string, unknown>) => call(`/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(entry) }),

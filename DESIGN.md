@@ -324,6 +324,9 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 ### Update line
 - One full-width muted line under the top bar, saying which version is ready, with an outline **Restart to update** button. Muted, not amber, because nothing is wrong. While Outpace restarts, and after **Quit Outpace** in the footer, a short centered message takes the page's place.
 
+### Alpaca keys
+- **Alpaca keys** in the footer of every page opens a panel above it, never a dialog. It says whether the keys are in use or refused, never shows them, and offers Replace and Remove. Remove asks in place and says what stops and what stays. A warning about US prices that stopped for want of keys links to the same panel.
+
 ### Crash screen
 - A short centered message that the data is safe, with a filled Reload button, in place of a blank page.
 
