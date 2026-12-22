@@ -74,19 +74,22 @@ describe('the overview', () => {
   it('says when too much is in one place, and lets the limit change', async () => {
     await page.goto(app.url);
     await page.getByText(/of your money is in lira/).waitFor();
-    await page.getByText('Warning limits').click();
+    await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
+    const form = page.getByRole('region', { name: 'Warning limits' });
     await page.getByLabel('One currency (%)').fill('100');
     await page.getByLabel('One class (%)').fill('100');
     await page.getByLabel('One holding (%)').fill('100');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByRole('status').waitFor();
+    await form.getByRole('button', { name: 'Save' }).click();
+    await form.getByRole('status').waitFor();
+    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click();
+    await page.getByRole('row', { name: /AAA/ }).first().waitFor();
     await expect.poll(() => page.getByText(/of your money is in lira/).count()).toBe(0);
   });
 
-  it('says which version it is at the bottom of the page', async () => {
-    await page.goto(app.url);
-    await page.getByRole('contentinfo').filter({ hasText: /^Outpace \d+\.\d+\.\d+/ }).waitFor();
+  it('says which version it is in Settings', async () => {
+    await page.goto(`${app.url}/settings`);
+    await page.getByText(/^Version \d+\.\d+\.\d+/).waitFor();
     // Only a downloaded copy can start itself at login, so one run from the code offers no switch.
-    expect(await page.getByRole('switch').count()).toBe(0);
+    expect(await page.getByText('Start when I log in').count()).toBe(0);
   });
 });

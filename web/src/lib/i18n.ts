@@ -12,7 +12,14 @@ export function pctOf(pct: string, object = false) {
 
 const tr = {
   brand: 'Outpace',
-  nav: ['Genel bakış', 'İşlemler', 'Yatırımlarım'],
+  nav: ['Genel bakış', 'İşlemler', 'Yatırımlarım', 'Ayarlar'],
+  settings: {
+    title: 'Ayarlar',
+    targets: 'Her sınıfın portföyünüzdeki payı ne olsun? Genel bakış, bu paya ulaşmak için ne alıp satmanız gerektiğini gösterir.',
+    limits: 'Portföyünüzün bundan fazlası tek bir yerde toplanırsa Genel bakış sizi uyarır.',
+    version: (version: string) => `Sürüm ${version}`,
+    quitNote: 'Siz yeniden açana kadar fiyatlar güncellenmez.',
+  },
   sample: 'Örnek veri',
   loading: 'Fiyatlar yükleniyor…',
   down: 'Sunucuya ulaşılamıyor. Çalışıp çalışmadığını kontrol edin.',
@@ -79,7 +86,6 @@ const tr = {
   },
   keys: {
     title: 'Alpaca anahtarları',
-    close: 'Kapat',
     saved: 'Anahtarlarınız kayıtlı ve kullanılıyor. Güvenlik için burada gösterilmez.',
     rejected: 'Alpaca kayıtlı anahtarlarınızı artık kabul etmiyor. Yenilerini girene kadar ABD fiyatları güncellenmez.',
     byHand: 'Bu bilgisayarda elle girilmiş anahtarlar var (.env.local). Burada yaptığınız değişiklik onların yerine geçer.',
@@ -132,7 +138,6 @@ const tr = {
     buy: (amount: string) => `${amount} al`,
     sell: (amount: string) => `${amount} sat`,
     onTarget: 'Hedefte',
-    set: 'Hedef dağılım',
     field: (name: string) => `${name} (%)`,
     today: (pct: string) => `şimdi ${pct}`,
     total: (pct: string) => `Toplam ${pct}`,
@@ -263,7 +268,14 @@ const tr = {
 
 const en: typeof tr = {
   brand: 'Outpace',
-  nav: ['Overview', 'Transactions', 'Investments'],
+  nav: ['Overview', 'Transactions', 'Investments', 'Settings'],
+  settings: {
+    title: 'Settings',
+    targets: 'The share of your portfolio each class should have. Overview then shows what to buy or sell to get there.',
+    limits: 'Overview tells you when more than this much sits in one place.',
+    version: (version: string) => `Version ${version}`,
+    quitNote: 'Prices don’t update until you open it again.',
+  },
   sample: 'Sample data',
   loading: 'Loading prices…',
   down: 'Can’t reach the server. Check that it is running.',
@@ -330,7 +342,6 @@ const en: typeof tr = {
   },
   keys: {
     title: 'Alpaca keys',
-    close: 'Close',
     saved: 'Your keys are saved and in use. They aren’t shown here, to keep them safe.',
     rejected: 'Alpaca no longer accepts your saved keys. US prices won’t update until you enter new ones.',
     byHand: 'There are keys added by hand in .env.local. What you change here is used instead of them.',
@@ -382,7 +393,6 @@ const en: typeof tr = {
     buy: (amount: string) => `Buy ${amount}`,
     sell: (amount: string) => `Sell ${amount}`,
     onTarget: 'On target',
-    set: 'Target allocation',
     field: (name: string) => `${name} (%)`,
     today: (pct: string) => `now ${pct}`,
     total: (pct: string) => `Total ${pct}`,

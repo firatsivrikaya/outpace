@@ -29,11 +29,11 @@ describe('the ranked list without Alpaca keys', () => {
   });
 });
 
-describe('the sample portfolio on a narrow phone', () => {
+describe('the sample portfolio on a small screen', () => {
   it.each(['en', 'tr'])('fits a 360px touch screen in %s', async (lang) => {
     const phone = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
     try {
-      for (const path of ['/', '/investments', '/transactions']) {
+      for (const path of ['/', '/investments', '/transactions', '/settings']) {
         await phone.goto(`${app.url}${path}?sample&lang=${lang}`);
         await phone.getByRole('link', { name: lang === 'tr' ? /Örnekten çık/ : /Leave the sample/ }).waitFor();
         expect(await phone.evaluate<number>('document.documentElement.scrollWidth'), path).toBe(360);
@@ -41,5 +41,12 @@ describe('the sample portfolio on a narrow phone', () => {
     } finally {
       await phone.close();
     }
+  });
+
+  it.each(['en', 'tr'])('fits a tablet, where the menu moves to the top, in %s', async (lang) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(`${app.url}/?sample&lang=${lang}`);
+    await page.getByRole('row', { name: /^S&P 500/ }).waitFor();
+    expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBe(768);
   });
 });

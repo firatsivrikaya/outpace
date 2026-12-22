@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { api, type LoginStart } from './lib/api.ts';
 import { formatter } from './lib/format.ts';
 import { STRINGS } from './lib/i18n.ts';
 import { pick, usePrefs, storage } from './lib/prefs.ts';
@@ -20,12 +19,12 @@ import { useOrder } from './lib/useOrder.ts';
 import { forceSample, useView } from './lib/useView.ts';
 import { useRunning } from './lib/useRunning.ts';
 import { Ended } from './Ended.tsx';
-import { KeysPanel } from './ConnectStocks.tsx';
 import { Overview } from './Overview.tsx';
 import { Investments } from './Investments.tsx';
+import { Settings } from './pages/Settings.tsx';
 import { Transactions } from './pages/Transactions.tsx';
 
-const PAGES = ['/', '/transactions', '/investments'];
+const PAGES = ['/', '/transactions', '/investments', '/settings'];
 
 function usePage() {
   const [path, setPath] = useState(PAGES.includes(location.pathname) ? location.pathname : '/');
@@ -64,20 +63,6 @@ export function App() {
     document.title = `${s.brand} · ${s.title}`;
   }, [lang, s]);
 
-  // Which release this is, for a problem report.
-  const [version, setVersion] = useState('');
-  const [keysOpen, setKeysOpen] = useState(false);
-  const [login, setLogin] = useState<LoginStart | null>(null);
-  useEffect(() => {
-    void api.loginStart().then(setLogin, () => undefined);
-  }, []);
-  useEffect(() => {
-    void api.version().then(
-      (v) => setVersion([v.version, v.commit].filter(Boolean).join(' · ')),
-      () => {},
-    );
-  }, []);
-
   const { controls, update, ending, quit, restart } = useRunning(reload);
   if (ending) {
     return <Ended ending={ending} s={s} />;
@@ -89,15 +74,15 @@ export function App() {
     <div className="min-h-dvh pb-20 md:pb-0">
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-          {/* On a phone the sample's badge needs the room. */}
-          <span className={cn('font-semibold tracking-tight', view?.sample && 'max-sm:sr-only')}>{s.brand}</span>
+          {/* Below a wide screen the sample's badge needs the room. */}
+          <span className={cn('font-semibold tracking-tight', view?.sample && 'max-lg:sr-only')}>{s.brand}</span>
           <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t bg-background px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:static md:justify-start md:gap-1 md:border-0 md:bg-transparent md:p-0">
             {s.nav.map((n, i) => (
               <Button
                 key={n}
                 variant={PAGES[i] === page ? 'secondary' : 'ghost'}
                 size="sm"
-                className="h-11 flex-1 text-xs md:h-8 md:flex-none md:text-sm"
+                className="h-11 flex-1 px-1 text-xs md:h-8 md:flex-none md:px-3 md:text-sm"
                 aria-current={PAGES[i] === page ? 'page' : undefined}
                 onClick={() => go(PAGES[i])}
               >
@@ -173,52 +158,16 @@ export function App() {
         ) : (
           <Transactions key={view?.today ?? istanbulToday()} lang={lang} s={s} f={f} today={view?.today ?? istanbulToday()} held={view?.holdings ?? []} onChange={() => void reload()} />
         )
+      ) : page === '/settings' ? (
+        <Settings view={view} s={s} f={f} onQuit={controls ? quit : null} onChanged={() => void reload()} />
       ) : page === '/investments' && view ? (
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
           <Investments view={view} lang={lang} ccy={chosen && view.display.includes(chosen) ? chosen : view.home} s={s} f={f} figure={figure} onFigure={(v) => set('figure', v)} onCcy={setCcy} onOrder={saveOrder} />
         </main>
       ) : view ? (
-        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onKeys={() => setKeysOpen(true)} onChanged={() => void reload()} />
+        <Overview view={view} now={now} lang={lang} f={f} chosen={chosen} setCcy={setCcy} period={period} setPeriod={(p) => set('period', p)} show={show} setShow={(v) => set('show', v)} open={open} setOpen={setOpen} go={go} onOrder={saveOrder} onKeys={() => go('/settings')} onChanged={() => void reload()} />
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{down ? s.down : s.loading}</main>
-      )}
-      {keysOpen && (
-        <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
-          <KeysPanel s={s} onChanged={() => void reload()} onClose={() => setKeysOpen(false)} />
-        </div>
-      )}
-      {version && (
-        <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-6 text-xs text-muted-foreground tabular-nums sm:px-6">
-          <span>
-            {s.brand} {version}
-          </span>
-          <span className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <button
-              type="button"
-              aria-expanded={keysOpen}
-              className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
-              onClick={() => setKeysOpen(!keysOpen)}
-            >
-              {s.keys.title}
-            </button>
-            {login?.platform && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={login.on}
-                className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                onClick={() => void api.setLoginStart(!login.on).then(setLogin, () => undefined)}
-              >
-                {s.loginStart.label(login.platform === 'win32')}: <span className="font-medium text-foreground">{login.on ? s.loginStart.on : s.loginStart.off}</span>
-              </button>
-            )}
-            {controls && (
-              <button type="button" className="-my-2 rounded-sm py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11" onClick={quit}>
-                {s.running.quit}
-              </button>
-            )}
-          </span>
-        </footer>
       )}
     </div>
   );

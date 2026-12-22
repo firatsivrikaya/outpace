@@ -415,12 +415,11 @@ async function realized(c: Ctx) {
 
 async function targets(c: Ctx) {
   const { page, s, f } = c;
-  const form = () => page.locator('details', { hasText: s.targets.set });
+  const form = () => page.getByRole('region', { name: s.targets.title });
   const save = () => form().getByRole('button', { name: s.tx.save });
   const plan = () => card(c, s.targets.note);
   await c.step('refuses-targets-that-miss-100', async () => {
-    await c.open('/');
-    await c.hit(page.locator('summary', { hasText: s.targets.set }));
+    await c.open('/settings');
     await page.getByLabel(s.targets.field(s.classes.fund)).fill('40');
     await c.hit(save());
     await page.getByText(s.targets.sum).waitFor();
@@ -435,6 +434,8 @@ async function targets(c: Ctx) {
     await page.getByLabel(s.targets.field(s.classes.fund)).fill(typed(c, '12.5'));
     await page.getByLabel(s.targets.field(s.classes.gold)).fill(typed(c, '87.5'));
     await c.hit(save());
+    await form().getByText(s.targets.saved).waitFor();
+    await c.open('/');
     await plan().waitFor();
     const view = await c.view();
     assert.equal(view.targets.fund, 0.125);
@@ -444,25 +445,35 @@ async function targets(c: Ctx) {
     }
   });
   await c.step('emptying-them-removes-the-plan', async () => {
+    await c.open('/settings');
     await page.getByLabel(s.targets.field(s.classes.fund)).fill('');
     await page.getByLabel(s.targets.field(s.classes.gold)).fill('');
     await c.hit(save());
-    await plan().waitFor({ state: 'detached' });
+    await form().getByText(s.targets.saved).waitFor();
+    await c.open('/');
+    await page.getByRole('row', { name: /AAA/ }).first().waitFor();
+    assert.equal(await plan().count(), 0);
   });
   await c.step('warning-limits-quiet-the-note', async () => {
     const words = c.lang === 'tr' ? `${s.risk.moves.TRY} oluşturuyor` : 'of your money is in';
     await page.getByText(words).first().waitFor();
-    await c.hit(page.locator('summary', { hasText: s.risk.limits }));
+    await c.open('/settings');
+    const limits = page.getByRole('region', { name: s.risk.limits });
     await page.getByLabel(s.risk.fields.currency).fill('100');
     await page.getByLabel(s.risk.fields.cls).fill('100');
     await page.getByLabel(s.risk.fields.holding).fill('100');
-    await c.hit(page.locator('details', { hasText: s.risk.limits }).getByRole('button', { name: s.tx.save }));
+    await c.hit(limits.getByRole('button', { name: s.tx.save }));
+    await limits.getByText(s.risk.saved).waitFor();
+    await c.open('/');
+    await page.getByRole('row', { name: /AAA/ }).first().waitFor();
     await until(() => page.getByText(words).count(), (n) => n === 0, 'the note');
   });
   await c.step('sample-has-a-plan-but-no-form', async () => {
     await c.open('/', 'sample');
     await plan().waitFor();
-    assert.equal(await page.locator('summary', { hasText: s.targets.set }).count(), 0);
+    await c.open('/settings', 'sample');
+    await page.getByRole('region', { name: s.keys.title }).waitFor();
+    assert.equal(await form().count(), 0);
   });
 }
 
@@ -769,6 +780,11 @@ async function language(c: Ctx) {
     await page.getByRole('img', { name: new RegExp(c.s.chart.title) }).waitFor();
     await noLeak('the sample');
   });
+  await c.step('settings-in-one-language', async () => {
+    await c.open('/settings');
+    await page.getByRole('region', { name: c.s.risk.limits }).waitFor();
+    await noLeak('settings');
+  });
   await c.step('transactions-in-one-language', async () => {
     await c.open('/transactions');
     await c.hit(page.getByRole('button', { name: c.s.tx.add }).first());
@@ -789,7 +805,7 @@ async function layout(c: Ctx) {
     const wide: string[] = [];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
-      for (const [path, query] of [['/', 'sample'], ['/', ''], ['/transactions', '']]) {
+      for (const [path, query] of [['/', 'sample'], ['/', ''], ['/transactions', ''], ['/settings', '']]) {
         await c.open(path, query);
         await page.locator('main').waitFor();
         await page.waitForTimeout(150);

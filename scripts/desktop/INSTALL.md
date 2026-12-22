@@ -12,13 +12,13 @@ Download the zip for your computer from **Assets** below (ignore `latest.json` a
 
 **Linux** (`outpace-linux.zip`, for 64-bit Intel and AMD): unzip it and run `outpace/outpace.sh`.
 
-Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine. **Quit Outpace** at the bottom of every page stops it too.
+Outpace opens in a window of its own when Chrome, Edge, Brave or Chromium is installed, and in a tab of your default browser otherwise. A small terminal window opens with it. Leave that terminal window open (you can minimise it): closing it stops Outpace. Closing Outpace's own window or tab is fine. **Quit Outpace** in Settings stops it too.
 
 The first time it runs, Outpace adds itself to the Start menu and the desktop on Windows, to your Applications folder on Mac, and to the app menu on Linux. Next time, open it from there like any other app.
 
 ## Start with the computer
 
-At the bottom of every page there's a switch, **Start with Windows** (**Start when I log in** on Mac and Linux). Turn it on and Outpace is already running after you log in, without opening its window. It's off until you turn it on.
+In **Settings** there's a switch, **Start with Windows** (**Start when I log in** on Mac and Linux). Turn it on and Outpace is already running after you log in, without opening its window. It's off until you turn it on.
 
 The first start takes about a minute while Outpace loads prices. To look around before entering anything, choose **See a sample portfolio**.
 
@@ -38,7 +38,7 @@ To uninstall, turn off the start switch, quit Outpace, then delete the Outpace s
 
 ## Reporting a problem
 
-The bottom of every page shows the version, such as `Outpace 0.1.1 · 959c97a`. Paste it into [a new issue](https://github.com/firatsivrikaya/outpace/issues/new).
+**Settings** shows the version, such as `Version 0.1.1 · 959c97a`. Paste it into [a new issue](https://github.com/firatsivrikaya/outpace/issues/new).
 
 ## Support
 

@@ -91,14 +91,14 @@ export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
     });
   };
   return (
-    <form onSubmit={submit} className="mt-2 space-y-3">
+    <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {CLASSES.map((c) => (
-          <label key={c} className="block space-y-1">
+          <label key={c} className="block space-y-1 text-xs text-muted-foreground">
             <span>{s.targets.field(s.classes[c])}</span>
             <Input
               inputMode="decimal"
-              className="h-8"
+              className="h-8 text-foreground"
               placeholder={s.targets.today(f.pct(allocation.find((a) => a.cls === c)?.share ?? 0, false))}
               value={values[c]}
               onChange={(e) => setValues((x) => ({ ...x, [c]: e.target.value }))}
@@ -110,9 +110,9 @@ export function TargetsForm({ allocation, targets, s, f, onSaved }: FormProps) {
         <Button type="submit" variant="outline" size="sm">
           {s.tx.save}
         </Button>
-        <span className="tabular-nums">{s.targets.total(f.pct(total / 100, false))}</span>
-        {done && <span role="status">{s.targets.saved}</span>}
-        {error && <Problem>{error}</Problem>}
+        <span className="text-xs text-muted-foreground tabular-nums">{s.targets.total(f.pct(total / 100, false))}</span>
+        {done && <span role="status" className="text-sm text-muted-foreground">{s.targets.saved}</span>}
+        {error && <Problem className="text-sm">{error}</Problem>}
       </div>
     </form>
   );

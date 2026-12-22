@@ -54,18 +54,22 @@ export function LimitsForm({ limits, s, f, onSaved }: { limits: Limits; s: Strin
     });
   };
   return (
-    <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-3">
-      {FIELDS.map((k) => (
-        <label key={k} className="block space-y-1">
-          <span>{s.risk.fields[k]}</span>
-          <Input inputMode="decimal" className="h-8 w-20" value={values[k]} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} required />
-        </label>
-      ))}
-      <Button type="submit" variant="outline" size="sm">
-        {s.tx.save}
-      </Button>
-      {done && <span role="status">{s.risk.saved}</span>}
-      {error && <Problem>{error}</Problem>}
+    <form onSubmit={submit} className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {FIELDS.map((k) => (
+          <label key={k} className="block space-y-1 text-xs text-muted-foreground">
+            <span>{s.risk.fields[k]}</span>
+            <Input inputMode="decimal" className="h-8 text-foreground" value={values[k]} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} required />
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="outline" size="sm">
+          {s.tx.save}
+        </Button>
+        {done && <span role="status" className="text-sm text-muted-foreground">{s.risk.saved}</span>}
+        {error && <Problem className="text-sm">{error}</Problem>}
+      </div>
     </form>
   );
 }

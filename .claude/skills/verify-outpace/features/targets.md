@@ -13,7 +13,7 @@ An owner sets a share for each asset class and the page says what to buy or sell
 
 ## How to get to it (user POV)
 
-- Open `Target allocation` and `Warning limits` at the foot of the overview. The plan's card sits above Realized P&L once targets exist.
+- Open `Target allocation` and `Warning limits` in Settings. The plan's card sits above Realized P&L once targets exist.
 
 ## Driving it with verify.ts
 
@@ -25,5 +25,5 @@ Preconditions: seed `ledger`.
 
 ## Gotchas
 
-- The summary and the card have the same words. Find the form by `details`.
+- The form on Settings and the card on the overview have the same title. Find the form by its region.
 - The form stays open after saving, so later steps keep typing into it.

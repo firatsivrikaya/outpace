@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Problem } from './bits.tsx';
 import { api } from './lib/api.ts';
@@ -64,18 +65,22 @@ export function IndicesNote({ s, state, listed, onChanged }: { s: Strings; state
 
 type Step = 'idle' | 'replacing' | 'removing';
 
-// Opened from the foot of any page, whatever state the keys are in. The keys themselves are never shown.
-export function KeysPanel({ s, onChanged, onClose }: { s: Strings; onChanged: () => void; onClose: () => void }) {
+// On Settings, whatever state the keys are in. The keys themselves are never shown.
+export function KeysCard({ s, onChanged }: { s: Strings; onChanged: () => void }) {
   const [keys, setKeys] = useKeys();
   const [step, setStep] = useState<Step>('idle');
   const { saving, error, done, run, reset } = useSave();
   const heading = useRef<HTMLHeadingElement>(null);
+  // A step takes away the button that was pressed, so focus moves to the heading. Opening the page leaves it alone.
+  const acted = useRef(false);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.closest('section')?.scrollIntoView({ block: 'nearest' });
+    if (acted.current) {
+      heading.current?.focus({ preventScroll: true });
+    }
   }, [keys, step]);
 
   const changed = (now: KeysView) => {
+    acted.current = true;
     setKeys(now);
     setStep('idle');
     onChanged();
@@ -89,74 +94,76 @@ export function KeysPanel({ s, onChanged, onClose }: { s: Strings; onChanged: ()
       return s.keys.removed;
     });
   const go = (next: Step) => {
+    acted.current = true;
     reset();
     setStep(next);
   };
 
   return (
-    <section aria-label={s.keys.title} className="w-full max-w-xl scroll-mb-24 space-y-3 rounded-md border bg-card p-4 text-sm text-foreground">
-      <div className="flex items-center justify-between gap-3">
-        <h2 ref={heading} tabIndex={-1} className="font-medium outline-none">
-          {s.keys.title}
-        </h2>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-          {s.keys.close}
-        </Button>
-      </div>
-      {done && <p role="status">{done}</p>}
-      {keys && step !== 'removing' && (
-        <>
-          {keys.state === 'none' && !done && <p className="text-muted-foreground">{s.connect.hint}</p>}
-          {keys.state === 'ok' && <p className="text-muted-foreground">{s.keys.saved}</p>}
-          {keys.state === 'rejected' && <Problem>{s.keys.rejected}</Problem>}
-          {keys.byHand && <p className="text-muted-foreground">{keys.state === 'none' ? s.keys.ignored : s.keys.byHand}</p>}
-        </>
-      )}
-      {keys && (keys.state === 'none' || step === 'replacing') && (
-        <>
-          {step === 'replacing' && keys.state === 'ok' && <p className="text-muted-foreground">{s.keys.untilAccepted}</p>}
-          <ConnectStocks
-            s={s}
-            go={keys.state === 'none' ? s.connect.go : s.keys.replace}
-            onDone={(now) =>
-              void run(async () => {
-                changed(now);
-                return s.keys.accepted;
-              })
-            }
-          />
-        </>
-      )}
-      {keys && keys.state !== 'none' && step === 'idle' && (
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => go('replacing')}>
-            {s.keys.replace}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => go('removing')}>
-            {s.keys.remove}
-          </Button>
-        </div>
-      )}
-      {step === 'replacing' && (
-        <Button type="button" variant="ghost" size="sm" onClick={() => go('idle')}>
-          {s.tx.cancel}
-        </Button>
-      )}
-      {step === 'removing' && (
-        <>
-          <p>{s.keys.confirm}</p>
-          <p className="text-muted-foreground">{s.keys.stays}</p>
-          {error && <Problem>{error}</Problem>}
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={remove}>
-              {s.keys.removeNow}
-            </Button>
+    <section aria-label={s.keys.title}>
+      <Card className="gap-2">
+        <CardHeader>
+          <CardTitle ref={heading} tabIndex={-1} className="outline-none">
+            {s.keys.title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {done && <p role="status">{done}</p>}
+          {keys && step !== 'removing' && (
+            <>
+              {keys.state === 'none' && !done && <p className="text-muted-foreground">{s.connect.hint}</p>}
+              {keys.state === 'ok' && <p className="text-muted-foreground">{s.keys.saved}</p>}
+              {keys.state === 'rejected' && <Problem>{s.keys.rejected}</Problem>}
+              {keys.byHand && <p className="text-muted-foreground">{keys.state === 'none' ? s.keys.ignored : s.keys.byHand}</p>}
+            </>
+          )}
+          {keys && (keys.state === 'none' || step === 'replacing') && (
+            <>
+              {step === 'replacing' && keys.state === 'ok' && <p className="text-muted-foreground">{s.keys.untilAccepted}</p>}
+              <ConnectStocks
+                s={s}
+                go={keys.state === 'none' ? s.connect.go : s.keys.replace}
+                onDone={(now) =>
+                  void run(async () => {
+                    changed(now);
+                    return s.keys.accepted;
+                  })
+                }
+              />
+            </>
+          )}
+          {keys && keys.state !== 'none' && step === 'idle' && (
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => go('replacing')}>
+                {s.keys.replace}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => go('removing')}>
+                {s.keys.remove}
+              </Button>
+            </div>
+          )}
+          {step === 'replacing' && (
             <Button type="button" variant="ghost" size="sm" onClick={() => go('idle')}>
               {s.tx.cancel}
             </Button>
-          </div>
-        </>
-      )}
+          )}
+          {step === 'removing' && (
+            <>
+              <p>{s.keys.confirm}</p>
+              <p className="text-muted-foreground">{s.keys.stays}</p>
+              {error && <Problem>{error}</Problem>}
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={saving} onClick={remove}>
+                  {s.keys.removeNow}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => go('idle')}>
+                  {s.tx.cancel}
+                </Button>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }

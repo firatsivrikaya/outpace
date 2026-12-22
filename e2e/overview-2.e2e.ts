@@ -3,18 +3,26 @@ import { FUND, open, entry, openEntry, browser, app, page } from './harness.ts';
 
 describe('the overview', () => {
   it('sets a target allocation and says what to buy and sell', async () => {
-    await page.goto(app.url);
-    await page.getByText('Target allocation').click();
+    const form = () => page.getByRole('region', { name: 'Target allocation' });
+    const save = () => form().getByRole('button', { name: 'Save' }).click();
+    const tab = (name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+    await open('/settings');
     await page.getByLabel('TEFAS funds (%)').fill('40');
-    await page.getByRole('button', { name: 'Save' }).first().click();
+    await save();
     await page.getByText(/must add up to 100/).waitFor();
     await page.getByLabel('Gold (%)').fill('60');
-    await page.getByRole('button', { name: 'Save' }).first().click();
+    await save();
+    await form().getByText('Saved.').waitFor();
+    await tab('Overview');
     const gold = page.getByRole('row', { name: /^Gold/ });
     await gold.getByText(/Buy/).waitFor();
+    await tab('Settings');
     await page.getByLabel('TEFAS funds (%)').fill('');
     await page.getByLabel('Gold (%)').fill('');
-    await page.getByRole('button', { name: 'Save' }).first().click();
+    await save();
+    await form().getByText('Saved.').waitFor();
+    await tab('Overview');
+    await page.getByRole('row', { name: /AAA/ }).first().waitFor();
     await expect.poll(() => gold.count()).toBe(0);
   });
 

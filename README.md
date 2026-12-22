@@ -19,8 +19,8 @@ Get Outpace for Windows, Mac or Linux from the [latest release](https://github.c
 - **Your system will warn you the first time.** Outpace isn't signed with a paid Apple or Microsoft certificate. The release page shows how to open it anyway.
 - **Windows and Linux builds are for 64-bit Intel and AMD processors.** Mac has one download for Apple silicon and one for Intel.
 - **It updates itself.** Opening Outpace fetches a new version and starts it. When one arrives while Outpace is running, the page offers **Restart to update**.
-- **Quit Outpace** at the bottom of every page stops it. It shows only on the computer Outpace runs on.
-- **It behaves like an app.** The first run adds Outpace to the Start menu and desktop on Windows, the Applications folder on Mac and the app menu on Linux. A switch at the bottom of every page starts it with the computer.
+- **Quit Outpace** in Settings stops it. It shows only on the computer Outpace runs on.
+- **It behaves like an app.** The first run adds Outpace to the Start menu and desktop on Windows, the Applications folder on Mac and the app menu on Linux. A switch in Settings starts it with the computer.
 - **Your data stays in your user folder**: `%LOCALAPPDATA%\outpace` on Windows, `~/Library/Application Support/outpace` on Mac and `~/.local/share/outpace` on Linux. US stocks need your own Alpaca keys, which you paste into the app.
 - **To uninstall,** turn off the start switch, quit Outpace, then delete the Outpace shortcuts, the `outpace` folder you unzipped and the data folder above.
 
@@ -55,7 +55,7 @@ To open it on your phone, share it with your own devices through [Tailscale](htt
 
 The built app keeps the last numbers it saw on that device, in any browser and whether it's installed or not. The device's own lock protects them. When the computer can't be reached, the app still opens and shows them, with a line saying when they're from. Nothing can be saved until the computer is back.
 
-US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out, and the ranked list says so. In the app, choose **Connect US stocks** under that list, or in the asset search of **Add a transaction**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. **Alpaca keys** at the bottom of every page replaces or removes them at any time. Or put them in `.env.local` yourself. What you choose in the app wins over that file:
+US stocks, and the S&P 500 and Nasdaq 100 comparisons, need a free [Alpaca](https://alpaca.markets) account (paper-trading keys work). Without the keys those two comparisons are left out, and the ranked list says so. In the app, choose **Connect US stocks** under that list, or in the asset search of **Add a transaction**. Outpace checks the keys with Alpaca and keeps them in `keys.txt` in the data folder. **Settings** replaces or removes them at any time. Or put them in `.env.local` yourself. What you choose in the app wins over that file:
 
 ```sh
 ALPACA_KEY_ID=...
@@ -104,11 +104,11 @@ Foreign currencies show bid, ask and spread instead of a single price. Gold has 
 
 A price that jumps too far from the last one is kept out of your totals until two later prices agree, and a warning says so. A one-day typo never reaches the numbers, and a split doesn't count as a jump. Funds, BIST, gold, US stocks, crypto and the benchmarks are covered. Rates and inflation aren't. A holding with no price yet stays out of every total, and a warning names it.
 
-**Worth knowing** appears when too much sits in one place, which means one holding above 25% of the portfolio, one class above 50%, or one currency above 60%. Cash counts only towards its currency, never as a holding or a class. Dollars include US stocks and crypto, funds and BIST count as lira, and gold counts on its own. Change the limits under **Warning limits** at the foot of the page.
+**Worth knowing** appears when too much sits in one place, which means one holding above 25% of the portfolio, one class above 50%, or one currency above 60%. Cash counts only towards its currency, never as a holding or a class. Dollars include US stocks and crypto, funds and BIST count as lira, and gold counts on its own. Change the limits under **Warning limits** in Settings.
 
 **Investments**, the third page, lists what you hold the way a broker's app does. The total sits at the top, then a card for every class, each with its value, its share and its move. US stocks come first, and Drag a card by its header to put the cards in your own order, and click a header to fold its card away. Each holding shows its price under its ticker, and what it made in money with the percent under it. Tap **Daily ◂▸**, or any holding's figures, to move through daily, weekly, since purchase and how many you hold. Tap the total to switch between lira and dollars. Both choices are remembered, and the currency is the same one the overview uses. On a wide screen US stocks get a column of their own, beside the rest.
 
-**Target allocation** at the foot of the page sets the share each class should hold. Each box shows today's share, and the targets must add up to 100. A card under Holdings then shows each class's share now, its target, and what to buy or sell to get there in the chosen currency, at today's values and before fees. A class you hold with no target counts as a target of 0, so the card says to sell it. A class within half a point reads as on target. Empty every box to remove the targets.
+**Target allocation** in Settings sets the share each class should hold. Each box shows today's share, and the targets must add up to 100. A card under Holdings on Overview then shows each class's share now, its target, and what to buy or sell to get there in the chosen currency, at today's values and before fees. A class you hold with no target counts as a target of 0, so the card says to sell it. A class within half a point reads as on target. Empty every box to remove the targets.
 
 **Realized P&L** lists what you made or lost on what you sold, in total and by year, including positions you no longer hold. Whatever you sold is set against the oldest lots it closed, at each day's rate, with fees shown apart. Each row is one time you sold, newest first, with its date, quantity, price, what it sold for, cost basis, P&L and return. Click a column to sort by it, and click again to reverse. On a phone, **Sort** offers five orders: newest, oldest, biggest gain, biggest loss, and asset. Click a year to see only that year. The first 10 rows show, and **Show all** lists the rest.
 
@@ -126,6 +126,10 @@ A warning appears only when a source is really behind or failing, and a holding 
 - **Cash.** Over a period it shows what its currency did. Since purchase it uses its own lots, at the rate each one arrived. In its own currency it shows no return, so dollars read a dash in the USD view and lira in the TRY view.
 - **Gain in money.** The total's gain is the value now, minus the value at the start of the period and the money that came in since. A holding's unrealized P&L is value minus cost basis.
 - **After inflation.** Lira against TÜFE, dollars against US CPI. Both are monthly, so daily values are spread evenly across each month. See [limits](docs/limits.md#inflation).
+
+## Settings
+
+The fourth page holds what you set once: your Alpaca keys, the target allocation and the warning limits. A downloaded copy also has the start switch and **Quit Outpace** there. The version is at the bottom, for a problem report. The eye, the language and the theme stay in the top bar, because you may want them from any page.
 
 ## Transactions
 

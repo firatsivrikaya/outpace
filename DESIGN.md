@@ -217,7 +217,7 @@ The order on the page, top to bottom:
 9. Holdings at full width.
 10. Target allocation, only once targets exist.
 11. Realized P&L, only once something is sold.
-12. A footer with the sources that aren't live, then disclosures for all sources, the target form and the warning limits, then a footnote.
+12. A footer with the sources that aren't live, then a disclosure for all sources, then a footnote.
 
 **Breakpoints** (Tailwind defaults):
 - **sm (640px).** The period toggle goes from a six-column grid with short labels to one row with full labels (Today, 1W, ... Since purchase).
@@ -295,7 +295,7 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 - Plain muted sentences between the chart and Holdings, never an alert, because too much in one place isn't an error. Shown only when a limit is passed.
 
 ### Target allocation
-- A card between Holdings and Realized P&L, only once targets exist. One table of class, now, target and what to do, the furthest from target first. Buy and Sell stay in the foreground colour, because they're steps, not gains or losses. The form lives at the foot of the page beside the warning limits, with today's share as each box's placeholder.
+- A card between Holdings and Realized P&L, only once targets exist. One table of class, now, target and what to do, the furthest from target first. Buy and Sell stay in the foreground colour, because they're steps, not gains or losses. The form lives in Settings above the warning limits, with today's share as each box's placeholder.
 
 ### Realized P&L
 - A card under Holdings, hidden until something is sold. It has the total, each year and all trading fees, then one flat table with a row per sell, newest first, showing asset, date, quantity, price, sold for, cost basis, P&L and return. Ten rows show until Show all. Headers sort, each with a faint arrow that strengthens on the active one, and the total and each year are toggles that filter the rows. Tickers carry a resting hairline underline, because they're the way in and need no colour. Below md, date, quantity, price and total stack under the asset, and a Sort menu with five orders names the current one.
@@ -322,10 +322,11 @@ Stock shadcn/ui, plus four small project pieces. They are the freshness dot, the
 - One full-width line under the top bar on the warning background, in the same place as the server-down line, saying when the numbers are from. It leaves by itself once the server answers.
 
 ### Update line
-- One full-width muted line under the top bar, saying which version is ready, with an outline **Restart to update** button. Muted, not amber, because nothing is wrong. While Outpace restarts, and after **Quit Outpace** in the footer, a short centered message takes the page's place.
+- One full-width muted line under the top bar, saying which version is ready, with an outline **Restart to update** button. Muted, not amber, because nothing is wrong. While Outpace restarts, and after **Quit Outpace** in Settings, a short centered message takes the page's place.
 
-### Alpaca keys
-- **Alpaca keys** in the footer of every page opens a panel above it, never a dialog. It says whether the keys are in use or refused, never shows them, and offers Replace and Remove. Remove asks in place and says what stops and what stays. A warning about US prices that stopped for want of keys links to the same panel.
+### Settings
+- The fourth page, for what is set once. One narrow column of cards, in this order: Alpaca keys, Target allocation, Warning limits, then Outpace with its version, the start switch and Quit. The last two show only in a downloaded copy. No other page has a footer of settings, so each one lives in one place. The eye, language and theme stay in the top bar.
+- The keys card says whether the keys are in use or refused, never shows them, and offers Replace and Remove. Remove asks in place, never in a dialog, and says what stops and what stays. A warning about US prices that stopped for want of keys links here.
 
 ### Crash screen
 - A short centered message that the data is safe, with a filled Reload button, in place of a blank page.

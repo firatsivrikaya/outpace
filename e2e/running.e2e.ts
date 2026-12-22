@@ -5,8 +5,8 @@ const answer = (path: string, body: () => unknown) => page.route(`**/api/v1/${pa
 
 describe('stopping and updating from the page', () => {
   it('offers neither when Outpace runs from its code, and refuses both', async () => {
-    await open('/');
-    await page.getByRole('contentinfo').last().getByText(/^Outpace \d/).waitFor();
+    await open('/settings');
+    await page.getByText(/^Version \d/).waitFor();
     expect(await page.getByRole('button', { name: 'Quit Outpace' }).count()).toBe(0);
     expect(await page.getByRole('button', { name: 'Restart to update' }).count()).toBe(0);
     expect((await app.post('/quit', {})).status).toBe(400);
@@ -19,12 +19,12 @@ describe('stopping and updating from the page', () => {
     await answer('running', () => ({ controls: true, update: version === '1.0.0' ? '1.1.0' : null }));
     await answer('version', () => ({ version, commit: null }));
     await answer('restart', () => ({}));
-    await open('/');
+    await open('/settings');
     await page.getByText('Outpace 1.1.0 is ready.').waitFor();
     await page.getByRole('button', { name: 'Restart to update' }).click();
     await page.getByRole('heading', { name: 'Starting Outpace 1.1.0…' }).waitFor();
     version = '1.1.0';
-    await page.getByText('Outpace 1.1.0', { exact: true }).waitFor();
+    await page.getByText('Version 1.1.0', { exact: true }).waitFor();
     expect(await page.getByRole('button', { name: 'Restart to update' }).count()).toBe(0);
   });
 
@@ -36,7 +36,7 @@ describe('stopping and updating from the page', () => {
       up = false;
       return {};
     });
-    await open('/');
+    await open('/settings');
     await page.getByRole('button', { name: 'Restart to update' }).click();
     await page.waitForTimeout(1500);
     up = true;
@@ -47,8 +47,38 @@ describe('stopping and updating from the page', () => {
   it('says Outpace has stopped after Quit', async () => {
     await answer('running', () => ({ controls: true, update: null }));
     await answer('quit', () => ({}));
-    await open('/');
+    await open('/settings');
     await page.getByRole('button', { name: 'Quit Outpace' }).click();
     await page.getByRole('heading', { name: 'Outpace has stopped' }).waitFor();
+  });
+
+  it('turns starting at login on and off in Settings', async () => {
+    let on = false;
+    await page.route('**/api/v1/login-start', (route) => {
+      if (route.request().method() === 'PUT') {
+        on = (route.request().postDataJSON() as { on: boolean }).on;
+      }
+      return route.fulfill({ json: { platform: 'win32', on } });
+    });
+    await open('/settings');
+    const start = page.getByLabel('Start with Windows');
+    for (const [name, want] of [['On', true], ['Off', false]] as const) {
+      await start.getByRole('radio', { name, exact: true }).click();
+      await expect.poll(() => on).toBe(want);
+      await start.getByRole('radio', { name, exact: true, checked: true }).waitFor();
+    }
+  });
+
+  it.each([
+    ['darwin', 'en', 'Start when I log in'],
+    ['linux', 'en', 'Start when I log in'],
+    ['darwin', 'tr', 'Oturum açınca başlat'],
+    ['linux', 'tr', 'Oturum açınca başlat'],
+  ])('never says Windows on %s in %s', async (platform, lang, label) => {
+    await answer('login-start', () => ({ platform, on: false }));
+    await answer('running', () => ({ controls: true, update: null }));
+    await open('/settings', lang);
+    await page.getByText(label, { exact: true }).waitFor();
+    expect(await page.locator('body').innerText()).not.toMatch(/windows/i);
   });
 });

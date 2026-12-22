@@ -6,8 +6,8 @@ import { Chart } from './Chart.tsx';
 import { Holdings, minutesSince, sourceAge } from './Holdings.tsx';
 import { Race } from './Race.tsx';
 import { Realized } from './Realized.tsx';
-import { LimitsForm, Risks } from './Risks.tsx';
-import { Targets, TargetsForm } from './Targets.tsx';
+import { Risks } from './Risks.tsx';
+import { Targets } from './Targets.tsx';
 import { Freshness, Signed, Warning } from './bits.tsx';
 import type { Format } from './lib/format.ts';
 import { STRINGS, type Lang } from './lib/i18n.ts';
@@ -224,18 +224,6 @@ export function Overview({ view, now, lang, f, chosen, setCcy, period, setPeriod
             <Sources sources={reporting} lang={lang} now={now} s={s} f={f} />
           </div>
         </details>
-        {!view.sample && (
-          <details>
-            <summary className="cursor-pointer">{s.targets.set}</summary>
-            <TargetsForm allocation={view.allocation} targets={view.targets} s={s} f={f} onSaved={onChanged} />
-          </details>
-        )}
-        {!view.sample && (
-          <details>
-            <summary className="cursor-pointer">{s.risk.limits}</summary>
-            <LimitsForm limits={view.limits} s={s} f={f} onSaved={onChanged} />
-          </details>
-        )}
         <p>{s.footnote}</p>
       </footer>
     </main>

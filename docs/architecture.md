@@ -6,7 +6,7 @@ Outpace as of November 2026. This page covers the structure, the runtime model, 
 
 A self-hosted, single-user portfolio tracker, built for investing from Turkey, with US stocks and crypto too. It answers one question for every holding and for the whole portfolio. What is the money worth, and did it beat a yardstick? The yardsticks are flat lira, flat dollars, TÜFE, US CPI, the S&P 500, the Nasdaq 100, gold, BIST 100 and a money market fund in each currency.
 
-About 7,600 lines of TypeScript plus 387 unit tests and 80 browser tests, in three parts:
+About 7,600 lines of TypeScript plus 387 unit tests and 87 browser tests, in three parts:
 
 - **Server** (`server/`). Node with its built-in SQLite. It holds the ledger, fetches prices and computes every number.
 - **Web app** (`web/`). React, built by Vite, with shadcn/ui on Tailwind. It shows what the server computed and does no finance of its own.
@@ -270,7 +270,7 @@ Routes sit under `/v1`, because a later installed client could meet a server of 
 
 ### Web app (`web/src/`)
 
-`App.tsx` holds routing and the top bar, `Overview.tsx` the overview page, `Race.tsx` the ranked list, `Chart.tsx` the gain chart and its list of lines, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Risks.tsx` the warnings and their limits, `Targets.tsx` the target allocation card and form, `Realized.tsx` Realized P&L, `Crash.tsx` the error boundary, `bits.tsx` the small parts several screens share, and `pages/` the Transactions screen and its forms. `lib/useView.ts` polls the view, `lib/prefs.ts` holds the table of saved choices and `pick()`, which reads one from the address, this device or the server, `lib/find.ts` searches the entries, `lib/useOrder.ts` shows a new order on every page at once, `lib/useSave.ts` gives every form one way to save and show an error, `lib/price.ts` looks up a day's price for a form, `lib/returns.ts` picks returns and yardsticks by currency, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio.
+`App.tsx` holds routing and the top bar, `Overview.tsx` the overview page, `Race.tsx` the ranked list, `Chart.tsx` the gain chart and its list of lines, `Holdings.tsx` the table and reorder mode, `UpdatePanel.tsx` the row's update form, `Risks.tsx` the warnings and their limits, `Targets.tsx` the target allocation card and form, `Realized.tsx` Realized P&L, `Crash.tsx` the error boundary, `bits.tsx` the small parts several screens share, and `pages/` the Transactions screen and its forms, and Settings. `lib/useView.ts` polls the view, `lib/prefs.ts` holds the table of saved choices and `pick()`, which reads one from the address, this device or the server, `lib/find.ts` searches the entries, `lib/useOrder.ts` shows a new order on every page at once, `lib/useSave.ts` gives every form one way to save and show an error, `lib/price.ts` looks up a day's price for a form, `lib/returns.ts` picks returns and yardsticks by currency, `lib/format.ts` formats by locale, `lib/i18n.ts` holds both languages, and `lib/sample.ts` is the made-up portfolio.
 
 Theme, language, period, column and currency are kept in `localStorage` so they show at once, and on the server so they follow the owner between devices. Chart lines stay in `localStorage` only, so each device keeps its own. The address can override the shared choices with `?theme=`, `?lang=`, `?period=`, `?show=` or `?ccy=`.
 
@@ -296,7 +296,7 @@ Pages and numbers go to the server first. The server gets 3 seconds for a page a
 | A saved screen choice | `PREFS` in `web/src/lib/prefs.ts` |
 | Screen text | `web/src/lib/i18n.ts`, both languages |
 | Backups | `server/backup.ts` |
-| Alpaca keys entered on the screen | `server/keys.ts`, and `web/src/ConnectStocks.tsx`, which the asset search, the ranked list and the foot of every page open |
+| Alpaca keys entered on the screen | `server/keys.ts`, and `web/src/ConnectStocks.tsx`, which the asset search, the ranked list and Settings open |
 | Risk rules and target allocation | `server/risks.ts` |
 | What works offline | `web/public/sw.js` |
 | The money invariants | `scripts/verify-invariants.ts` |

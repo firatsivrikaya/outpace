@@ -3,7 +3,7 @@ import { startApp } from './app.ts';
 import { app, open, page } from './harness.ts';
 
 const panel = () => page.getByRole('region', { name: 'Alpaca keys' });
-const openKeys = () => page.getByRole('contentinfo').last().getByRole('button', { name: 'Alpaca keys' }).click();
+const openKeys = () => page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
 const enter = async (id: string, go: string) => {
   await panel().getByLabel('Key', { exact: true }).fill(id);
   await panel().getByLabel('Secret').fill('madeUpSecret22');
@@ -12,7 +12,7 @@ const enter = async (id: string, go: string) => {
 const state = async (url = app.url) => (await (await fetch(`${url}/api/v1/alpaca`)).json()) as { state: string; byHand: boolean };
 
 describe('the Alpaca keys', () => {
-  it('can be entered, replaced and removed from any page', async () => {
+  it('can be entered, replaced and removed in Settings', async () => {
     await open('/transactions');
     await openKeys();
     await enter('GOODKEY1', 'Connect');
@@ -46,8 +46,14 @@ describe('the Alpaca keys', () => {
     await openKeys();
     await panel().getByRole('button', { name: 'Remove' }).click();
     await panel().getByRole('button', { name: 'Remove keys' }).click();
+    await panel().getByText('Keys removed.').waitFor();
+    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click();
     await page.getByText('The S&P 500 and Nasdaq 100 stopped updating because US stocks aren’t connected.').waitFor();
+    await openKeys();
     await enter('GOODKEY2', 'Connect');
+    await panel().getByText('New keys saved.').waitFor();
+    await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click();
+    await page.getByRole('row', { name: /^S&P 500/ }).waitFor();
     await page.getByText('stopped updating because').waitFor({ state: 'detached' });
   });
 
