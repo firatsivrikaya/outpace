@@ -71,7 +71,7 @@ const tr = {
     failedNote: 'Önceki sürüme dönüldü. Verileriniz güvende.',
     back: 'Outpace’e dön',
   },
-  loginStart: { label: (windows: boolean): string => (windows ? 'Windows açılınca başlat' : 'Oturum açınca başlat'), on: 'Açık', off: 'Kapalı' },
+  loginStart: { label: 'Bilgisayar açılınca başlat', on: 'Açık', off: 'Kapalı' },
   connect: {
     hint: 'ABD hisseleri bağlı değil.',
     missing: 'ABD hisseleri bağlı olmadığı için S&P 500 ve Nasdaq 100 burada görünmüyor.',
@@ -327,7 +327,7 @@ const en: typeof tr = {
     failedNote: 'The version you had is running again. Your data is safe.',
     back: 'Back to Outpace',
   },
-  loginStart: { label: (windows: boolean): string => (windows ? 'Start with Windows' : 'Start when I log in'), on: 'On', off: 'Off' },
+  loginStart: { label: 'Start when the computer starts', on: 'On', off: 'Off' },
   connect: {
     hint: 'US stocks aren’t connected.',
     missing: 'The S&P 500 and Nasdaq 100 are missing because US stocks aren’t connected.',

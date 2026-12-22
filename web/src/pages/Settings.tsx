@@ -77,8 +77,8 @@ function ThisCopy({ s, onQuit }: { s: Strings; onQuit: (() => void) | null }) {
           <CardContent className="space-y-4 text-sm">
             {login?.platform && (
               <div className="flex items-center justify-between gap-4">
-                <span>{s.loginStart.label(login.platform === 'win32')}</span>
-                <ToggleGroup type="single" size="sm" variant="outline" disabled={saving} value={login.on ? 'on' : 'off'} onValueChange={(v) => v && start(v === 'on')} aria-label={s.loginStart.label(login.platform === 'win32')}>
+                <span>{s.loginStart.label}</span>
+                <ToggleGroup type="single" size="sm" variant="outline" disabled={saving} value={login.on ? 'on' : 'off'} onValueChange={(v) => v && start(v === 'on')} aria-label={s.loginStart.label}>
                   <ToggleGroupItem value="on" className="px-3">
                     {s.loginStart.on}
                   </ToggleGroupItem>

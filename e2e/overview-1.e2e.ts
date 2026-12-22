@@ -90,6 +90,6 @@ describe('the overview', () => {
     await page.goto(`${app.url}/settings`);
     await page.getByText(/^Version \d+\.\d+\.\d+/).waitFor();
     // Only a downloaded copy can start itself at login, so one run from the code offers no switch.
-    expect(await page.getByText('Start when I log in').count()).toBe(0);
+    expect(await page.getByText('Start when the computer starts').count()).toBe(0);
   });
 });

@@ -18,7 +18,7 @@ The first time it runs, Outpace adds itself to the Start menu and the desktop on
 
 ## Start with the computer
 
-In **Settings** there's a switch, **Start with Windows** (**Start when I log in** on Mac and Linux). Turn it on and Outpace is already running after you log in, without opening its window. It's off until you turn it on.
+In **Settings** there's a switch, **Start when the computer starts**. Turn it on and Outpace is already running when you need it, without opening its window. It's off until you turn it on.
 
 The first start takes about a minute while Outpace loads prices. To look around before entering anything, choose **See a sample portfolio**.
 

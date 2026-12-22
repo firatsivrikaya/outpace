@@ -61,7 +61,7 @@ describe('stopping and updating from the page', () => {
       return route.fulfill({ json: { platform: 'win32', on } });
     });
     await open('/settings');
-    const start = page.getByLabel('Start with Windows');
+    const start = page.getByLabel('Start when the computer starts');
     for (const [name, want] of [['On', true], ['Off', false]] as const) {
       await start.getByRole('radio', { name, exact: true }).click();
       await expect.poll(() => on).toBe(want);
@@ -70,15 +70,14 @@ describe('stopping and updating from the page', () => {
   });
 
   it.each([
-    ['darwin', 'en', 'Start when I log in'],
-    ['linux', 'en', 'Start when I log in'],
-    ['darwin', 'tr', 'Oturum açınca başlat'],
-    ['linux', 'tr', 'Oturum açınca başlat'],
-  ])('never says Windows on %s in %s', async (platform, lang, label) => {
+    ['win32', 'en', 'Start when the computer starts'],
+    ['darwin', 'en', 'Start when the computer starts'],
+    ['linux', 'tr', 'Bilgisayar açılınca başlat'],
+  ])('names no system and no login in the start switch, on %s in %s', async (platform, lang, label) => {
     await answer('login-start', () => ({ platform, on: false }));
     await answer('running', () => ({ controls: true, update: null }));
     await open('/settings', lang);
     await page.getByText(label, { exact: true }).waitFor();
-    expect(await page.locator('body').innerText()).not.toMatch(/windows/i);
+    expect(await page.locator('body').innerText()).not.toMatch(/windows|log in|oturum/i);
   });
 });
